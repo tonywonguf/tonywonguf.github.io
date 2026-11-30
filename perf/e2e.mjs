@@ -111,6 +111,190 @@ for (const [name, width, height] of [
     );
   }
 
+  // The dither parts and the two ASCII stages.
+  check(
+    /^app\.[0-9a-f]{10}\.js$/.test(
+      await page.$eval("script[src]", (s) => s.getAttribute("src")),
+    ),
+    `${name}: the script name has a content hash`,
+  );
+  await page.waitForSelector(".orb.live", { timeout: 5000 });
+  const orb = await page.evaluate(() => {
+    const cv = document.querySelector(".orb");
+    const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let lit = 0;
+    let lime = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i + 3]) {
+        lit++;
+        if (d[i] === 216 && d[i + 1] === 245) lime++;
+      }
+    // Tony saw dither on the T of his name: no pixel of the planet may be behind the name.
+    const box = cv.getBoundingClientRect();
+    const n = document.getElementById("name").firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    const sx = cv.width / box.width;
+    let behind = 0;
+    for (
+      let y = Math.floor((r.top - box.top) * sx);
+      y < (r.bottom - box.top) * sx;
+      y++
+    )
+      for (
+        let x = Math.floor((r.left - box.left) * sx);
+        x < (r.right - box.left) * sx;
+        x++
+      )
+        if (d[(y * cv.width + x) * 4 + 3]) behind++;
+    return { lit, lime, behind };
+  });
+  check(
+    orb.lit > 200 && orb.lime > 20,
+    `${name}: the planet is drawn (${orb.lit} pixels, ${orb.lime} lime)`,
+  );
+  check(
+    orb.behind === 0,
+    `${name}: no dither pixel is behind the name (${orb.behind})`,
+  );
+
+  const glyphPixels = (sel) =>
+    page.evaluate((s) => {
+      const cv = document.querySelector(s);
+      const d = cv
+        .getContext("2d")
+        .getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0;
+      let h = 0;
+      for (let i = 3; i < d.length; i += 4)
+        if (d[i]) {
+          n++;
+          h = (h * 31 + i) % 1000000007;
+        }
+      return { n, h };
+    }, sel);
+  const ramps = await page.evaluate(() =>
+    [...document.querySelectorAll(".ramp")].map((cv) => {
+      const d = cv
+        .getContext("2d")
+        .getImageData(0, 0, cv.width, cv.height).data;
+      let white = 0;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) d[i] > 200 ? white++ : dark++;
+      return { w: cv.width, css: cv.clientWidth, white, dark };
+    }),
+  );
+  check(
+    ramps.length === 2 &&
+      ramps.every(
+        (r) => r.w === Math.ceil(r.css / 4) && r.white > 100 && r.dark > 100,
+      ),
+    `${name}: both ramps are dithered at 4 px per pixel (${JSON.stringify(ramps)})`,
+  );
+  // The ramps are dithered: many rows mix white and dark pixels. The top ramp is the mirror image
+  // of the bottom ramp, and the dark spot under the turkey replaces only white pixels.
+  const rampCheck = await page.evaluate(() => {
+    const [top, bottom] = [...document.querySelectorAll(".ramp")].map((cv) => ({
+      w: cv.width,
+      h: cv.height,
+      d: cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data,
+    }));
+    let mixed = 0;
+    for (let y = 0; y < bottom.h; y++) {
+      let white = 0;
+      for (let x = 0; x < bottom.w; x++)
+        if (bottom.d[(y * bottom.w + x) * 4] > 200) white++;
+      if (white > bottom.w * 0.05 && white < bottom.w * 0.95) mixed++;
+    }
+    let wrong = 0;
+    if (top.w === bottom.w && top.h === bottom.h)
+      for (let y = 0; y < top.h; y++)
+        for (let x = 0; x < top.w; x++) {
+          const lit = top.d[(y * top.w + x) * 4] > 50;
+          const white = bottom.d[((top.h - 1 - y) * top.w + x) * 4] > 200;
+          if (lit && !white) wrong++;
+        }
+    else wrong = -1;
+    return { mixed, h: bottom.h, wrong };
+  });
+  check(
+    rampCheck.mixed >= rampCheck.h / 2,
+    `${name}: the ramps are dithered (${rampCheck.mixed} of ${rampCheck.h} rows mix white and dark)`,
+  );
+  check(
+    rampCheck.wrong === 0,
+    `${name}: the turkey spot darkens only white pixels of the ramp (${rampCheck.wrong} wrong pixels)`,
+  );
+
+  // A part that is off the screen does not change.
+  await page.locator("#contact").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const off1 = await page.evaluate(() =>
+    document.querySelector(".orb").toDataURL(),
+  );
+  await page.waitForTimeout(700);
+  const off2 = await page.evaluate(() =>
+    document.querySelector(".orb").toDataURL(),
+  );
+  check(off1 === off2, `${name}: the planet stops while it is off the screen`);
+
+  for (const id of ["walk", "nap"]) {
+    const sel = `#${id} .glyphs`;
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    await page.waitForSelector(`#${id}.live`, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const a = await glyphPixels(sel);
+    // Wait up to 4 s for a new frame: a loaded machine can be slow to start the loop.
+    let b = a;
+    for (let t = 0; t < 20 && b.h === a.h; t++) {
+      await page.waitForTimeout(200);
+      b = await glyphPixels(sel);
+    }
+    check(
+      a.n > 2000 && a.h !== b.h,
+      `${name}: the ${id} figure is drawn and moves (${a.n} pixels)`,
+    );
+    // Amber pixels: the open eyes of the bearcat (the turkey has amber too, so only nap uses this).
+    const amber = () =>
+      page.evaluate((s) => {
+        const cv = document.querySelector(s);
+        const d = cv
+          .getContext("2d")
+          .getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4)
+          if (
+            d[i + 3] > 200 &&
+            d[i] > 200 &&
+            d[i + 1] > 140 &&
+            d[i + 1] < 215 &&
+            d[i + 2] < 120
+          )
+            n++;
+        return n;
+      }, sel);
+    const before = id === "nap" ? await amber() : 0;
+    // A click throws the glyphs away from their places.
+    const box = await page.locator(`#${id}`).boundingBox();
+    await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.6);
+    await page.waitForTimeout(150);
+    const c = await glyphPixels(sel);
+    check(c.h !== b.h, `${name}: a click on the ${id} stage throws the glyphs`);
+    if (id === "nap") {
+      // The eyes stay open for 2.5 s. Look for them for up to 2 s.
+      let after = 0;
+      for (let t = 0; t < 10 && !after; t++) {
+        await page.waitForTimeout(200);
+        after = await amber();
+      }
+      check(
+        before === 0 && after > 0,
+        `${name}: the bearcat sleeps with closed eyes and opens them after a click (${before} then ${after} amber pixels)`,
+      );
+    }
+  }
+
   // Every link on the page answers.
   const hrefs = [
     ...new Set(await page.$$eval("a[href]", (as) => as.map((a) => a.href))),
@@ -176,6 +360,39 @@ const anim = await rm.evaluate(
   () => getComputedStyle(document.querySelector("h1")).animationName,
 );
 check(anim === "none", `reduced motion: the hero does not animate (${anim})`);
+// Each dither part draws one still frame, and a click does nothing.
+await rm.waitForSelector(".orb.live", { timeout: 5000 });
+await rm.locator("#walk").scrollIntoViewIfNeeded();
+await rm.waitForSelector("#walk.live", { timeout: 5000 });
+const frame = () =>
+  rm.evaluate(() =>
+    [".orb", "#walk .glyphs"].map((s) => document.querySelector(s).toDataURL()),
+  );
+const f1 = await frame();
+await rm.waitForTimeout(1200);
+const box = await rm.locator("#walk").boundingBox();
+await rm.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+await rm.waitForTimeout(300);
+const f2 = await frame();
+check(
+  f1[0] === f2[0] && f1[1] === f2[1] && f1[1].length > 5000,
+  "reduced motion: the planet and the turkey stay still, also after a click",
+);
+// After a resize to phone width, the turkey is still on the screen (here it does not walk, so
+// only the placement can bring it back).
+await rm.setViewportSize({ width: 390, height: 844 });
+await rm.waitForTimeout(800);
+const onScreen = await rm.evaluate(() => {
+  const cv = document.querySelector("#walk .glyphs");
+  const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+  return { n, w: cv.width };
+});
+check(
+  onScreen.w <= 390 * 2 && onScreen.n > 2000,
+  `reduced motion: after a resize to 390 px the turkey is on the screen (${onScreen.n} pixels)`,
+);
 await rm.close();
 
 await browser.close();

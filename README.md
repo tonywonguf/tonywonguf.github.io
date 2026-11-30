@@ -1,6 +1,6 @@
 # Personal site
 
-This repository makes the personal website of Tony Wong. The site is one static page with a link to a resume in PDF format. The page has these parts: the first screen, the work, about, what I work on now, how I use AI, and contact. The build also writes `llms.txt`, a plain text copy of the page for AI assistants.
+This repository makes the personal website of Tony Wong. The site is one static page with a link to a resume in PDF format. The page has these parts: the first screen, the work, about, what I work on now, and contact. The build also writes `llms.txt`, a plain text copy of the page for AI assistants.
 
 ## The work section
 
@@ -10,6 +10,17 @@ The work section has two parts:
 2. The list of public repositories comes from the GitHub API.
 
 The router demo is a small copy of the first step of Kumodesu. It uses BM25 to rank 16 skill descriptions while the visitor types. The build ranks one example prompt, so the page shows a result without the script.
+
+## The dither effects and the ASCII stages
+
+The page has four effects. Each effect is a canvas with ordered dither (a Bayer matrix gives each pixel a fixed threshold). One dither pixel is 4 CSS pixels.
+
+1. The first screen has a planet with a ring. The light on the planet follows the mouse pointer.
+2. A ramp of dither pixels starts and ends the white work field.
+3. The turkey of the old site walks and pecks on the top ramp. A click throws its glyphs, and a spring brings them back.
+4. A bearcat (a binturong) sleeps on a branch above the footer. It breathes, a "z" goes up, and its tail swings. A click wakes it for a short time.
+
+`src/art.mjs` makes the ASCII frames. `src/stage.js` draws the effects. The script starts after the load, in idle jobs of 6 ms or less. Each loop stops when its part is off the screen or the tab is hidden. If the visitor asks for reduced motion, each part shows one still frame and a click does nothing.
 
 ## How the site gets the list of repositories
 
@@ -28,6 +39,8 @@ The script does not list forks, archived repositories, or the names in `projects
 | `src/render.mjs` | Makes the HTML page and `llms.txt` |
 | `src/router.mjs` | BM25 ranking and the 16 skills of the router demo |
 | `src/demo.js` | The script of the router demo |
+| `src/art.mjs` | The ASCII frames of the turkey and the bearcat |
+| `src/stage.js` | The dither effects and the two ASCII stages |
 | `src/style.css` | The styles. The build puts them inline in the page. |
 | `assets/fonts/` | Schibsted Grotesk, cut to Latin characters (SIL Open Font License) |
 | `perf/` | The speed gate, the end-to-end test and the screenshot tools. The site does not use them. |
@@ -64,7 +77,8 @@ Each change must stay in this budget on a simulated phone (Lighthouse, mobile):
 These rules keep the page in the budget:
 
 - The page has one HTML file with the styles inline. Gzipped, it must stay under 14 KB, so that it fits in the first TCP window. A test makes sure of this.
-- The build puts all scripts in `dist/app.js`, about 4 KB. The page loads it with `defer`, so the script does not stop the first paint.
+- The build puts all scripts in one file, about 9 KB gzipped. The name of the file has a hash of its content (for example `app.b761d79417.js`), so a browser never uses an old cached script with a new page. The page loads it with `defer`, so the script does not stop the first paint.
+- The effects use canvases, not images, so they cannot be the largest paint. CSS gives each canvas its size, so a late draw does not move the layout.
 - The fonts use `font-display: optional`. If a font is late, the browser keeps the system font and the text does not move.
 - The page has no images. The measured numbers are in HTML tables.
 

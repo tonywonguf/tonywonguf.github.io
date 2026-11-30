@@ -5,6 +5,7 @@
 // --no-include ignores the include list of content/site.json. Only test builds use it.
 
 import { readFile, writeFile, mkdir, cp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { selectRepos } from "./repos.mjs";
 import { renderPage, renderLlms } from "./render.mjs";
 
@@ -89,22 +90,27 @@ const input = {
   earlier,
   now,
   css: minifyCss(await readFile(path("src/style.css"), "utf8")),
-  // The router (without "export") and the demo that uses it go to dist/app.js.
+  // The art and the router (without "export"), the demo and the stage go to one script.
   // The page loads it with defer, so it does not block the first paint.
   script: minifyJs(
     [
+      (await readFile(path("src/art.mjs"), "utf8")).replace(/^export /gm, ""),
       (await readFile(path("src/router.mjs"), "utf8")).replace(/^export /gm, ""),
       await readFile(path("src/demo.js"), "utf8"),
+      await readFile(path("src/stage.js"), "utf8"),
     ].join("\n"),
   ),
   fonts,
 };
+// The name of the script has a hash of its content. A browser then never uses an old cached
+// script with a new page (GitHub Pages lets browsers cache a file for 10 minutes).
+input.app = `app.${createHash("sha256").update(input.script).digest("hex").slice(0, 10)}.js`;
 
 await rm(path("dist"), { recursive: true, force: true });
 await mkdir(path("dist/fonts"), { recursive: true });
 await writeFile(path("dist/index.html"), renderPage(input));
 await writeFile(path("dist/llms.txt"), renderLlms(input));
-await writeFile(path("dist/app.js"), input.script);
+await writeFile(path(`dist/${input.app}`), input.script);
 for (const f of [...fonts, "OFL.txt"])
   await cp(path(`assets/fonts/${f}`), path(`dist/fonts/${f}`));
 await cp(path(`assets/${site.resume}`), path(`dist/${site.resume}`));
