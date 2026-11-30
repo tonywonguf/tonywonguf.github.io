@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { selectRepos } from "../src/repos.mjs";
 import { renderPage, renderLlms } from "../src/render.mjs";
@@ -199,7 +200,15 @@ test("the built page is under the first-load budget", async (t) => {
   let bytes = gzipSync(html).length;
   // The page must fit in the first TCP window, so the first paint needs one round trip.
   assert.ok(bytes < 14 * 1024, `the gzipped page is ${bytes} bytes`);
-  bytes += gzipSync(await readFile(new URL("app.js", dist))).length;
+  // The script name has a hash of its content, so a browser never runs an old cached script.
+  const app = String(html).match(
+    /<script src="(app\.[0-9a-f]{10}\.js)" defer>/,
+  );
+  assert.ok(app, "the built page loads a script with a hashed name");
+  const script = await readFile(new URL(app[1], dist));
+  const hash = createHash("sha256").update(script).digest("hex").slice(0, 10);
+  assert.equal(app[1], `app.${hash}.js`);
+  bytes += gzipSync(script).length;
   for (const f of fonts)
     bytes += (await stat(new URL(`fonts/${f}`, dist))).size;
   assert.ok(bytes < 100 * 1024, `first load is ${bytes} bytes`);

@@ -82,7 +82,15 @@ const repoRows = (repos) =>
     )
     .join("");
 
-export function renderPage({ site, recent, earlier, now, css, fonts }) {
+export function renderPage({
+  site,
+  recent,
+  earlier,
+  now,
+  css,
+  fonts,
+  app = "app.js",
+}) {
   const repos = [...recent, ...earlier];
   const links = Object.entries(site.links).filter(([, url]) => url);
   const title = `${site.name}, ${site.role.toLowerCase()}`;
@@ -123,7 +131,7 @@ export function renderPage({ site, recent, earlier, now, css, fonts }) {
   ${preload}
   <style>${css}</style>
   <script type="application/ld+json">${ld}</script>
-  <script src="app.js" defer></script>
+  <script src="${esc(app)}" defer></script>
 </head>
 <body>
   <a class="skip" href="#work">Skip to projects</a>
@@ -144,7 +152,10 @@ export function renderPage({ site, recent, earlier, now, css, fonts }) {
         ${profileLinks}
       </p>
       <dl class="proof" data-ui>${(site.proof || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <canvas class="orb" aria-hidden="true"></canvas>
     </section>
+
+    <div class="stage walk" id="walk" aria-hidden="true"><canvas class="glyphs"></canvas><canvas class="ramp"></canvas></div>
 
     <section class="work" id="work" aria-labelledby="t-work">
       <div class="col">
@@ -159,6 +170,7 @@ export function renderPage({ site, recent, earlier, now, css, fonts }) {
             : ""
         }
       </div>
+      <canvas class="ramp up" aria-hidden="true"></canvas>
     </section>
 
     <section class="col about" id="about" aria-labelledby="t-about">
@@ -171,9 +183,6 @@ export function renderPage({ site, recent, earlier, now, css, fonts }) {
       </dl>
     </section>
 
-    <section class="col ai" id="ai" aria-labelledby="t-ai">
-      <h2 id="t-ai">How I use AI</h2>${site.ai.map((t) => `\n      <p>${esc(t)}</p>`).join("")}
-    </section>
 
     <section class="col contact" id="contact" aria-labelledby="t-contact">
       <h2 id="t-contact">Contact</h2>
@@ -183,6 +192,8 @@ export function renderPage({ site, recent, earlier, now, css, fonts }) {
         <a href="${esc(site.resume)}">Resume (PDF)</a>
       </p>
     </section>
+
+    <div class="stage nap col" id="nap" aria-hidden="true"><canvas class="glyphs"></canvas></div>
   </main>
   <footer class="foot">
     <p>${esc(site.name)}, ${esc(site.role.toLowerCase())}</p>
@@ -224,10 +235,6 @@ ${site.about.join("\n\n")}
 ## What I work on now
 
 ${site.now.map(([k, v]) => `- ${k}: ${v}`).join("\n")}
-
-## How I use AI
-
-${site.ai.map((t) => `- ${t}`).join("\n")}
 
 Last build: ${day(now)}. The repository list contains only public GitHub repositories.
 `;

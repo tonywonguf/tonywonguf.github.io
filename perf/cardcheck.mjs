@@ -8,7 +8,7 @@ const dir = process.argv[2];
 const page = readFileSync(join(dir, "index.html"), "utf8");
 const wanted = new Set();
 for (const m of page.matchAll(/(?:src|href)="([^"#?]+)/g)) wanted.add(m[1]);
-// The page adds app.js from a script, so no src attribute names it.
+// Older pages added app.js from a script, so no src attribute named it.
 for (const m of page.matchAll(/src:"([^"]+)"/g)) wanted.add(m[1]);
 const local = [...wanted].filter(
   (u) => !/^(https?:|mailto:|data:|\/\/)/.test(u),
@@ -16,7 +16,7 @@ const local = [...wanted].filter(
 const missing = local.filter(
   (u) => !existsSync(join(dir, u.replace(/^\.?\//, ""))),
 );
-const ok = missing.length === 0 && local.includes("app.js");
+const ok = missing.length === 0 && local.some((u) => /^app(\.[0-9a-f]{10})?\.js$/.test(u));
 console.log(
   `${ok ? "PASS" : "FAIL"} card ${dir}: ${local.length} local files, missing ${missing.length}${missing.length ? ": " + missing.join(", ") : ""}`,
 );

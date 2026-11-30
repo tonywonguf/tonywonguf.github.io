@@ -66,10 +66,4 @@ Now I work as a software engineer. My strongest areas are distributed systems an
 - Voice input on Linux: Tools that type dictated text on Wayland, and a signal on the screen when the microphone is on.
 - Rust ports: Machine learning models in pure Rust, so that they run without Python.
 
-## How I use AI
-
-- I write code with Claude Code. Several sessions work at the same time. Each one takes one task from a shared task board, and I examine the result before I accept it.
-- I run small models on my own computer for dictation and text classification. The data stays on the computer.
-- An agent does not publish, send or delete anything without my approval.
-
 Last build: November 29, 2026. The repository list contains only public GitHub repositories.

@@ -137,7 +137,9 @@ a:hover {
 }
 
 .hero {
-  padding-block: clamp(4rem, 16vh, 10rem) var(--gap);
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(4rem, 16vh, 10rem) 2rem;
 }
 h1 {
   font-size: var(--display);
@@ -433,9 +435,85 @@ pre {
   }
 }
 
-/* Motion: the hero rises once; the parts of each section rise as they come into view. */
+/* Dither effects. Each canvas has its size from CSS, so a late draw does not move the layout.
+   One dither pixel is 4 CSS pixels, and "pixelated" keeps the hard edges. */
+html {
+  overflow-x: clip;
+}
+.orb {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 100%;
+}
+.orb,
+.ramp {
+  image-rendering: pixelated;
+}
+.orb,
+.stage .glyphs {
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+.orb.live,
+.stage.live .glyphs {
+  opacity: 1;
+}
+
+/* The two ASCII stages. --gf is the size of one glyph. */
+.stage {
+  --gf: 12px;
+  position: relative;
+  /* The ASCII art is a grid of glyph cells, so it must be monospace. */
+  font-family:
+    ui-monospace, Menlo, Consolas, monospace; /* taste-skill-ignore */
+  font-size: var(--gf);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.stage.live {
+  cursor: pointer;
+}
+.stage canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.stage .glyphs {
+  z-index: 1;
+}
+.walk {
+  margin-inline: -20px;
+  height: calc(22 * 1.15 * var(--gf) + 5rem);
+}
+.walk .ramp {
+  top: auto;
+  bottom: 0;
+  height: 5rem;
+}
+.work .ramp {
+  display: block;
+  width: calc(100% + 40px);
+  height: 5rem;
+  margin: var(--gap) -20px calc(-1 * var(--gap));
+}
+.nap {
+  height: calc(21 * 1.15 * var(--gf));
+  margin-top: var(--gap);
+}
+@media (max-width: 40rem) {
+  .stage {
+    --gf: 8px;
+  }
+}
+
+/* Motion: the hero rises once. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero > * {
+  .hero > :not(.orb) {
     animation: rise 0.7s var(--ease) both;
   }
   .hero > :nth-child(2) {
