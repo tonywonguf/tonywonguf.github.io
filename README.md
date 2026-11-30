@@ -1,40 +1,53 @@
 # Personal site
 
-This repository makes the personal website of Tony Wong. The site is one static page. It has four parts: the first screen, what I build, what I work on now, and how I use AI. The build also writes `llms.txt`, a plain text copy of the page for AI assistants.
+This repository makes the personal website of Tony Wong. The site is one static page with a link to a resume in PDF format. The page has these parts: the first screen, the work, about, what I work on now, how I use AI, and contact. The build also writes `llms.txt`, a plain text copy of the page for AI assistants.
 
-## How the site gets the project list
+## The work section
+
+The work section has two parts:
+
+1. The featured projects come from `featured` in `content/site.json`. Kumodesu is first. Each project has a short text, a table of measured numbers, and a link to its source code when the repository is public. The first project also has the router demo.
+2. The list of public repositories comes from the GitHub API.
+
+The router demo is a small copy of the first step of Kumodesu. It uses BM25 to rank 16 skill descriptions while the visitor types. The build ranks one example prompt, so the page shows a result without the script.
+
+## How the site gets the list of repositories
 
 The build script reads the list of repositories from the GitHub API. The endpoint `/users/tonywonguf/repos` gives only public repositories. The script also examines the `private` and `visibility` fields of each repository. If a repository is not public, the script does not list it and writes its name in a warning.
 
-The script does not list forks, archived repositories, or the names in `projects.exclude` in `content/site.json`. If `projects.include` is set, the script lists only the repositories in it, and only while GitHub reports them as public. With 3 or more projects, "What I build" is a carousel. With fewer, each project is a card. Repositories with a push in the last 120 days go in "What I build". Older repositories go in "Earlier work".
+The script does not list forks, archived repositories, or the names in `projects.exclude`. If `projects.include` is set, the script lists only the repositories in it, and only while GitHub reports them as public.
 
 ## Files
 
 | File | Content |
 |---|---|
 | `content/site.json` | All text of the page |
+| `assets/Tony_Wong_Resume.pdf` | The public resume. It has no email address and no phone number. |
 | `src/build.mjs` | Gets the repositories and writes `dist/` |
 | `src/repos.mjs` | The filter for public repositories |
 | `src/render.mjs` | Makes the HTML page and `llms.txt` |
+| `src/router.mjs` | BM25 ranking and the 16 skills of the router demo |
+| `src/demo.js` | The script of the router demo |
 | `src/style.css` | The styles. The build puts them inline in the page. |
-| `src/carousel.js` | The script of the project carousel: an endless loop that you move with a mouse drag, a touch swipe, a trackpad, the arrow keys or the buttons. |
-| `src/art.mjs` | The colored ASCII art: the turkey, the tree and the reindeer |
-| `src/site.js` | The stage and the dither effects: the art as glyphs on a canvas (a click throws them, the mouse pushes them), the dithered ground, the grain, the dithered covers and the glow behind the name |
 | `assets/fonts/` | Schibsted Grotesk, cut to Latin characters (SIL Open Font License) |
-| `perf/` | The speed gate and the screenshot tools. The site does not use them. |
+| `perf/` | The speed gate, the end-to-end test and the screenshot tools. The site does not use them. |
 
 ## Build the site
 
 You must have Node.js 20 or later. The build uses no packages.
 
-1. Run `npm test` to do the tests of the repository filter and of the page.
-2. Run `npm run build` to get the repository list from GitHub and write the site to `dist/`.
+1. Run `npm test` to do the tests of the repository filter, the page and the ranking.
+2. Run `npm run build` to get the list of repositories from GitHub and write the site to `dist/`.
 3. If you have no network connection, run `npm run build:offline`. This command uses `data/repos.json` from the last build.
 4. To see the page on your computer, run `npm run preview` and open http://localhost:8000.
 
 ## Change the text
 
-All text is in `content/site.json`. Change the text there and build again. In `headline`, put a word between two asterisks to show it in italic, for example `*local AI*`. Do not put work for an employer, private repositories, an email address, or a phone number in this file.
+All text is in `content/site.json`. Change the text there and build again. Do not put work for an employer, private repositories, an email address, or a phone number in this file. Each fact on the page must come from the resume or from a public repository.
+
+## Change the resume
+
+The resume comes from the LaTeX source of the current resume. Before you copy a new PDF to `assets/`, remove the email address and the phone number from the source, and remove each link to a private repository. Then build the PDF with tectonic. A test makes sure that the page has no email address and no phone number. The PDF does not have this test, so examine the PDF yourself.
 
 ## Speed budget
 
@@ -51,9 +64,9 @@ Each change must stay in this budget on a simulated phone (Lighthouse, mobile):
 These rules keep the page in the budget:
 
 - The page has one HTML file with the styles inline. Gzipped, it must stay under 14 KB, so that it fits in the first TCP window. A test makes sure of this.
-- The build puts all scripts in `dist/app.js`. The page asks for it 0.9 s after the load event, so the script does not delay the fonts or the first paint. The effects start in idle time, in jobs of at most 6 ms.
+- The build puts all scripts in `dist/app.js`, about 4 KB. The page loads it with `defer`, so the script does not stop the first paint.
 - The fonts use `font-display: optional`. If a font is late, the browser keeps the system font and the text does not move.
-- The project carousel is a scroll container with snap points, so it works without the script. The script stops the scroll and moves the slides with transforms, so the loop has no start and no end. Without the script, the project covers are CSS gradients. The script draws each cover again as a small dithered canvas, so the covers add no image request.
+- The page has no images. The measured numbers are in HTML tables.
 
 ## Publish
 

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tony Wong, software engineer</title>
+  <meta name="description" content="I build systems software and local AI tools. I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.">
+  <link rel="canonical" href="https://tonywonguf.github.io/">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="Tony Wong, software engineer">
+  <meta property="og:description" content="I build systems software and local AI tools. I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.">
+  <meta property="og:url" content="https://tonywonguf.github.io/">
+  <meta name="theme-color" content="#111110">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23111110'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23d8f59a'/%3E%3C/svg%3E">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="Text for AI assistants">
+  <link rel="preload" href="fonts/schibsted-grotesk-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/schibsted-grotesk-700.woff2" as="font" type="font/woff2" crossorigin>
+  <style>/* css */</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Tony Wong","url":"https://tonywonguf.github.io/","jobTitle":"Software engineer","sameAs":["https://github.com/tonywonguf","https://www.linkedin.com/in/tony-wong-uf"]}</script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#work">Skip to projects</a>
+  <header class="bar">
+    <a class="home" href="#top">Tony Wong</a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+      <a href="Tony_Wong_Resume.pdf">Resume</a>
+    </nav>
+  </header>
+  <main id="top">
+    <section class="hero col" aria-labelledby="name">
+      <h1 id="name">Tony Wong<span>I build systems software and local AI tools.</span></h1>
+      <p class="lead">I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.</p>
+      <p class="acts">
+        <a class="btn" href="Tony_Wong_Resume.pdf">Resume (PDF)</a>
+        <a href="https://github.com/tonywonguf" rel="me">GitHub</a>
+          <a href="https://www.linkedin.com/in/tony-wong-uf" rel="me">LinkedIn</a>
+      </p>
+      <dl class="proof" data-ui><div><dt>Needed skills loaded by Claude Haiku with Kumodesu, up from 57%</dt><dd>92%</dd></div><div><dt>Miltoast queries per second, one thread, 0.985 recall</dt><dd>8,600</dd></div><div><dt>GPA, B.S. Computer Science and Statistics, University of Florida</dt><dd>3.92</dd></div></dl>
+    </section>
+
+    <section class="work" id="work" aria-labelledby="t-work">
+      <div class="col">
+        <h2 id="t-work">Work</h2>
+        <article class="project" id="p-kumodesu" aria-labelledby="p-kumodesu-t">
+          <h3 id="p-kumodesu-t">Kumodesu<span>A skill router for Claude Code</span></h3>
+          <p class="stack">Rust, SQLite, BM25, MiniLM</p>
+          <p>Claude Code can load skills: files of instructions for one kind of job. With many skills installed, the model often does not load the one that it needs, and the list of skills costs tokens in the first request.</p>
+          <p>Kumodesu ranks 162 skills for each prompt and gives the model only the ones that fit. It keeps a SQLite index, scores each skill with BM25 and MiniLM vector search, and turns the score into a calibrated confidence. A warm daemon answers in 22 ms (p50).</p>
+          <table class="facts" data-ui>
+            <tbody>
+              <tr><th scope="row">Needed skills that Claude Haiku loaded, 979 prompts</th><td>57% before, 92% with Kumodesu</td></tr>
+              <tr><th scope="row">Same test with Claude Opus</th><td>98%</td></tr>
+              <tr><th scope="row">Skill tokens in the first request</th><td>20,689 before, about 400 after</td></tr>
+              <tr><th scope="row">Head-to-head against two open-source routers, 429 prompts</th><td>Highest recall</td></tr>
+            </tbody>
+          </table>
+          <form class="demo" id="router" data-ui role="search" aria-label="Router demo">
+            <label for="q">Type a task. The box ranks 16 skills while you type.</label>
+            <input id="q" name="q" type="text" value="my tests pass but I am not sure they catch bugs" autocomplete="off" spellcheck="false">
+            <ol class="hits" id="router-out" aria-live="polite"><li><span>mutation-testing</span><span class="bar" style="--w:1.000"></span><span class="val">4.13</span></li><li><span>diagnosing-bugs</span><span class="bar" style="--w:0.879"></span><span class="val">3.63</span></li><li><span>tdd</span><span class="bar" style="--w:0.432"></span><span class="val">1.79</span></li></ol>
+            <p class="small">This is BM25 over 16 skill descriptions, in your browser. The real router adds vector search, a calibrated confidence and 162 skills.</p>
+          </form>
+          <p class="small">Source code not public yet.</p>
+        </article>
+        <article class="project" id="p-miltoast" aria-labelledby="p-miltoast-t">
+          <h3 id="p-miltoast-t">Miltoast<span>A vector search engine with Raft replication</span></h3>
+          <p class="stack">C11, Go, Raft, HNSW, AVX2</p>
+          <p>The engine is written in C11. It does exact search and HNSW search, stores vectors as int8, and uses AVX2 kernels for the distance math.</p>
+          <p>A three-node Raft cluster in Go copies the data. It has quorum writes, linearizable reads, snapshots and mutual TLS between peers. Integration tests stop nodes and crash them to test failover and recovery.</p>
+          <table class="facts" data-ui>
+            <tbody>
+              <tr><th scope="row">Queries per second, one thread, 100K SIFT vectors</th><td>8,600</td></tr>
+              <tr><th scope="row">Recall at 10</th><td>0.985</td></tr>
+              <tr><th scope="row">p99 latency</th><td>145 µs</td></tr>
+              <tr><th scope="row">Differential fuzzing against exact search</th><td>9,386 searches, 151 scenarios, 0 mismatches</td></tr>
+            </tbody>
+          </table>
+          <p class="small">Source code not public yet.</p>
+        </article>
+        <article class="project" id="p-saola" aria-labelledby="p-saola-t">
+          <h3 id="p-saola-t">saola<span>Local voice dictation for Linux</span></h3>
+          <p class="stack">Rust, Parakeet, S1-mini, Wayland</p>
+          <p>You push one key, you speak, and clean text types into the window that has focus. No audio and no text goes to a cloud service.</p>
+          <p>Parakeet turns the speech into text on the GPU. A small local model adds punctuation and removes filler words. If that step takes more than 8 seconds, you get the raw text, so a dictation never stops.</p>
+          <p class="small">The macOS version installs with Homebrew.</p>
+          <pre><code>brew install tonywonguf/saola/saola</code></pre>
+          <p class="go"><a href="https://github.com/tonywonguf/saola">Source on GitHub</a></p>
+        </article>
+        <div class="repos">
+          <h3>Public repositories</h3>
+          <ul class="ledger">
+            <li><a href="https://github.com/tonywonguf/saola-mac">saola-mac</a><span class="what">About saola-mac</span><span class="year">2026</span></li>
+            <li><a href="https://github.com/tonywonguf/saola">saola</a><span class="what">About saola</span><span class="year">2026</span></li>
+            <li><a href="https://github.com/tonywonguf/homebrew-saola">homebrew-saola</a><span class="what">About homebrew-saola</span><span class="year">2010</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="col about" id="about" aria-labelledby="t-about">
+      <h2 id="t-about">About</h2>
+      <p>I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026 with a 3.92 GPA. I am the first person in my family to go to college.</p>
+      <p>At UF I was a teaching assistant for programming and computer architecture courses. I led help sessions and wrote the Python and Bash scripts that graded the work of more than 600 students.</p>
+      <p>Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer.</p>
+    </section>
+
+    <section class="col now" id="now" aria-labelledby="t-now">
+      <h2 id="t-now">What I work on now</h2>
+      <dl>
+        <div><dt>Kumodesu</dt><dd>Routing that finds the right skills for each prompt.</dd></div>
+        <div><dt>Voice input on Linux</dt><dd>Tools that type dictated text on Wayland, and a signal on the screen when the microphone is on.</dd></div>
+        <div><dt>Rust ports</dt><dd>Machine learning models in pure Rust, so that they run without Python.</dd></div>
+      </dl>
+    </section>
+
+    <section class="col ai" id="ai" aria-labelledby="t-ai">
+      <h2 id="t-ai">How I use AI</h2>
+      <p>I write code with Claude Code. Several sessions work at the same time. Each one takes one task from a shared task board, and I examine the result before I accept it.</p>
+      <p>I run small models on my own computer for dictation and text classification. The data stays on the computer.</p>
+      <p>An agent does not publish, send or delete anything without my approval.</p>
+    </section>
+
+    <section class="col contact" id="contact" aria-labelledby="t-contact">
+      <h2 id="t-contact">Contact</h2>
+      <p>The best way to reach me is a message on LinkedIn. My resume has the details of my work.</p>
+      <p class="acts">
+        <a class="btn" href="https://www.linkedin.com/in/tony-wong-uf">Message on LinkedIn</a>
+        <a href="Tony_Wong_Resume.pdf">Resume (PDF)</a>
+      </p>
+    </section>
+  </main>
+  <footer class="foot">
+    <p>Tony Wong, software engineer</p>
+    <p><a href="https://github.com/tonywonguf/tonywonguf.github.io">Source of this page</a> <a href="llms.txt">Plain text version</a></p>
+    <p>Built November 29, 2026</p>
+  </footer>
+</body>
+</html>

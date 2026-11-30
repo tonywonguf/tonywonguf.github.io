@@ -2,39 +2,133 @@
   "name": "Tony Wong",
   "githubUser": "tonywonguf",
   "siteUrl": "https://tonywonguf.github.io/",
-  "role": "Engineer",
-  "intro": "I am an engineer. I build local AI and agent tools for Linux, mostly in Rust.",
-  "headline": "I build *local AI* and agent tools for Linux, mostly in Rust.",
-  "education": "B.S. in Computer Science and Statistics, University of Florida, 2026",
-  "languages": [
-    "Rust",
-    "Go",
-    "C++",
-    "C",
-    "Python"
-  ],
+  "role": "Software engineer",
+  "headline": "I build systems software and local AI tools.",
+  "intro": "I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.",
+  "resume": "Tony_Wong_Resume.pdf",
   "links": {
     "github": "https://github.com/tonywonguf",
     "linkedin": "https://www.linkedin.com/in/tony-wong-uf"
   },
+  "featured": [
+    {
+      "name": "Kumodesu",
+      "what": "A skill router for Claude Code",
+      "stack": "Rust, SQLite, BM25, MiniLM",
+      "body": [
+        "Claude Code can load skills: files of instructions for one kind of job. With many skills installed, the model often does not load the one that it needs, and the list of skills costs tokens in the first request.",
+        "Kumodesu ranks 162 skills for each prompt and gives the model only the ones that fit. It keeps a SQLite index, scores each skill with BM25 and MiniLM vector search, and turns the score into a calibrated confidence. A warm daemon answers in 22 ms (p50)."
+      ],
+      "facts": [
+        [
+          "Needed skills that Claude Haiku loaded, 979 prompts",
+          "57% before, 92% with Kumodesu"
+        ],
+        [
+          "Same test with Claude Opus",
+          "98%"
+        ],
+        [
+          "Skill tokens in the first request",
+          "20,689 before, about 400 after"
+        ],
+        [
+          "Head-to-head against two open-source routers, 429 prompts",
+          "Highest recall"
+        ]
+      ],
+      "source": "Source code not public yet."
+    },
+    {
+      "name": "Miltoast",
+      "what": "A vector search engine with Raft replication",
+      "stack": "C11, Go, Raft, HNSW, AVX2",
+      "body": [
+        "The engine is written in C11. It does exact search and HNSW search, stores vectors as int8, and uses AVX2 kernels for the distance math.",
+        "A three-node Raft cluster in Go copies the data. It has quorum writes, linearizable reads, snapshots and mutual TLS between peers. Integration tests stop nodes and crash them to test failover and recovery."
+      ],
+      "facts": [
+        [
+          "Queries per second, one thread, 100K SIFT vectors",
+          "8,600"
+        ],
+        [
+          "Recall at 10",
+          "0.985"
+        ],
+        [
+          "p99 latency",
+          "145 µs"
+        ],
+        [
+          "Differential fuzzing against exact search",
+          "9,386 searches, 151 scenarios, 0 mismatches"
+        ]
+      ],
+      "source": "Source code not public yet."
+    },
+    {
+      "name": "saola",
+      "repo": "saola",
+      "what": "Local voice dictation for Linux",
+      "stack": "Rust, Parakeet, S1-mini, Wayland",
+      "body": [
+        "You push one key, you speak, and clean text types into the window that has focus. No audio and no text goes to a cloud service.",
+        "Parakeet turns the speech into text on the GPU. A small local model adds punctuation and removes filler words. If that step takes more than 8 seconds, you get the raw text, so a dictation never stops."
+      ],
+      "facts": [],
+      "code": "brew install tonywonguf/saola/saola",
+      "codeNote": "The macOS version installs with Homebrew."
+    }
+  ],
+  "about": [
+    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026 with a 3.92 GPA. I am the first person in my family to go to college.",
+    "At UF I was a teaching assistant for programming and computer architecture courses. I led help sessions and wrote the Python and Bash scripts that graded the work of more than 600 students.",
+    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
+  ],
   "now": [
-    "Voice input on Linux: tools that type dictated text on Wayland, and a signal on the screen when the microphone is on.",
-    "Ports of machine learning models to pure Rust, so that they operate without Python."
+    [
+      "Kumodesu",
+      "Routing that finds the right skills for each prompt."
+    ],
+    [
+      "Voice input on Linux",
+      "Tools that type dictated text on Wayland, and a signal on the screen when the microphone is on."
+    ],
+    [
+      "Rust ports",
+      "Machine learning models in pure Rust, so that they run without Python."
+    ]
   ],
   "ai": [
-    "I write code with Claude Code. Several sessions work at the same time. Each session takes one task from a shared task board, and I examine the result before I accept it.",
-    "I operate small models on my own computer for dictation and for text classification. The data stays on the computer.",
-    "An agent does not publish, send, or delete without my approval."
+    "I write code with Claude Code. Several sessions work at the same time. Each one takes one task from a shared task board, and I examine the result before I accept it.",
+    "I run small models on my own computer for dictation and text classification. The data stays on the computer.",
+    "An agent does not publish, send or delete anything without my approval."
   ],
   "projects": {
-    "recentDays": 120,
+    "recentDays": 3650,
     "exclude": [
       "tonywonguf.github.io"
     ],
     "blurbs": {},
     "include": [
       "saola",
-      "miltoast"
+      "saola-mac",
+      "homebrew-saola"
     ]
-  }
+  },
+  "proof": [
+    [
+      "Needed skills loaded by Claude Haiku with Kumodesu, up from 57%",
+      "92%"
+    ],
+    [
+      "Miltoast queries per second, one thread, 0.985 recall",
+      "8,600"
+    ],
+    [
+      "GPA, B.S. Computer Science and Statistics, University of Florida",
+      "3.92"
+    ]
+  ]
 }
