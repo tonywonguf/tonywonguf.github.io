@@ -199,9 +199,15 @@
       const d = img.data;
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
-          const f = (up ? h - 1 - y : y) / (h - 1);
+          // The up ramp is the exact mirror image of the down ramp, threshold included.
+          const ty = up ? h - 1 - y : y;
+          const f = ty / (h - 1);
           const v = f + 0.1 * Math.sin(x * 0.05 + f * 3) * (1 - f) * f * 4;
-          put(d, (y * w + x) * 4, v > B8[(y & 7) * 8 + (x & 7)] ? FIELD : SOOT);
+          put(
+            d,
+            (y * w + x) * 4,
+            v > B8[(ty & 7) * 8 + (x & 7)] ? FIELD : SOOT,
+          );
         }
       return { ctx, img, w, h };
     };

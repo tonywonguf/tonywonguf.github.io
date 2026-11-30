@@ -192,24 +192,107 @@ for (const [name, width, height] of [
       ),
     `${name}: both ramps are dithered at 4 px per pixel (${JSON.stringify(ramps)})`,
   );
+  // The ramps are dithered: many rows mix white and dark pixels. The top ramp is the mirror image
+  // of the bottom ramp, and the dark spot under the turkey replaces only white pixels.
+  const rampCheck = await page.evaluate(() => {
+    const [top, bottom] = [...document.querySelectorAll(".ramp")].map((cv) => ({
+      w: cv.width,
+      h: cv.height,
+      d: cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data,
+    }));
+    let mixed = 0;
+    for (let y = 0; y < bottom.h; y++) {
+      let white = 0;
+      for (let x = 0; x < bottom.w; x++)
+        if (bottom.d[(y * bottom.w + x) * 4] > 200) white++;
+      if (white > bottom.w * 0.05 && white < bottom.w * 0.95) mixed++;
+    }
+    let wrong = 0;
+    if (top.w === bottom.w && top.h === bottom.h)
+      for (let y = 0; y < top.h; y++)
+        for (let x = 0; x < top.w; x++) {
+          const lit = top.d[(y * top.w + x) * 4] > 50;
+          const white = bottom.d[((top.h - 1 - y) * top.w + x) * 4] > 200;
+          if (lit && !white) wrong++;
+        }
+    else wrong = -1;
+    return { mixed, h: bottom.h, wrong };
+  });
+  check(
+    rampCheck.mixed >= rampCheck.h / 2,
+    `${name}: the ramps are dithered (${rampCheck.mixed} of ${rampCheck.h} rows mix white and dark)`,
+  );
+  check(
+    rampCheck.wrong === 0,
+    `${name}: the turkey spot darkens only white pixels of the ramp (${rampCheck.wrong} wrong pixels)`,
+  );
+
+  // A part that is off the screen does not change.
+  await page.locator("#contact").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const off1 = await page.evaluate(() =>
+    document.querySelector(".orb").toDataURL(),
+  );
+  await page.waitForTimeout(700);
+  const off2 = await page.evaluate(() =>
+    document.querySelector(".orb").toDataURL(),
+  );
+  check(off1 === off2, `${name}: the planet stops while it is off the screen`);
+
   for (const id of ["walk", "nap"]) {
     const sel = `#${id} .glyphs`;
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.waitForSelector(`#${id}.live`, { timeout: 5000 });
     await page.waitForTimeout(300);
     const a = await glyphPixels(sel);
-    await page.waitForTimeout(1200);
-    const b = await glyphPixels(sel);
+    // Wait up to 4 s for a new frame: a loaded machine can be slow to start the loop.
+    let b = a;
+    for (let t = 0; t < 20 && b.h === a.h; t++) {
+      await page.waitForTimeout(200);
+      b = await glyphPixels(sel);
+    }
     check(
       a.n > 2000 && a.h !== b.h,
       `${name}: the ${id} figure is drawn and moves (${a.n} pixels)`,
     );
+    // Amber pixels: the open eyes of the bearcat (the turkey has amber too, so only nap uses this).
+    const amber = () =>
+      page.evaluate((s) => {
+        const cv = document.querySelector(s);
+        const d = cv
+          .getContext("2d")
+          .getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4)
+          if (
+            d[i + 3] > 200 &&
+            d[i] > 200 &&
+            d[i + 1] > 140 &&
+            d[i + 1] < 215 &&
+            d[i + 2] < 120
+          )
+            n++;
+        return n;
+      }, sel);
+    const before = id === "nap" ? await amber() : 0;
     // A click throws the glyphs away from their places.
     const box = await page.locator(`#${id}`).boundingBox();
     await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.6);
     await page.waitForTimeout(150);
     const c = await glyphPixels(sel);
     check(c.h !== b.h, `${name}: a click on the ${id} stage throws the glyphs`);
+    if (id === "nap") {
+      // The eyes stay open for 2.5 s. Look for them for up to 2 s.
+      let after = 0;
+      for (let t = 0; t < 10 && !after; t++) {
+        await page.waitForTimeout(200);
+        after = await amber();
+      }
+      check(
+        before === 0 && after > 0,
+        `${name}: the bearcat sleeps with closed eyes and opens them after a click (${before} then ${after} amber pixels)`,
+      );
+    }
   }
 
   // Every link on the page answers.
@@ -294,6 +377,21 @@ const f2 = await frame();
 check(
   f1[0] === f2[0] && f1[1] === f2[1] && f1[1].length > 5000,
   "reduced motion: the planet and the turkey stay still, also after a click",
+);
+// After a resize to phone width, the turkey is still on the screen (here it does not walk, so
+// only the placement can bring it back).
+await rm.setViewportSize({ width: 390, height: 844 });
+await rm.waitForTimeout(800);
+const onScreen = await rm.evaluate(() => {
+  const cv = document.querySelector("#walk .glyphs");
+  const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+  return { n, w: cv.width };
+});
+check(
+  onScreen.w <= 390 * 2 && onScreen.n > 2000,
+  `reduced motion: after a resize to 390 px the turkey is on the screen (${onScreen.n} pixels)`,
 );
 await rm.close();
 
