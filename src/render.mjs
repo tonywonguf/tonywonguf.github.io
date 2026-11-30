@@ -1,4 +1,4 @@
-import { turkey, frameHtml } from "./art.mjs";
+import { rank } from "./router.mjs";
 
 // Make the HTML page and llms.txt from the site text and the selected repositories.
 // This module does not read files or use the network, so the tests can call it directly.
@@ -12,16 +12,6 @@ export const esc = (s) =>
       ],
   );
 
-// "*word*" in the site text becomes an accent in italic.
-const accent = (s) => esc(s).replace(/\*([^*]+)\*/g, "<em>$1</em>");
-const plain = (s) => String(s).replace(/\*/g, "");
-
-const month = (d) =>
-  d.toLocaleDateString("en-US", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 const day = (d) =>
   d.toLocaleDateString("en-US", {
     day: "numeric",
@@ -29,95 +19,74 @@ const day = (d) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const pad = (n) => String(n).padStart(2, "0");
 const slug = (name) => "p-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const linkName = (name) =>
   name === "github" ? "GitHub" : name === "linkedin" ? "LinkedIn" : name;
 
-// A small number from the name, so each project gets the same cover at each build.
-const seed = (name) => {
-  let h = 2166136261;
-  for (const c of name) h = Math.imul(h ^ c.codePointAt(0), 16777619);
-  return h >>> 0;
-};
-// The base hue of the cover comes from the language.
-const hues = { Rust: 22, Go: 190, Python: 210, "C++": 330, C: 260, Shell: 120, Ruby: 355, JavaScript: 48, TypeScript: 215 };
-const coverStyle = (r) => {
-  const n = seed(r.name);
-  // Projects of one language stay near one hue, but each project moves it a little.
-  const hue = ((hues[r.language] ?? n % 360) + ((n >>> 4) % 120) - 60 + 360) % 360;
-  const x = 15 + (n % 70);
-  const y = 10 + ((n >>> 8) % 80);
-  const a = (n >>> 16) % 180;
-  return `--h:${hue};--x:${x}%;--y:${y}%;--a:${a}deg`;
-};
-// The big letters on the cover: the first part of the name, at most 6 characters.
-const mark = (name) => name.split(/[-_.]/)[0].slice(0, 6);
+// The example prompt in the router demo. The build ranks it, so the page shows a result without the script.
+export const EXAMPLE = "my tests pass but I am not sure they catch bugs";
 
-const slide = (r, i, total, inCarousel = true) => `
-          <div class="slide${i === 0 || !inCarousel ? " on" : ""}" id="${slug(r.name)}"${inCarousel ? ` role="group" aria-roledescription="slide" aria-label="${i + 1} of ${total}: ${esc(r.name)}"` : ""}>
-            <a class="cover" href="${esc(r.url)}" style="${coverStyle(r)}" tabindex="-1" aria-hidden="true">
-              <span class="cover-mark">${esc(mark(r.name))}</span>
-              <span class="cover-lang">${esc(r.language || "repo")}</span>
-            </a>
-            <div class="info">
-              <p class="no">N&#186; ${pad(i + 1)} / ${pad(total)}</p>
-              <h3><a href="${esc(r.url)}">${esc(r.name)}</a></h3>
-              ${r.description ? `<p class="desc">${esc(r.description)}</p>` : ""}
-              <ul class="tags" aria-label="Details">
-                ${r.language ? `<li>${esc(r.language)}</li>` : ""}
-                <li><time datetime="${r.pushed.toISOString().slice(0, 10)}">${month(r.pushed)}</time></li>
-              </ul>
-              <p class="go"><a class="btn" href="${esc(r.url)}">View project <span aria-hidden="true">&#8599;</span></a>${r.homepage ? ` <a class="btn ghost" href="${esc(r.homepage)}">Live site</a>` : ""}</p>
-            </div>
-          </div>`;
-
-const carousel = (items) => `
-        <div class="carousel" role="region" aria-roledescription="carousel" aria-label="Projects">
-          <div class="track" id="track" tabindex="0">${items.map((r, i) => slide(r, i, items.length)).join("")}
-          </div>
-          <div class="controls">
-            <button type="button" class="nav" id="prev" aria-label="Previous project">&#8592;</button>
-            <p class="pos" aria-live="polite"><span id="pos">01</span> / ${pad(items.length)}</p>
-            <button type="button" class="nav" id="next" aria-label="Next project">&#8594;</button>
-          </div>
-        </div>`;
-
-// An endless carousel needs at least 3 projects. With fewer, the page shows each project as a card.
-export const MIN_CAROUSEL = 3;
-const cards = (items) => `
-        <div class="cards">${items.map((r, i) => slide(r, i, items.length, false)).join("")}
-        </div>`;
-
-const row = (r) => `
-          <li>
-            <a href="${esc(r.url)}">${esc(r.name)}</a>
-            <span class="meta">${[r.language, r.pushed.getUTCFullYear()].filter(Boolean).map(esc).join(" · ")}</span>
-            ${r.description ? `<p>${esc(r.description)}</p>` : ""}
-          </li>`;
-
-const notes = (items) => `
-        <ul class="notes">${items.map((t) => `\n          <li>${esc(t)}</li>`).join("")}
-        </ul>`;
-
-export function renderPage({ site, recent, earlier, now, css, script, fonts }) {
-  const links = Object.entries(site.links).filter(([, url]) => url);
-  const navLinks = links
+const hitRows = (hits) => {
+  const top = hits.length ? hits[0].score : 1;
+  return hits
     .map(
-      ([n, url]) =>
-        `<a href="${esc(url)}" rel="me">${esc(linkName(n))} &#8599;</a>`,
+      (h) =>
+        `<li><span>${esc(h.name)}</span><span class="bar" style="--w:${(h.score / top).toFixed(3)}"></span><span class="val">${h.score.toFixed(2)}</span></li>`,
     )
-    .join("\n        ");
-  const ls = recent
-    .map((r) => `<a href="#${slug(r.name)}">${esc(r.name)}/</a>`)
-    .join(" ");
-  const who = [
-    site.name.toLowerCase(),
-    site.role.toLowerCase(),
-    site.languages.join(", ").toLowerCase(),
-  ].join(" · ");
-  const description = plain(site.intro);
+    .join("");
+};
+
+const demo = () => `
+          <form class="demo" id="router" data-ui role="search" aria-label="Router demo">
+            <label for="q">Type a task. The box ranks 16 skills while you type.</label>
+            <input id="q" name="q" type="text" value="${esc(EXAMPLE)}" autocomplete="off" spellcheck="false">
+            <ol class="hits" id="router-out" aria-live="polite">${hitRows(rank(EXAMPLE))}</ol>
+            <p class="small">This is BM25 over 16 skill descriptions, in your browser. The real router adds vector search, a calibrated confidence and 162 skills.</p>
+          </form>`;
+
+const facts = (rows) =>
+  rows.length
+    ? `
+          <table class="facts" data-ui>
+            <tbody>${rows.map(([k, v]) => `\n              <tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
+            </tbody>
+          </table>`
+    : "";
+
+const project = (p, repos, i) => {
+  const repo = p.repo ? repos.find((r) => r.name === p.repo) : null;
+  const link = repo
+    ? `<p class="go"><a href="${esc(repo.url)}">Source on GitHub</a></p>`
+    : p.source
+      ? `<p class="small">${esc(p.source)}</p>`
+      : "";
+  return `
+        <article class="project" id="${slug(p.name)}" aria-labelledby="${slug(p.name)}-t">
+          <h3 id="${slug(p.name)}-t">${esc(p.name)}<span>${esc(p.what)}</span></h3>
+          <p class="stack">${esc(p.stack)}</p>${p.body.map((t) => `\n          <p>${esc(t)}</p>`).join("")}${facts(p.facts)}${i === 0 ? demo() : ""}${
+            p.code
+              ? `
+          <p class="small">${esc(p.codeNote)}</p>
+          <pre><code>${esc(p.code)}</code></pre>`
+              : ""
+          }
+          ${link}
+        </article>`;
+};
+
+const repoRows = (repos) =>
+  repos
+    .map(
+      (r) => `
+            <li><a href="${esc(r.url)}">${esc(r.name)}</a><span class="what">${esc(r.description)}</span><span class="year">${r.pushed.getUTCFullYear()}</span></li>`,
+    )
+    .join("");
+
+export function renderPage({ site, recent, earlier, now, css, fonts }) {
+  const repos = [...recent, ...earlier];
+  const links = Object.entries(site.links).filter(([, url]) => url);
   const title = `${site.name}, ${site.role.toLowerCase()}`;
+  const description = `${site.headline} ${site.intro}`;
   const preload = fonts
     .map(
       (f) =>
@@ -132,6 +101,9 @@ export function renderPage({ site, recent, earlier, now, css, script, fonts }) {
     jobTitle: site.role,
     sameAs: links.map(([, url]) => url),
   }).replace(/</g, "\\u003c");
+  const profileLinks = links
+    .map(([n, url]) => `<a href="${esc(url)}" rel="me">${esc(linkName(n))}</a>`)
+    .join("\n          ");
 
   return `<!doctype html>
 <html lang="en">
@@ -145,98 +117,94 @@ export function renderPage({ site, recent, earlier, now, css, script, fonts }) {
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${esc(site.siteUrl)}">
-  <meta name="theme-color" content="#f4f2ed" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131311" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d6b5b'/%3E%3Ccircle cx='5.5' cy='8' r='1.6' fill='%23f4f2ed'/%3E%3Ccircle cx='10.5' cy='8' r='1.6' fill='%23f4f2ed'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#111110">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23111110'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23d8f59a'/%3E%3C/svg%3E">
   <link rel="alternate" type="text/plain" href="llms.txt" title="Text for AI assistants">
   ${preload}
   <style>${css}</style>
   <script type="application/ld+json">${ld}</script>
+  <script src="app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#work">Skip to projects</a>
-  <header class="wrap top">
-    <a class="home" href="#top" id="top">${esc(site.githubUser)}</a>
-    <nav aria-label="Sections and profiles">
-        <a href="#work">Work</a>
-        <a href="#now">Now</a>
-        <a href="#ai">AI</a>
-        ${navLinks}
+  <header class="bar">
+    <a class="home" href="#top">${esc(site.name)}</a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+      <a href="${esc(site.resume)}">Resume</a>
     </nav>
   </header>
-  <main>
-    <section class="wrap hero" aria-labelledby="name">
-      <div class="hero-text">
-        <h1 id="name">${esc(site.name)}</h1>
-        <p class="lede">${accent(site.headline)}</p>
-        <p class="facts">${esc(site.education)}.</p>
-        <div class="shell" aria-label="Summary in the form of terminal output">
-          <p class="cmd">whoami</p>
-          <p>${esc(who)}</p>
-          <p class="cmd">ls ~/build</p>
-          <p>${ls || "(empty)"}</p>
-        </div>
-      </div>
+  <main id="top">
+    <section class="hero col" aria-labelledby="name">
+      <h1 id="name">${esc(site.name)}<span>${esc(site.headline)}</span></h1>
+      <p class="lead">${esc(site.intro)}</p>
+      <p class="acts">
+        <a class="btn" href="${esc(site.resume)}">Resume (PDF)</a>
+        ${profileLinks}
+      </p>
+      <dl class="proof" data-ui>${(site.proof || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     </section>
-    <div class="stage" id="stage" aria-hidden="true">
-      <canvas></canvas>
-      <p class="say" hidden>gobble gobble!</p>
-      <pre class="walker">${frameHtml(turkey(0, 1))}</pre>
-    </div>
 
-    <section class="part" id="work" aria-labelledby="t-work">
-      <div class="wrap">
-        <div class="part-head">
-          <h2 id="t-work">What I build</h2>
-          <span class="count">${recent.length} active, from GitHub</span>
-        </div>
-        ${
-          recent.length
-            ? recent.length >= MIN_CAROUSEL
-              ? carousel(recent)
-              : cards(recent)
-            : `<p>No public projects were updated recently. Older work is below.</p>`
-        }${
-          earlier.length
+    <section class="work" id="work" aria-labelledby="t-work">
+      <div class="col">
+        <h2 id="t-work">Work</h2>${site.featured.map((p, i) => project(p, repos, i)).join("")}${
+          repos.length
             ? `
-        <h3 class="sub">Earlier work</h3>
-        <ul class="rows">${earlier.map(row).join("")}
-        </ul>`
+        <div class="repos">
+          <h3>Public repositories</h3>
+          <ul class="ledger">${repoRows(repos)}
+          </ul>
+        </div>`
             : ""
         }
       </div>
     </section>
 
-    <section class="part" id="now" aria-labelledby="t-now">
-      <div class="wrap">
-        <div class="part-head"><h2 id="t-now">What I work on now</h2></div>${notes(site.now)}
-      </div>
+    <section class="col about" id="about" aria-labelledby="t-about">
+      <h2 id="t-about">About</h2>${site.about.map((t) => `\n      <p>${esc(t)}</p>`).join("")}
     </section>
 
-    <section class="part" id="ai" aria-labelledby="t-ai">
-      <div class="wrap">
-        <div class="part-head"><h2 id="t-ai">How I use AI</h2></div>${notes(site.ai)}
-      </div>
+    <section class="col now" id="now" aria-labelledby="t-now">
+      <h2 id="t-now">What I work on now</h2>
+      <dl>${site.now.map(([k, v]) => `\n        <div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
+      </dl>
+    </section>
+
+    <section class="col ai" id="ai" aria-labelledby="t-ai">
+      <h2 id="t-ai">How I use AI</h2>${site.ai.map((t) => `\n      <p>${esc(t)}</p>`).join("")}
+    </section>
+
+    <section class="col contact" id="contact" aria-labelledby="t-contact">
+      <h2 id="t-contact">Contact</h2>
+      <p>The best way to reach me is a message on LinkedIn. My resume has the details of my work.</p>
+      <p class="acts">
+        <a class="btn" href="${esc(site.links.linkedin)}">Message on LinkedIn</a>
+        <a href="${esc(site.resume)}">Resume (PDF)</a>
+      </p>
     </section>
   </main>
-  <footer class="wrap foot">
-    <p>This page is built from my public GitHub repositories. Last build: ${day(now)}.</p>
-    <p><a href="${esc(site.links.github)}/${esc(site.githubUser)}.github.io">Source</a> · <a href="llms.txt">llms.txt</a> (this page as plain text, for AI assistants)</p>
+  <footer class="foot">
+    <p>${esc(site.name)}, ${esc(site.role.toLowerCase())}</p>
+    <p><a href="${esc(site.links.github)}/${esc(site.githubUser)}.github.io">Source of this page</a> <a href="llms.txt">Plain text version</a></p>
+    <p>Built ${day(now)}</p>
   </footer>
-  <script>addEventListener("load",()=>setTimeout(()=>document.body.append(Object.assign(document.createElement("script"),{src:"app.js"})),900))</script>
 </body>
 </html>
 `;
 }
 
 export function renderLlms({ site, recent, earlier, now }) {
+  const repos = [...recent, ...earlier];
   const item = (r) =>
     `- [${r.name}](${r.url})${r.description ? `: ${r.description}` : ""}${r.language ? ` (${r.language})` : ""}`;
+  const feat = (p) =>
+    `### ${p.name}: ${p.what}\n\n${p.stack}\n\n${p.body.join("\n\n")}\n${p.facts.map(([k, v]) => `\n- ${k}: ${v}`).join("")}${p.facts.length ? "\n" : ""}`;
   return `# ${site.name}
 
-> ${plain(site.intro)}
+> ${site.headline} ${site.intro}
 
-${site.education}. Languages: ${site.languages.join(", ")}.
+Resume: ${site.siteUrl}${site.resume}
 
 ## Profiles
 
@@ -245,18 +213,22 @@ ${Object.entries(site.links)
   .map(([n, url]) => `- [${linkName(n)}](${url})`)
   .join("\n")}
 
-## What I build
+## Work
 
-${recent.map(item).join("\n") || "- No public projects were updated recently."}
-${earlier.length ? `\n## Earlier work\n\n${earlier.map(item).join("\n")}\n` : ""}
+${site.featured.map(feat).join("\n")}
+${repos.length ? `\n## Public repositories\n\n${repos.map(item).join("\n")}\n` : ""}
+## About
+
+${site.about.join("\n\n")}
+
 ## What I work on now
 
-${site.now.map((t) => `- ${t}`).join("\n")}
+${site.now.map(([k, v]) => `- ${k}: ${v}`).join("\n")}
 
 ## How I use AI
 
 ${site.ai.map((t) => `- ${t}`).join("\n")}
 
-Last build: ${day(now)}. The list contains only public GitHub repositories.
+Last build: ${day(now)}. The repository list contains only public GitHub repositories.
 `;
 }

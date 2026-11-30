@@ -1,0 +1,75 @@
+# Tony Wong
+
+> I build systems software and local AI tools. I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.
+
+Resume: https://tonywonguf.github.io/Tony_Wong_Resume.pdf
+
+## Profiles
+
+- [GitHub](https://github.com/tonywonguf)
+- [LinkedIn](https://www.linkedin.com/in/tony-wong-uf)
+
+## Work
+
+### Kumodesu: A skill router for Claude Code
+
+Rust, SQLite, BM25, MiniLM
+
+Claude Code can load skills: files of instructions for one kind of job. With many skills installed, the model often does not load the one that it needs, and the list of skills costs tokens in the first request.
+
+Kumodesu ranks 162 skills for each prompt and gives the model only the ones that fit. It keeps a SQLite index, scores each skill with BM25 and MiniLM vector search, and turns the score into a calibrated confidence. A warm daemon answers in 22 ms (p50).
+
+- Needed skills that Claude Haiku loaded, 979 prompts: 57% before, 92% with Kumodesu
+- Same test with Claude Opus: 98%
+- Skill tokens in the first request: 20,689 before, about 400 after
+- Head-to-head against two open-source routers, 429 prompts: Highest recall
+
+### Miltoast: A vector search engine with Raft replication
+
+C11, Go, Raft, HNSW, AVX2
+
+The engine is written in C11. It does exact search and HNSW search, stores vectors as int8, and uses AVX2 kernels for the distance math.
+
+A three-node Raft cluster in Go copies the data. It has quorum writes, linearizable reads, snapshots and mutual TLS between peers. Integration tests stop nodes and crash them to test failover and recovery.
+
+- Queries per second, one thread, 100K SIFT vectors: 8,600
+- Recall at 10: 0.985
+- p99 latency: 145 µs
+- Differential fuzzing against exact search: 9,386 searches, 151 scenarios, 0 mismatches
+
+### saola: Local voice dictation for Linux
+
+Rust, Parakeet, S1-mini, Wayland
+
+You push one key, you speak, and clean text types into the window that has focus. No audio and no text goes to a cloud service.
+
+Parakeet turns the speech into text on the GPU. A small local model adds punctuation and removes filler words. If that step takes more than 8 seconds, you get the raw text, so a dictation never stops.
+
+
+## Public repositories
+
+- [saola-mac](https://github.com/tonywonguf/saola-mac): About saola-mac (Rust)
+- [saola](https://github.com/tonywonguf/saola): About saola (Rust)
+- [homebrew-saola](https://github.com/tonywonguf/homebrew-saola): About homebrew-saola (Ruby)
+
+## About
+
+I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026 with a 3.92 GPA. I am the first person in my family to go to college.
+
+At UF I was a teaching assistant for programming and computer architecture courses. I led help sessions and wrote the Python and Bash scripts that graded the work of more than 600 students.
+
+Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer.
+
+## What I work on now
+
+- Kumodesu: Routing that finds the right skills for each prompt.
+- Voice input on Linux: Tools that type dictated text on Wayland, and a signal on the screen when the microphone is on.
+- Rust ports: Machine learning models in pure Rust, so that they run without Python.
+
+## How I use AI
+
+- I write code with Claude Code. Several sessions work at the same time. Each one takes one task from a shared task board, and I examine the result before I accept it.
+- I run small models on my own computer for dictation and text classification. The data stays on the computer.
+- An agent does not publish, send or delete anything without my approval.
+
+Last build: November 29, 2026. The repository list contains only public GitHub repositories.

@@ -1,6 +1,6 @@
 // Screenshots of the built site at phone, tablet and desktop width, light and dark.
 // Usage: node perf/shots.mjs URL OUTDIR
-// It needs puppeteer-core and CHROME_PATH. It also makes a screenshot of the project carousel.
+// It needs puppeteer-core and CHROME_PATH.
 
 import puppeteer from "puppeteer-core";
 
