@@ -33,14 +33,14 @@ test("the dither parts are canvases that screen readers skip", () => {
   // The turkey stage is between the hero and the work field, and its ramp touches the field.
   assert.match(
     html,
-    /<\/section>\s*<div class="stage walk" id="walk" aria-hidden="true"><canvas class="glyphs"><\/canvas><canvas class="ramp"><\/canvas><\/div>\s*<section class="work"/,
+    /<\/section>\s*<div class="stage walk" id="walk" aria-hidden="true"><canvas class="turkey"><\/canvas><canvas class="ramp"><\/canvas><\/div>\s*<section class="work"/,
   );
   // The work field ends with a ramp back to the dark ground.
   assert.match(
     html,
     /<canvas class="ramp up" aria-hidden="true"><\/canvas>\s*<\/section>/,
   );
-  // No image file: a late image would count as the largest paint.
+  // A late image would count as the largest paint.
   assert.doesNotMatch(html, /<img /);
 });
 
@@ -51,10 +51,12 @@ test("the CSS gives each canvas a fixed size, so a late draw does not move the l
   );
   assert.match(
     css,
-    /\.walk \{[^}]*height: calc\(22 \* 1\.15 \* var\(--gf\) \+ 5rem\)/,
+    /\.walk \{[^}]*height: calc\(64px \* var\(--turkey-pixel\) \+ 5rem \+ 24px\)/,
   );
   assert.match(css, /\.orb \{[^}]*height: 100%/);
-  assert.match(css, /image-rendering: pixelated/);
+  assert.match(css, /\.turkey \{\s*image-rendering: pixelated/);
+  assert.match(css, /\.walk \{[^}]*--turkey-pixel: 3/);
+  assert.match(css, /@media \(max-width: 40rem\) \{\s*\.walk \{[^}]*--turkey-pixel: 2/);
   // The full-width canvases must not make the page scroll sideways.
   assert.match(css, /html \{\s*overflow-x: clip;/);
 });

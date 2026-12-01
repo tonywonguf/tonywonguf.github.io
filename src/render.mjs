@@ -155,7 +155,7 @@ export function renderPage({
       <canvas class="orb" aria-hidden="true"></canvas>
     </section>
 
-    <div class="stage walk" id="walk" aria-hidden="true"><canvas class="glyphs"></canvas><canvas class="ramp"></canvas></div>
+    <div class="stage walk" id="walk" aria-hidden="true"><canvas class="turkey"></canvas><canvas class="ramp"></canvas></div>
 
     <section class="work" id="work" aria-labelledby="t-work">
       <div class="col">

@@ -22,6 +22,31 @@ const check = (ok, what) => {
   if (!ok) fails.push(what);
 };
 
+const turkeyPixels = (page) => page.evaluate(() => {
+  const cv = document.querySelector("#walk .turkey");
+  const { width: canvasW, height: canvasH } = cv;
+  const data = cv.getContext("2d").getImageData(0, 0, canvasW, canvasH).data;
+  let count = 0;
+  let hash = 0;
+  let left = canvasW;
+  let right = 0;
+  let top = canvasH;
+  let bottom = 0;
+  for (let y = 0; y < canvasH; y++)
+    for (let x = 0; x < canvasW; x++) {
+      const i = (y * canvasW + x) * 4;
+      if (!data[i + 3]) continue;
+      count++;
+      hash = (hash * 31 + i + data[i]) % 1000000007;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  return { count, hash, left, right, top, bottom, canvasW, canvasH };
+});
+const isTurkey = (f) => f.count > 1800 && f.right - f.left < 76 && f.bottom - f.top < 64;
+
 for (const [name, width, height] of [
   ["phone", 390, 844],
   ["desktop", 1440, 900],
@@ -111,7 +136,7 @@ for (const [name, width, height] of [
     );
   }
 
-  // The dither parts and the two ASCII stages.
+  // The dither parts and the turkey stage.
   check(
     /^app\.[0-9a-f]{10}\.js$/.test(
       await page.$eval("script[src]", (s) => s.getAttribute("src")),
@@ -159,21 +184,7 @@ for (const [name, width, height] of [
     `${name}: no dither pixel is behind the name (${orb.behind})`,
   );
 
-  const glyphPixels = (sel) =>
-    page.evaluate((s) => {
-      const cv = document.querySelector(s);
-      const d = cv
-        .getContext("2d")
-        .getImageData(0, 0, cv.width, cv.height).data;
-      let n = 0;
-      let h = 0;
-      for (let i = 3; i < d.length; i += 4)
-        if (d[i]) {
-          n++;
-          h = (h * 31 + i) % 1000000007;
-        }
-      return { n, h };
-    }, sel);
+  await page.waitForSelector("#walk.live", { timeout: 5000 });
   const ramps = await page.evaluate(() =>
     [...document.querySelectorAll(".ramp")].map((cv) => {
       const d = cv
@@ -227,41 +238,48 @@ for (const [name, width, height] of [
     `${name}: the turkey spot darkens only white pixels of the ramp (${rampCheck.wrong} wrong pixels)`,
   );
 
+  const stage = page.locator("#walk");
+  await stage.scrollIntoViewIfNeeded();
+  await page.waitForSelector("#walk.live", { timeout: 5000 });
+  const first = await turkeyPixels(page);
+  let moving = first;
+  for (let i = 0; i < 20 && moving.hash === first.hash; i++) {
+    await page.waitForTimeout(200);
+    moving = await turkeyPixels(page);
+  }
+  check(
+    isTurkey(first) && moving.hash !== first.hash,
+    `${name}: the turkey is drawn and moves (${first.count} pixels)`,
+  );
+
+  const stageBox = await stage.boundingBox();
+  await page.mouse.click(
+    stageBox.x + stageBox.width * ((moving.left + moving.right) / 2 / moving.canvasW),
+    stageBox.y + stageBox.height * ((moving.top + moving.bottom) / 2 / moving.canvasH),
+  );
+  await page.waitForTimeout(150);
+  const scattered = await turkeyPixels(page);
+  check(!isTurkey(scattered), `${name}: a click scatters the turkey cells`);
+  let returned = scattered;
+  for (let i = 0; i < 20 && !isTurkey(returned); i++) {
+    await page.waitForTimeout(200);
+    returned = await turkeyPixels(page);
+  }
+  check(isTurkey(returned), `${name}: the spring brings the cells home`);
+
   // A part that is off the screen does not change.
   await page.locator("#contact").scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  const off1 = await page.evaluate(() =>
-    document.querySelector(".orb").toDataURL(),
+  const offscreen = () => page.evaluate(() =>
+    [".orb", "#walk .turkey"].map((s) => document.querySelector(s).toDataURL()),
   );
+  const off1 = await offscreen();
   await page.waitForTimeout(700);
-  const off2 = await page.evaluate(() =>
-    document.querySelector(".orb").toDataURL(),
+  const off2 = await offscreen();
+  check(
+    off1[0] === off2[0] && off1[1] === off2[1],
+    `${name}: the planet and turkey stop while they are off the screen`,
   );
-  check(off1 === off2, `${name}: the planet stops while it is off the screen`);
-
-  for (const id of ["walk"]) {
-    const sel = `#${id} .glyphs`;
-    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
-    await page.waitForSelector(`#${id}.live`, { timeout: 5000 });
-    await page.waitForTimeout(300);
-    const a = await glyphPixels(sel);
-    // Wait up to 4 s for a new frame: a loaded machine can be slow to start the loop.
-    let b = a;
-    for (let t = 0; t < 20 && b.h === a.h; t++) {
-      await page.waitForTimeout(200);
-      b = await glyphPixels(sel);
-    }
-    check(
-      a.n > 2000 && a.h !== b.h,
-      `${name}: the ${id} figure is drawn and moves (${a.n} pixels)`,
-    );
-    // A click throws the glyphs away from their places.
-    const box = await page.locator(`#${id}`).boundingBox();
-    await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.6);
-    await page.waitForTimeout(150);
-    const c = await glyphPixels(sel);
-    check(c.h !== b.h, `${name}: a click on the ${id} stage throws the glyphs`);
-  }
 
   // Every link on the page answers.
   const hrefs = [
@@ -334,7 +352,7 @@ await rm.locator("#walk").scrollIntoViewIfNeeded();
 await rm.waitForSelector("#walk.live", { timeout: 5000 });
 const frame = () =>
   rm.evaluate(() =>
-    [".orb", "#walk .glyphs"].map((s) => document.querySelector(s).toDataURL()),
+    [".orb", "#walk .turkey"].map((s) => document.querySelector(s).toDataURL()),
   );
 const f1 = await frame();
 await rm.waitForTimeout(1200);
@@ -343,23 +361,17 @@ await rm.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 await rm.waitForTimeout(300);
 const f2 = await frame();
 check(
-  f1[0] === f2[0] && f1[1] === f2[1] && f1[1].length > 5000,
+  f1[0] === f2[0] && f1[1] === f2[1] && isTurkey(await turkeyPixels(rm)),
   "reduced motion: the planet and the turkey stay still, also after a click",
 );
 // After a resize to phone width, the turkey is still on the screen (here it does not walk, so
 // only the placement can bring it back).
 await rm.setViewportSize({ width: 390, height: 844 });
 await rm.waitForTimeout(800);
-const onScreen = await rm.evaluate(() => {
-  const cv = document.querySelector("#walk .glyphs");
-  const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
-  let n = 0;
-  for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
-  return { n, w: cv.width };
-});
+const onScreen = await turkeyPixels(rm);
 check(
-  onScreen.w <= 390 * 2 && onScreen.n > 2000,
-  `reduced motion: after a resize to 390 px the turkey is on the screen (${onScreen.n} pixels)`,
+  onScreen.canvasW === Math.ceil(390 / 2) && isTurkey(onScreen),
+  `reduced motion: after a resize to 390 px the turkey is on the screen (${onScreen.count} pixels)`,
 );
 await rm.close();
 
