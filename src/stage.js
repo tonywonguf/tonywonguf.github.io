@@ -1,9 +1,8 @@
-// The dither effects and the two ASCII stages. The build puts this file after art.mjs in dist/app.js.
+// The dither effects and the ASCII stage. The build puts this file after art.mjs in dist/app.js.
 // Parts:
 //   .orb    a dithered planet with a ring in the hero. The pointer moves its light.
 //   .ramp   a dithered edge between the dark ground and the white work field.
 //   #walk   the turkey walks and pecks on the top ramp of the work field.
-//   #nap    the bearcat sleeps on a branch above the footer.
 // All work starts after the load, in idle jobs of at most 6 ms, so the page has no long task.
 // Every canvas is pixelated and has a size from CSS, so nothing moves the layout.
 // The loops run only while their part is on the screen and the tab is visible.
@@ -221,7 +220,7 @@
 
     // A stage of glyph figures. Each cell has an offset and a speed, so a click can throw the glyphs
     // and a spring brings them home.
-    // Palette: codes 0 to 9 (the turkey and the branch), a to c (the bearcat), and the ink.
+    // Palette: codes 0 to 9 and a to c, and the ink.
     const PAL = [
       "#a87a4f",
       "#c9915a",
@@ -539,55 +538,6 @@
           f.x = x;
           f.f = frames(p, dir);
           spot(f, st);
-        },
-      );
-    }
-
-    // The bearcat sleeps. It breathes slowly, a "z" rises from it, and its tail swings a little.
-    // A click wakes it for a moment: its eyes open.
-    const nap = document.getElementById("nap");
-    if (nap) {
-      let awake = -9;
-      const naps = {};
-      glyphs(
-        nap,
-        [[BEARCAT_W, BEARCAT_H]],
-        (st, [f]) => {
-          const fw = f.W * st.cw;
-          f.x = Math.max(0, st.w - fw);
-          f.y = st.h - f.H * st.lh;
-          st.floor = st.h - st.lh * 3;
-          st.poke = (clock) => (awake = clock);
-          // The branch goes on to the left edge of the stage.
-          const n = Math.floor(f.x / st.cw);
-          st.extra = (buckets) => {
-            for (let c = 0; c < n; c++) {
-              const x = f.x - (c + 1) * st.cw;
-              const r = 15;
-              buckets[0 * 3 + 1].push(
-                c === n - 1 ? "(" : c % 9 === 4 ? "o" : "=",
-                x,
-                f.y + (r + 0.5) * st.lh,
-              );
-              buckets[0 * 3].push(
-                c === n - 1 ? "(" : "~",
-                x,
-                f.y + (r + 1.5) * st.lh,
-              );
-            }
-          };
-        },
-        (st, [f], s) => {
-          const open = s - awake < 2.5;
-          const breath = 0.5 + 0.5 * Math.sin(s * 1.3);
-          const z = open ? -1 : (s * 0.25) % 1;
-          const key = [
-            Math.round(breath * 3) / 3,
-            open ? 1 : 0,
-            Math.round(Math.sin(s * 0.7) * 3) / 3,
-            Math.round(z * 12) / 12,
-          ];
-          f.f = naps[key] ||= bearcat(...key);
         },
       );
     }

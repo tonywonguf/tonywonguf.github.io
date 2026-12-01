@@ -1,5 +1,4 @@
-// Colored ASCII art for the two stages: the turkey under the first screen, and the bearcat
-// that sleeps on a branch above the footer.
+// Colored ASCII art for the stage: the turkey under the first screen.
 // The build puts this file (without "export") at the start of dist/app.js, so stage.js can call it.
 // A frame is { t: [rows of characters], k: [rows of color codes] }. Code "." is no color.
 // The codes 0 to 9 and a to c select a color of the palette in stage.js.
@@ -166,101 +165,5 @@ export function turkey(pose, dir) {
     46,
     22,
     dir,
-  );
-}
-
-// The bearcat (a binturong) asleep on a branch. It faces left, with its chin on the branch.
-// breath: 0 to 1 lifts the back. eyes: 0 closed, 1 open. sway: -1 to 1 moves the hanging tail.
-// z: 0 to 1 moves a "z" up from the nose, or a value below 0 shows no "z".
-export const BEARCAT_W = 58;
-export const BEARCAT_H = 21;
-export function bearcat(breath, eyes, sway, z) {
-  // The top of the branch is at y 29.
-  const by = 29;
-  // Shaggy fur: the glyph depends on the cell, so the coat does not change from frame to frame.
-  const fur = (x, y) => {
-    const n =
-      Math.sin(Math.floor(x) * 12.9898 + Math.floor(y / 2) * 78.233) * 43758.5;
-    return "#%#&%#"[Math.floor((n - Math.floor(n)) * 6)];
-  };
-  // The coat is dark ("a"), with a lighter top ("b") where the light falls.
-  const back = 6.6 + 0.9 * breath;
-  const body = ell(31, by - back + 0.4, 15, back, (u, v, d, x, y) =>
-    d > 0.86 && v < 0
-      ? [Math.abs(u) > 0.75 ? (u < 0 ? "(" : ")") : "~", "b"]
-      : [fur(x, y), 0.55 - 0.3 * u - 0.6 * v > 0.75 ? "b" : "a"],
-  );
-  // The face is lighter than the coat, so the head stands out from the body.
-  const head = ell(11.5, by - 5, 6.6, 5.2, (u, v, d) =>
-    d > 0.8
-      ? [v < -0.4 ? "~" : u < 0 ? "(" : ")", "b"]
-      : [d < 0.18 && v > 0.1 ? "=" : ":", "c"],
-  );
-  // Round ears with white tufts.
-  const ear = (cx) =>
-    ell(cx, by - 10.6, 1.9, 2.1, (u, v) =>
-      v < -0.25 ? ["^", "c"] : [u < 0 ? "(" : ")", "b"],
-    );
-  const eye = (cx) =>
-    ell(cx, by - 6, 1.3, 0.8, () => (eyes ? ["O", "3"] : ["-", "a"]));
-  const nose = ell(5.6, by - 3.8, 1.1, 1, () => ["@", "a"]);
-  // The long white whiskers of a binturong.
-  const whisker = (y1, y2) =>
-    seg(6.5, by - 3 + y1, 0.8, by - 3 + y2, 0.45, "-", "c");
-  // The legs hang down at the two sides of the branch.
-  const leg = (x0, x1) => seg(x0, by + 1, x1, by + 7.5, 1.2, slant, "a");
-  const paw = (x1) => ell(x1, by + 8.3, 1.6, 1, () => ["m", "b"]);
-  // The tail goes back over the end of the branch and hangs down. Its tip curls.
-  const s = sway * 1.4;
-  const tail = [
-    [43, by - 4, 50, by - 1.5, 2.8],
-    [50, by - 1.5, 53.5, by + 4, 2.6],
-    [53.5, by + 4, 54 + s, by + 10, 2.3],
-    [54 + s, by + 10, 52 + s * 1.3, by + 13.5, 1.9],
-    [52 + s * 1.3, by + 13.5, 49.5 + s * 1.3, by + 12, 1.4],
-  ].map(([x1, y1, x2, y2, w]) => {
-    const part = seg(x1, y1, x2, y2, w, "", "a");
-    return (x, y) => (part(x, y) ? [fur(x, y), "a"] : null);
-  });
-  // The branch: bark on top, a darker row under it, and a short twig.
-  const branch = (x, y) =>
-    y >= by + 1.5 && y <= by + 4.5
-      ? [y < by + 3 ? (Math.floor(x) % 9 === 4 ? "o" : "=") : "~", "0"]
-      : null;
-  const twig = seg(36, by + 2, 40, by + 8, 0.6, "\\", "0");
-  const leaf = ell(40.8, by + 8.6, 1.4, 1, () => ["&", "9"]);
-  const zz =
-    z < 0
-      ? []
-      : [
-          ell(5.5 - z * 3, by - 10 - z * 16, 0.5, 1, () => [
-            "z",
-            z > 0.6 ? "a" : "c",
-          ]),
-        ];
-  return raster(
-    [
-      twig,
-      leaf,
-      ...tail,
-      leg(16, 15.4),
-      leg(38, 38.8),
-      paw(15.4),
-      paw(38.8),
-      branch,
-      body,
-      head,
-      ear(9),
-      ear(14.4),
-      eye(9.3),
-      eye(13.2),
-      nose,
-      whisker(-0.6, -2.4),
-      whisker(0.6, 1.6),
-      ...zz,
-    ],
-    BEARCAT_W,
-    BEARCAT_H,
-    1,
   );
 }

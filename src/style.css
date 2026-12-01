@@ -501,10 +501,6 @@ html {
   height: 5rem;
   margin: var(--gap) -20px calc(-1 * var(--gap));
 }
-.nap {
-  height: calc(21 * 1.15 * var(--gf));
-  margin-top: var(--gap);
-}
 @media (max-width: 40rem) {
   .stage {
     --gf: 8px;

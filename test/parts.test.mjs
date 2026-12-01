@@ -40,11 +40,6 @@ test("the dither parts are canvases that screen readers skip", () => {
     html,
     /<canvas class="ramp up" aria-hidden="true"><\/canvas>\s*<\/section>/,
   );
-  // The bearcat sleeps after the contact section, before the footer.
-  assert.match(
-    html,
-    /id="contact"[\s\S]*<div class="stage nap col" id="nap" aria-hidden="true"><canvas class="glyphs"><\/canvas><\/div>\s*<\/main>/,
-  );
   // No image file: a late image would count as the largest paint.
   assert.doesNotMatch(html, /<img /);
 });
@@ -58,7 +53,6 @@ test("the CSS gives each canvas a fixed size, so a late draw does not move the l
     css,
     /\.walk \{[^}]*height: calc\(22 \* 1\.15 \* var\(--gf\) \+ 5rem\)/,
   );
-  assert.match(css, /\.nap \{[^}]*height: calc\(21 \* 1\.15 \* var\(--gf\)\)/);
   assert.match(css, /\.orb \{[^}]*height: 100%/);
   assert.match(css, /image-rendering: pixelated/);
   // The full-width canvases must not make the page scroll sideways.

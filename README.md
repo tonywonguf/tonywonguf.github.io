@@ -18,7 +18,6 @@ The page has four effects. Each effect is a canvas with ordered dither (a Bayer 
 1. The first screen has a planet with a ring. The light on the planet follows the mouse pointer.
 2. A ramp of dither pixels starts and ends the white work field.
 3. The turkey of the old site walks and pecks on the top ramp. A click throws its glyphs, and a spring brings them back.
-4. A bearcat (a binturong) sleeps on a branch above the footer. It breathes, a "z" goes up, and its tail swings. A click wakes it for a short time.
 
 `src/art.mjs` makes the ASCII frames. `src/stage.js` draws the effects. The script starts after the load, in idle jobs of 6 ms or less. Each loop stops when its part is off the screen or the tab is hidden. If the visitor asks for reduced motion, each part shows one still frame and a click does nothing.
 
@@ -39,7 +38,7 @@ The script does not list forks, archived repositories, or the names in `projects
 | `src/render.mjs` | Makes the HTML page and `llms.txt` |
 | `src/router.mjs` | BM25 ranking and the 16 skills of the router demo |
 | `src/demo.js` | The script of the router demo |
-| `src/art.mjs` | The ASCII frames of the turkey and the bearcat |
+| `src/art.mjs` | The ASCII frames of the turkey |
 | `src/stage.js` | The dither effects and the two ASCII stages |
 | `src/style.css` | The styles. The build puts them inline in the page. |
 | `assets/fonts/` | Schibsted Grotesk, cut to Latin characters (SIL Open Font License) |

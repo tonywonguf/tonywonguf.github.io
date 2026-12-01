@@ -3,13 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   turkey,
-  bearcat,
   raster,
   ell,
   seg,
   slant,
-  BEARCAT_W,
-  BEARCAT_H,
 } from "../src/art.mjs";
 
 // The frames of the turkey from the old site (commit e99c3f8). Tony asked for the same turkey.
@@ -39,72 +36,6 @@ const shape = (f, W, H) => {
       assert.equal(f.t[r][c] === " ", f.k[r][c] === ".", `row ${r} col ${c}`);
   }
 };
-
-test("a bearcat frame has the size of the stage, and only glyphs have colors", () => {
-  for (const args of [
-    [0, 0, -1, 0],
-    [1, 1, 1, -1],
-    [0.5, 0, 0, 0.5],
-  ])
-    shape(bearcat(...args), BEARCAT_W, BEARCAT_H);
-  assert.equal(BEARCAT_W, 58);
-  assert.equal(BEARCAT_H, 21);
-});
-
-const text = (f) => f.t.join("\n");
-const count = (f, ch) => [...text(f)].filter((c) => c === ch).length;
-
-test("the bearcat sleeps with closed eyes and opens them when it wakes", () => {
-  const asleep = bearcat(0, 0, 0, -1);
-  const awake = bearcat(0, 1, 0, -1);
-  assert.equal(count(asleep, "O"), 0);
-  assert.ok(count(awake, "O") >= 2, "two open eyes");
-  // The open eyes are amber (color 3).
-  assert.ok(awake.k.join("").includes("3"));
-  assert.ok(!asleep.k.join("").includes("3"));
-});
-
-test("a z rises from the bearcat only while it sleeps", () => {
-  assert.equal(count(bearcat(0, 0, 0, -1), "z"), 0);
-  const low = bearcat(0, 0, 0, 0);
-  const high = bearcat(0, 0, 0, 1);
-  assert.equal(count(low, "z"), 1);
-  assert.equal(count(high, "z"), 1);
-  const row = (f) => f.t.findIndex((l) => l.includes("z"));
-  assert.ok(row(high) < row(low), "the z goes up");
-  // A high z fades to the dark coat color.
-  const zColor = (f) => f.k[row(f)][f.t[row(f)].indexOf("z")];
-  assert.equal(zColor(low), "c");
-  assert.equal(zColor(high), "a");
-});
-
-test("a breath lifts the back of the bearcat", () => {
-  const top = (f) => f.t.findIndex((l) => /[#%&~]/.test(l.slice(20, 44)));
-  assert.ok(top(bearcat(1, 0, 0, -1)) < top(bearcat(0, 0, 0, -1)));
-});
-
-test("the sway moves only the hanging tail", () => {
-  const a = bearcat(0, 0, -1, -1);
-  const b = bearcat(0, 0, 1, -1);
-  assert.notDeepEqual(a, b);
-  // The head, the body and the branch (columns 0 to 44) stay the same.
-  assert.deepEqual(
-    a.t.map((l) => l.slice(0, 44)),
-    b.t.map((l) => l.slice(0, 44)),
-  );
-});
-
-test("the branch runs under the whole bearcat, with white whiskers and ear tufts", () => {
-  const f = bearcat(0, 0, 0, -1);
-  assert.match(f.t[15], /^=+o/);
-  assert.equal(f.t[15].length, BEARCAT_W);
-  assert.ok(/^0+$/.test(f.k[15]), "the branch is brown");
-  assert.ok(/^~+$/.test(f.t[16]));
-  assert.ok(count(f, "^") >= 2, "ear tufts");
-  const c = f.k.join("");
-  assert.ok(c.includes("c"), "white whiskers");
-  assert.ok(c.includes("9"), "a green leaf");
-});
 
 test("raster samples the cell centers and mirrors for dir -1", () => {
   const dot = ell(1.5, 1, 0.6, 0.6, () => ["x", "1"]);

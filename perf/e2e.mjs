@@ -239,7 +239,7 @@ for (const [name, width, height] of [
   );
   check(off1 === off2, `${name}: the planet stops while it is off the screen`);
 
-  for (const id of ["walk", "nap"]) {
+  for (const id of ["walk"]) {
     const sel = `#${id} .glyphs`;
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.waitForSelector(`#${id}.live`, { timeout: 5000 });
@@ -255,44 +255,12 @@ for (const [name, width, height] of [
       a.n > 2000 && a.h !== b.h,
       `${name}: the ${id} figure is drawn and moves (${a.n} pixels)`,
     );
-    // Amber pixels: the open eyes of the bearcat (the turkey has amber too, so only nap uses this).
-    const amber = () =>
-      page.evaluate((s) => {
-        const cv = document.querySelector(s);
-        const d = cv
-          .getContext("2d")
-          .getImageData(0, 0, cv.width, cv.height).data;
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4)
-          if (
-            d[i + 3] > 200 &&
-            d[i] > 200 &&
-            d[i + 1] > 140 &&
-            d[i + 1] < 215 &&
-            d[i + 2] < 120
-          )
-            n++;
-        return n;
-      }, sel);
-    const before = id === "nap" ? await amber() : 0;
     // A click throws the glyphs away from their places.
     const box = await page.locator(`#${id}`).boundingBox();
     await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.6);
     await page.waitForTimeout(150);
     const c = await glyphPixels(sel);
     check(c.h !== b.h, `${name}: a click on the ${id} stage throws the glyphs`);
-    if (id === "nap") {
-      // The eyes stay open for 2.5 s. Look for them for up to 2 s.
-      let after = 0;
-      for (let t = 0; t < 10 && !after; t++) {
-        await page.waitForTimeout(200);
-        after = await amber();
-      }
-      check(
-        before === 0 && after > 0,
-        `${name}: the bearcat sleeps with closed eyes and opens them after a click (${before} then ${after} amber pixels)`,
-      );
-    }
   }
 
   // Every link on the page answers.
