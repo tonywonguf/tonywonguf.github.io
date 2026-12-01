@@ -1,4 +1,4 @@
-// The dither effects and the ASCII stage. The build puts this file after art.mjs in dist/app.js.
+// The dither effects and the turkey stage. The build puts this file after art.mjs.
 // Parts:
 //   .orb    a dithered planet with a ring in the hero. The pointer moves its light.
 //   .ramp   a dithered edge between the dark ground and the white work field.
@@ -11,41 +11,31 @@
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
   const start = () => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Ordered dither: a Bayer matrix gives each pixel a fixed threshold, so the pattern does not flicker.
-    const bayer = (n) => {
-      let m = [0];
-      for (let s = 1; s < n; s *= 2) {
-        const next = new Array(s * s * 4);
-        for (let y = 0; y < s; y++)
-          for (let x = 0; x < s; x++) {
-            const v = m[y * s + x] * 4;
-            next[y * 2 * s + x] = v;
-            next[y * 2 * s + x + s] = v + 2;
-            next[(y + s) * 2 * s + x] = v + 3;
-            next[(y + s) * 2 * s + x + s] = v + 1;
-          }
-        m = next;
-      }
-      return m.map((v) => (v + 0.5) / (n * n));
-    };
     const B4 = bayer(4);
     const B8 = bayer(8);
-    const SOOT = [17, 17, 16];
-    const FIELD = [245, 245, 242];
-    const GREY = [43, 43, 40];
-    const STONE = [93, 93, 85];
     const LIME = [216, 245, 154];
     // One dither pixel is 4 CSS pixels.
     const PX = 4;
     const jobs = [];
-    const pump = () => {
-      const t = performance.now();
-      while (jobs.length && performance.now() - t < 6) jobs.shift()();
+    let queued = false;
+    const pump = (deadline) => {
+      const start = performance.now();
+      // Leave time for the last job to finish within the 6 ms slot.
+      do {
+        jobs.shift()();
+      } while (
+        jobs.length && performance.now() - start < 2 &&
+        (!deadline || deadline.timeRemaining() > 3)
+      );
       if (jobs.length) idle(pump);
+      else queued = false;
     };
     const later = (f) => {
       jobs.push(f);
-      if (jobs.length === 1) idle(pump);
+      if (!queued) {
+        queued = true;
+        idle(pump);
+      }
     };
     const put = (d, i, c) => {
       d[i] = c[0];
@@ -152,9 +142,7 @@
               const band =
                 0.5 + 0.5 * Math.sin(lat * 10 + Math.sin(lon * 3) * 1.4);
               const val = lam * (0.7 + 0.3 * band);
-              const lv = val * 3;
-              let k = Math.floor(lv);
-              if (lv - k > t) k++;
+              const k = ditherTone(val * 3, t);
               if (k > 0)
                 put(d, (y * W + x) * 4, k > 2 ? LIME : k > 1 ? STONE : GREY);
               continue;
@@ -218,329 +206,275 @@
     };
     later(ramps);
 
-    // A stage of glyph figures. Each cell has an offset and a speed, so a click can throw the glyphs
-    // and a spring brings them home.
-    // Palette: codes 0 to 9 and a to c, and the ink.
-    const PAL = [
-      "#a87a4f",
-      "#c9915a",
-      "#e07a45",
-      "#f0b93a",
-      "#ff5a5f",
-      "#efe0bb",
-      "#a9c4d4",
-      "#ffa53a",
-      "#ecebe6",
-      "#7fbf5a",
-      "#77736a",
-      "#a9a497",
-      "#ecebe6",
-      "#f5f5f2",
-    ];
-    const hex = (s) => {
-      const n = parseInt(s.slice(1), 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const walk = document.getElementById("walk");
+    if (!walk) return;
+    const cv = walk.querySelector(".turkey");
+    const ctx = cv.getContext("2d");
+    const rcv = walk.querySelector(".ramp");
+    const frames = [];
+    let scale = 1;
+    let x;
+    let y;
+    let dir = 1;
+    let pose = 0;
+    let ready = false;
+    let base;
+    let shadow;
+    let rampTop;
+    let scatter;
+    let scatterPixels;
+    let particles;
+    let mode = -1;
+    let hitX;
+    let hitY;
+    let flight = 0;
+    let walkTime = 0;
+    let until = 3.5;
+    let peck = false;
+    let peckStart = 0;
+
+    const minX = 4;
+    const maxX = () => Math.max(minX, cv.width - TURKEY_W - minX);
+
+    const spot = () => {
+      const { ctx, img, w, h } = base;
+      const d = shadow.data;
+      d.set(img.data);
+      const cx = (x + (dir === 1 ? 35 : TURKEY_W - 35)) * scale / PX;
+      const cy = (y + TURKEY_H) * scale / PX - rampTop / PX;
+      const rx = 19 * scale / PX;
+      const ry = 7 * scale / PX;
+      // The spot darkens only the white pixels of the ramp.
+      for (let sy = Math.max(0, Math.floor(cy - ry)); sy <= Math.min(h - 1, cy + ry); sy++)
+        for (let sx = Math.max(0, Math.floor(cx - rx)); sx <= Math.min(w - 1, cx + rx); sx++) {
+          const u = (sx - cx) / rx;
+          const v = (sy - cy) / ry;
+          const e = 1 - u * u - v * v;
+          const i = (sy * w + sx) * 4;
+          if (d[i] > 128 && e * 0.9 > B4[(sy & 3) * 4 + (sx & 3)])
+            put(d, i, STONE);
+        }
+      ctx.putImageData(shadow, 0, 0);
     };
-    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-    // Three tones for each color: shadow, base and light.
-    const styles = [];
-    for (const p of PAL) {
-      const c = hex(p);
-      for (const m of [
-        mix(c, [0, 0, 0], 0.4),
-        c,
-        mix(c, [255, 255, 255], 0.35),
-      ])
-        styles.push(`rgb(${m})`);
-    }
-    const glyphs = (stage, figs, setup, tick) => {
-      const cv = stage.querySelector(".glyphs");
-      const ctx = cv.getContext("2d");
-      const st = {
-        w: 0,
-        h: 0,
-        cw: 8,
-        lh: 12,
-        dpr: 1,
-        font: "",
-      };
-      const fig = (W, H) => ({
-        W,
-        H,
-        x: 0,
-        y: 0,
-        f: null,
-        ox: new Float32Array(W * H),
-        oy: new Float32Array(W * H),
-        vx: new Float32Array(W * H),
-        vy: new Float32Array(W * H),
-      });
-      const list = figs.map(([W, H]) => fig(W, H));
-      const place = () => {
-        const box = stage.getBoundingClientRect();
-        st.w = Math.max(1, Math.round(box.width));
-        st.h = Math.max(1, Math.round(box.height));
-        st.dpr = Math.min(2, window.devicePixelRatio || 1);
-        cv.width = Math.round(st.w * st.dpr);
-        cv.height = Math.round(st.h * st.dpr);
-        const cs = getComputedStyle(stage);
-        st.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        ctx.font = st.font;
-        st.cw = ctx.measureText("M").width;
-        st.lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.15;
-        setup(st, list);
-      };
-      const buckets = styles.map(() => []);
-      const draw = () => {
-        ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-        ctx.clearRect(0, 0, st.w, st.h);
-        ctx.font = st.font;
-        ctx.textBaseline = "middle";
-        for (const b of buckets) b.length = 0;
-        if (st.extra) st.extra(buckets);
-        for (const f of list) {
-          if (!f.f) continue;
-          const { W, H, ox, oy } = f;
-          for (let r = 0; r < f.f.t.length; r++) {
-            const line = f.f.t[r];
-            const kl = f.f.k[r];
-            for (let c = 0; c < line.length; c++) {
-              const ch = line[c];
-              if (ch === " ") continue;
-              const k = kl[c] === "." ? 13 : parseInt(kl[c], 36);
-              // The tone comes from a light at the top left, with ordered dither between tones.
-              const l =
-                0.62 - (0.32 * (c - W / 2)) / W - (0.46 * (r - H / 2)) / H;
-              const qv = Math.min(1.999, Math.max(0, l * 2));
-              let tone = Math.floor(qv);
-              if (qv - tone > B4[(r & 3) * 4 + (c & 3)]) tone++;
-              const i = r * W + c;
-              buckets[k * 3 + tone].push(
-                ch,
-                f.x + c * st.cw + ox[i],
-                f.y + (r + 0.5) * st.lh + oy[i],
-              );
-            }
-          }
+
+    const draw = () => {
+      const left = Math.round(x);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.save();
+      ctx.translate(dir === 1 ? left : left + TURKEY_W, y);
+      ctx.scale(dir, 1);
+      ctx.drawImage(frames[pose].image, 0, 0);
+      ctx.restore();
+      spot();
+    };
+
+    const place = () => {
+      const previousScale = scale;
+      scale = Number(getComputedStyle(walk).getPropertyValue("--turkey-pixel"));
+      cv.width = Math.ceil(walk.clientWidth / scale);
+      cv.height = Math.ceil(walk.clientHeight / scale);
+      const left = x === undefined || still
+        ? cv.width * 0.62 - TURKEY_W / 2
+        : x * previousScale / scale;
+      x = clamp(left, minX, maxX());
+      rampTop = rcv.offsetTop;
+      y = Math.round(rampTop / scale) - TURKEY_H + 7;
+      base = ramp(rcv, false);
+      shadow = base.ctx.createImageData(base.w, base.h);
+      particles = null;
+      scatter = null;
+      scatterPixels = null;
+      draw();
+    };
+
+    const prepare = (frame, colors) => {
+      const image = document.createElement("canvas");
+      image.width = TURKEY_W;
+      image.height = TURKEY_H;
+      const source = image.getContext("2d");
+      const data = source.createImageData(TURKEY_W, TURKEY_H);
+      const cells = [];
+      for (let i = 0; i < colors.length; i++)
+        if (colors[i]) put(data.data, i * 4, TURKEY_PALETTE[colors[i]]);
+      const pixels = new Uint32Array(data.data.buffer);
+      for (let sy = 0; sy < TURKEY_H; sy += 2)
+        for (let sx = 0; sx < TURKEY_W; sx += 2) {
+          const i = sy * TURKEY_W + sx;
+          if (pixels[i] || pixels[i + 1] || pixels[i + TURKEY_W] || pixels[i + TURKEY_W + 1])
+            cells.push(sx, sy);
         }
-        for (let b = 0; b < buckets.length; b++) {
-          const l = buckets[b];
-          if (!l.length) continue;
-          ctx.fillStyle = styles[b];
-          for (let j = 0; j < l.length; j += 3)
-            ctx.fillText(l[j], l[j + 1], l[j + 2]);
+      source.putImageData(data, 0, 0);
+      frames[frame] = { image, pixels, cells };
+    };
+
+    // A cell carries up to four colored pixels. Keep its offset and speed until it lands.
+    const cellX = (sx) => dir === 1 ? sx : TURKEY_W - 2 - sx;
+    const throwAt = (px, py) => {
+      mode = (mode + 1) % 4;
+      flight = [0.34, 0.7, 0.58, 0.88][mode];
+      hitX = px;
+      hitY = py;
+      const { cells } = frames[pose];
+      particles ||= new Float32Array(cells.length * 2);
+      if (!scatter) {
+        scatter = ctx.createImageData(cv.width, cv.height);
+        scatterPixels = new Uint32Array(scatter.data.buffer);
+      }
+      for (let i = 0; i < cells.length; i += 2) {
+        const j = i * 2;
+        const dx = x + cellX(cells[i]) + particles[j] - px;
+        const dy = y + cells[i + 1] + particles[j + 1] - py;
+        const d = Math.hypot(dx, dy) || 1;
+        const r = Math.random();
+        const noise = (Math.random() - 0.5) * 90;
+        let vx;
+        let vy;
+        if (mode === 0) {
+          const speed = 220 + r * 430;
+          vx = dx / d * speed + noise;
+          vy = dy / d * speed + noise;
+        } else if (mode === 1) {
+          const speed = 130 + r * 270;
+          vx = -dy / d * speed;
+          vy = dx / d * speed;
+        } else {
+          vx = noise;
+          vy = -(mode === 2 ? 90 + r * 220 : r * 190);
         }
-      };
-      // A click throws the glyphs: a burst, a spin, steam, or a fall, in turn.
-      let clock = 0;
-      let hold = 0;
-      let mode = -1;
-      let hit = null;
+        particles[j + 2] += vx / scale;
+        particles[j + 3] += vy / scale;
+      }
+    };
+
+    const drawScatter = (dt) => {
+      flight -= dt;
+      const free = flight > 0;
+      const drag = Math.exp(-(free ? 2 : 9) * dt);
+      const { cells, pixels } = frames[pose];
+      const out = scatterPixels;
+      const floor = y + TURKEY_H - 2;
+      const left = Math.round(x);
       let energy = 0;
-      const throwAt = (px, py) => {
-        mode = (mode + 1) % 4;
-        hit = [px, py];
-        hold = clock + [0.6, 1.1, 0.9, 1.3][mode];
-        for (const f of list)
-          for (let i = 0; i < f.W * f.H; i++) {
-            const dx = f.x + (i % f.W) * st.cw + f.ox[i] - px;
-            const dy = f.y + Math.floor(i / f.W) * st.lh + f.oy[i] - py;
-            const d = Math.hypot(dx, dy) || 1;
-            const rnd = Math.random();
-            if (mode === 0) {
-              const s = 380 + rnd * 620;
-              f.vx[i] += (dx / d) * s + (Math.random() - 0.5) * 120;
-              f.vy[i] += (dy / d) * s + (Math.random() - 0.5) * 120;
-            } else if (mode === 1) {
-              const s = 260 + 380 * rnd;
-              f.vx[i] += (-dy / d) * s;
-              f.vy[i] += (dx / d) * s;
-            } else if (mode === 2) {
-              f.vx[i] += (Math.random() - 0.5) * 120;
-              f.vy[i] -= 120 + rnd * 340;
-            } else {
-              f.vx[i] += (Math.random() - 0.5) * 160;
-              f.vy[i] -= rnd * 260;
-            }
-          }
-        energy = 1;
-      };
-      const physics = (dt) => {
-        energy = 0;
-        const free = clock < hold;
-        const floor = st.floor || st.h * 0.9;
-        for (const f of list) {
-          const { W, ox, oy, vx, vy } = f;
-          for (let i = 0; i < ox.length; i++) {
-            let ax = 0;
-            let ay = 0;
-            const hy = f.y + Math.floor(i / W) * st.lh;
-            let damp = 7;
-            if (free) {
-              damp = 1.4;
-              if (mode === 1) {
-                const dx = f.x + (i % W) * st.cw + ox[i] - hit[0];
-                const dy = hy + oy[i] - hit[1];
-                const d = Math.hypot(dx, dy) || 1;
-                ax += (-dy / d) * 500 - (dx / d) * 160;
-                ay += (dx / d) * 500 - (dy / d) * 160;
-              } else if (mode === 2) ay -= 120;
-              else if (mode === 3) ay += 1400;
-            } else {
-              ax -= 70 * ox[i];
-              ay -= 70 * oy[i];
-            }
-            vx[i] = (vx[i] + ax * dt) * Math.exp(-damp * dt);
-            vy[i] = (vy[i] + ay * dt) * Math.exp(-damp * dt);
-            ox[i] += vx[i] * dt;
-            oy[i] += vy[i] * dt;
-            if (free && mode === 3 && hy + oy[i] > floor) {
-              oy[i] = floor - hy;
-              vy[i] *= -0.42;
-            }
-            energy +=
-              Math.abs(ox[i]) +
-              Math.abs(oy[i]) +
-              (Math.abs(vx[i]) + Math.abs(vy[i])) * 0.05;
+      out.fill(0);
+      for (let i = 0; i < cells.length; i += 2) {
+        const j = i * 2;
+        const sx = cells[i];
+        const sy = cells[i + 1];
+        const homeX = left + cellX(sx);
+        const homeY = y + sy;
+        let ox = particles[j];
+        let oy = particles[j + 1];
+        let ax = -94 * ox;
+        let ay = -94 * oy;
+        if (free) {
+          ax = 0;
+          ay = mode === 2 ? -100 / scale : mode === 3 ? 1150 / scale : 0;
+          if (mode === 1) {
+            const dx = homeX + ox - hitX;
+            const dy = homeY + oy - hitY;
+            const force = 210 / (scale * (Math.hypot(dx, dy) || 1));
+            ax = (-dy - dx * 0.3) * force;
+            ay = (dx - dy * 0.3) * force;
           }
         }
-        // Snap home when the movement is too small to see.
-        if (energy < 2 && !free) {
-          energy = 0;
-          for (const f of list) {
-            f.ox.fill(0);
-            f.oy.fill(0);
-            f.vx.fill(0);
-            f.vy.fill(0);
+        const vx = (particles[j + 2] + ax * dt) * drag;
+        let vy = (particles[j + 3] + ay * dt) * drag;
+        ox += vx * dt;
+        oy += vy * dt;
+        if (free && mode === 3 && homeY + oy > floor) {
+          oy = floor - homeY;
+          vy *= -0.42;
+        }
+        particles[j] = ox;
+        particles[j + 1] = oy;
+        particles[j + 2] = vx;
+        particles[j + 3] = vy;
+        energy = Math.max(
+          energy, Math.abs(ox), Math.abs(oy), Math.abs(vx) * 0.05, Math.abs(vy) * 0.05,
+        );
+        const px = homeX + Math.round(ox);
+        const py = homeY + Math.round(oy);
+        for (let dy = 0; dy < 2; dy++) {
+          if (py + dy < 0 || py + dy >= cv.height) continue;
+          for (let dx = 0; dx < 2; dx++) {
+            const destX = px + (dir === 1 ? dx : 1 - dx);
+            const color = pixels[(sy + dy) * TURKEY_W + sx + dx];
+            if (color && destX >= 0 && destX < cv.width) out[(py + dy) * cv.width + destX] = color;
           }
         }
-      };
-      later(() => {
-        place();
-        tick(st, list, 0, 0);
+      }
+      if (!free && energy < 0.45) {
+        particles = null;
         draw();
-        stage.classList.add("live");
-      });
-      addEventListener(
-        "resize",
-        () =>
-          later(() => {
-            place();
-            draw();
-          }),
-        { passive: true },
-      );
-      if (still) return;
-      // The figures change 8 times per second. The physics runs at the frame rate after a click.
-      let acc = 0;
+      } else ctx.putImageData(scatter, 0, 0);
+    };
+
+    const step = (dt) => {
+      walkTime += dt;
+      if (walkTime >= until) {
+        peck = !peck;
+        if (peck) peckStart = walkTime;
+        until = walkTime + (peck ? 1.6 : 3 + Math.random() * 4);
+        if (!peck && Math.random() < 0.3) dir = -dir;
+      }
+      if (peck) pose = [0, 4, 5, 4][Math.floor((walkTime - peckStart) * 5) % 4];
+      else {
+        x += dir * 34 * dt / scale;
+        if (x < minX || x > maxX()) {
+          dir = x < minX ? 1 : -1;
+          x = clamp(x, minX, maxX());
+        }
+        pose = (pose + 1) % 4;
+      }
+      draw();
+    };
+
+    const animate = () => {
+      let elapsed = 0;
       const frame = (s, dt) => {
-        clock = s;
-        acc += dt;
-        let dirty = false;
-        if (acc >= 0.125) {
-          tick(st, list, s, acc);
-          acc = 0;
-          dirty = true;
+        if (particles) drawScatter(Math.min(dt, 0.034));
+        else if (frames[5]) {
+          elapsed += dt;
+          if (elapsed >= 0.125) {
+            step(elapsed);
+            elapsed = 0;
+          }
         }
-        if (energy > 0 || clock < hold) {
-          physics(dt);
-          dirty = true;
-        }
-        frame.fast = energy > 0 || clock < hold;
-        if (dirty) draw();
+        frame.fast = Boolean(particles);
       };
-      const wake = loop(stage, 60, frame);
-      stage.addEventListener("click", (e) => {
-        const box = stage.getBoundingClientRect();
-        throwAt(e.clientX - box.left, e.clientY - box.top);
-        if (st.poke) st.poke(clock);
+      const wake = loop(walk, 60, frame);
+      walk.addEventListener("click", (e) => {
+        const box = cv.getBoundingClientRect();
+        throwAt(
+          (e.clientX - box.left) * cv.width / box.width,
+          (e.clientY - box.top) * cv.height / box.height,
+        );
         frame.fast = true;
         wake();
       });
     };
 
-    // The turkey: it walks, turns and pecks at the ground. Its feet stand at the top of the ramp,
-    // and a dithered dark spot follows it on the ramp.
-    const walk = document.getElementById("walk");
-    if (walk) {
-      const rcv = walk.querySelector(".ramp");
-      let base = null;
-      let dir = 1;
-      let act = "walk";
-      let until = 0;
-      let pose = 0;
-      const cache = {};
-      const frames = (p, d) => (cache[p + "," + d] ||= turkey(p, d));
-      const spot = (f, st) => {
-        if (!base) return;
-        const { ctx, img, w, h } = base;
-        const out = ctx.createImageData(w, h);
-        const d = out.data;
-        d.set(img.data);
-        const top = rcv.offsetTop;
-        const fw = f.W * st.cw;
-        const cx = (f.x + fw * 0.46) / PX;
-        const cy = (f.y + f.H * st.lh - top) / PX;
-        const rx = (fw * 0.36) / PX;
-        const ry = Math.max(2, (st.lh * 1.2) / PX);
-        for (
-          let y = Math.max(0, Math.floor(cy - ry));
-          y <= Math.min(h - 1, cy + ry);
-          y++
-        )
-          for (
-            let x = Math.max(0, Math.floor(cx - rx));
-            x <= Math.min(w - 1, cx + rx);
-            x++
-          ) {
-            const u = (x - cx) / rx;
-            const v = (y - cy) / ry;
-            const e = 1 - (u * u + v * v);
-            const i = (y * w + x) * 4;
-            // The spot darkens only the white pixels of the ramp.
-            if (e > 0 && d[i] > 128 && e * 0.9 > B4[(y & 3) * 4 + (x & 3)])
-              put(d, i, STONE);
-          }
-        ctx.putImageData(out, 0, 0);
-      };
-      glyphs(
-        walk,
-        [[46, 22]],
-        (st, [f]) => {
-          base = ramp(rcv, false);
-          const fw = f.W * st.cw;
-          // The feet are a little below the top edge of the ramp.
-          f.y = rcv.offsetTop - f.H * st.lh + st.lh * 1.4;
-          st.floor = rcv.offsetTop + st.lh;
-          if (!f.f) f.x = Math.max(0, st.w * 0.5 - fw * 0.5 + st.w * 0.12);
-          f.x = Math.min(Math.max(8, st.w - fw - 8), Math.max(8, f.x));
-        },
-        (st, [f], s, dt) => {
-          const fw = f.W * st.cw;
-          const max = Math.max(8, st.w - fw - 8);
-          let x = f.x;
-          if (s > until) {
-            const r = Math.random();
-            act = r < 0.65 ? "walk" : "peck";
-            until = s + (act === "walk" ? 3 + Math.random() * 4 : 1.6);
-            if (act === "walk" && Math.random() < 0.3) dir = -dir;
-          }
-          let p = 0;
-          if (act === "walk" && s > 0) {
-            x += dir * 34 * dt;
-            if (x < 8 || x > max) {
-              dir = x < 8 ? 1 : -1;
-              x = Math.max(8, Math.min(max, x));
-            }
-            pose = (pose + 1) % 4;
-            p = pose;
-          } else if (act === "peck") p = Math.floor(s * 5) % 2 ? 5 : 4;
-          f.x = x;
-          f.f = frames(p, dir);
-          spot(f, st);
-        },
-      );
-    }
+    // Paint four rows per idle job and show the first pose as soon as it is ready.
+    const loadPose = (frame) => {
+      const colors = new Uint8Array(TURKEY_W * TURKEY_H);
+      const paint = turkeyRows(frame, B4);
+      for (let row = 0; row < TURKEY_H; row += 4)
+        later(() => paint(colors, row, row + 4));
+      later(() => {
+        prepare(frame, colors);
+        if (frame === 0) later(() => {
+          place();
+          ready = true;
+          walk.classList.add("live");
+          if (!still) animate();
+        });
+        if (!still && frame < 5) loadPose(frame + 1);
+      });
+    };
+    loadPose(0);
+    addEventListener("resize", () => {
+      if (ready) later(place);
+    }, { passive: true });
   };
   if (document.readyState === "complete") idle(start);
   else addEventListener("load", () => idle(start), { once: true });

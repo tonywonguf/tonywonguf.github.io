@@ -11,15 +11,19 @@ The work section has two parts:
 
 The router demo is a small copy of the first step of Kumodesu. It uses BM25 to rank 16 skill descriptions while the visitor types. The build ranks one example prompt, so the page shows a result without the script.
 
-## The dither effects and the ASCII stages
+## The dither effects
 
-The page has four effects. Each effect is a canvas with ordered dither (a Bayer matrix gives each pixel a fixed threshold). One dither pixel is 4 CSS pixels.
+The page has four dithered canvases. A Bayer matrix gives each pixel a fixed threshold.
 
 1. The first screen has a planet with a ring. The light on the planet follows the mouse pointer.
 2. A ramp of dither pixels starts and ends the white work field.
-3. The turkey of the old site walks and pecks on the top ramp. A click throws its glyphs, and a spring brings them back.
+3. A pixel-art turkey walks, turns, and pecks on the top ramp. A click scatters its pixels. A spring brings them back.
 
-`src/art.mjs` makes the ASCII frames. `src/stage.js` draws the effects. The script starts after the load, in idle jobs of 6 ms or less. Each loop stops when its part is off the screen or the tab is hidden. If the visitor asks for reduced motion, each part shows one still frame and a click does nothing.
+The planet and ramps use 4 CSS pixels per dither pixel. The turkey uses 2 CSS pixels per sprite pixel on phones and 3 on wider screens. `src/art.mjs` defines the turkey shapes and its fixed palette. `src/stage.js` makes and caches the poses in bands of four rows.
+
+The effects start after load in idle jobs of up to 6 ms. Each loop pauses when its canvas leaves the screen or its tab is hidden. With reduced motion, the canvases show still frames and a click leaves the turkey still.
+
+Run `node perf/turkey-compare.mjs` and open the printed file to compare the original ASCII frame with the new turkey. See [the design notes](DESIGN-turkey.md) for the options considered.
 
 ## How the site gets the list of repositories
 
@@ -38,8 +42,8 @@ The script does not list forks, archived repositories, or the names in `projects
 | `src/render.mjs` | Makes the HTML page and `llms.txt` |
 | `src/router.mjs` | BM25 ranking and the 16 skills of the router demo |
 | `src/demo.js` | The script of the router demo |
-| `src/art.mjs` | The ASCII frames of the turkey |
-| `src/stage.js` | The dither effects and the two ASCII stages |
+| `src/art.mjs` | The Bayer thresholds, turkey shapes, and palette |
+| `src/stage.js` | The dither effects and the turkey stage |
 | `src/style.css` | The styles. The build puts them inline in the page. |
 | `assets/fonts/` | Schibsted Grotesk, cut to Latin characters (SIL Open Font License) |
 | `perf/` | The speed gate, the end-to-end test and the screenshot tools. The site does not use them. |

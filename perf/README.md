@@ -25,6 +25,12 @@ The tools need Node.js, a Chromium binary in `CHROME_PATH`, and the packages `li
 4. Serve `dist/` and run `node perf/e2e.mjs URL DIR --external`. Playwright is not a dependency of the site, so the folder `node_modules` must have it. Add `--external` to also request the links to GitHub and LinkedIn.
 5. After a publish, run `perf/remote.sh gate-url https://tonywonguf.github.io/ 5` to measure the live site. The live result includes the real network time to GitHub Pages.
 
+## Compare the turkey
+
+Run `node perf/turkey-compare.mjs` and open the printed file. The original ASCII pose appears next to the interactive sprite on a wide screen. The panels stack on a phone. Add `?view=old` or `?view=new` to the file URL to see either panel at the full viewport width.
+
+Run `node perf/turkey-compare.mjs --shots` to take Playwright screenshots at 1440 px and 390 px. The files go to `perf/shots-turkey/`. The files marked `rendered` in that folder are reference renders made without Chromium.
+
 ## Cut the fonts again
 
 If the page needs a character that is not in the fonts, cut the fonts again from the full Schibsted Grotesk files. Use `fonttools` on the laptop:
