@@ -12,6 +12,7 @@ const types = {
   ".html": "text/html; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".woff2": "font/woff2",
+  ".pdf": "application/pdf",
 };
 
 http

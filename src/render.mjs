@@ -193,7 +193,6 @@ export function renderPage({
       </p>
     </section>
 
-    <div class="stage nap col" id="nap" aria-hidden="true"><canvas class="glyphs"></canvas></div>
   </main>
   <footer class="foot">
     <p>${esc(site.name)}, ${esc(site.role.toLowerCase())}</p>
