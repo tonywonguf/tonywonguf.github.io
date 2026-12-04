@@ -102,7 +102,7 @@ h1 { font-size: clamp(3.6rem, 7vw, 7.3rem); letter-spacing: -.077em; }
   outline: 1px solid var(--line);
   outline-offset: .45rem;
 }
-.matrix img { object-fit: fill; }
+.matrix img { object-fit: contain; }
 .work { padding-block: clamp(4rem, 8vw, 7.5rem) clamp(3.5rem, 8vw, 6.5rem); }
 h2 { font-size: clamp(2.65rem, 5.2vw, 5rem); letter-spacing: -.065em; }
 .work h2 { margin-block-end: 2rem; }
