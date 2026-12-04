@@ -32,8 +32,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Do the tests again on the built page. The test of the first-load budget needs dist/.
       - run: npm test
-      # Drive the built page in Chrome before the deploy. The smoke check waits for app.js,
-      # so a page whose script does not start fails here.
+      # Check that Signal paints its project artwork in Chrome before deploying.
       - name: browser checks on dist
         env:
           CHROME_PATH: /usr/bin/google-chrome

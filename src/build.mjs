@@ -67,15 +67,18 @@ if (refused.length)
     `Not listed, because GitHub does not report them as public: ${refused.join(", ")}`,
   );
 
-// Remove comments and extra white space from the CSS before it goes inline.
-const minifyCss = (s) =>
-  s
+// Keep the Hallmark stamp and compact the CSS before it goes inline.
+const minifyCss = (s) => {
+  const stamp = s.match(/^\/\* hallmark:[^\n]*\*\/\n/)?.[0] ?? "";
+  const rules = s
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\s+/g, " ")
     .replace(/\s*([{}:;,>])\s*/g, "$1")
     .replace(/;}/g, "}")
     .trim();
-// Remove the comment lines and the indent from the agent script.
+  return stamp + rules;
+};
+// Remove the comment lines and the indent from the client script.
 const minifyJs = (s) =>
   s
     .split("\n")
@@ -84,22 +87,15 @@ const minifyJs = (s) =>
     .join("\n");
 
 const fonts = ["schibsted-grotesk-400.woff2", "schibsted-grotesk-700.woff2"];
+const images = ["og.png", "matrix.png", "bars.png", "graph.png", "wave.png"];
 const input = {
   site,
   recent,
   earlier,
   now,
   css: minifyCss(await readFile(path("src/style.css"), "utf8")),
-  // The art and the router (without "export"), the demo and the stage go to one script.
   // The page loads it with defer, so it does not block the first paint.
-  script: minifyJs(
-    [
-      (await readFile(path("src/art.mjs"), "utf8")).replace(/^export /gm, ""),
-      (await readFile(path("src/router.mjs"), "utf8")).replace(/^export /gm, ""),
-      await readFile(path("src/demo.js"), "utf8"),
-      await readFile(path("src/stage.js"), "utf8"),
-    ].join("\n"),
-  ),
+  script: minifyJs(await readFile(path("src/site.js"), "utf8")),
   fonts,
 };
 // The name of the script has a hash of its content. A browser then never uses an old cached
@@ -114,6 +110,9 @@ await writeFile(path(`dist/${input.app}`), input.script);
 for (const f of [...fonts, "OFL.txt"])
   await cp(path(`assets/fonts/${f}`), path(`dist/fonts/${f}`));
 await cp(path(`assets/${site.resume}`), path(`dist/${site.resume}`));
+await mkdir(path("dist/assets"), { recursive: true });
+for (const f of images)
+  await cp(path(`assets/${f}`), path(`dist/assets/${f}`));
 console.log(
   `Built dist/index.html: ${recent.length} recent, ${earlier.length} earlier, ${refused.length} not listed.`,
 );

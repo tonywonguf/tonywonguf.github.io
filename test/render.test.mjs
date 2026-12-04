@@ -80,7 +80,6 @@ test("the page has the parts that the speed budget and search engines need", () 
     html,
     /<link rel="canonical" href="https:\/\/tonywonguf.github.io\/">/,
   );
-  assert.match(html, /<h1 id="name">Tony Wong<span>/);
   assert.equal((html.match(/rel="preload"/g) || []).length, fonts.length);
   // One small deferred script, and no stylesheet request: the styles are inline.
   assert.equal((html.match(/<script src=/g) || []).length, 1);
@@ -88,17 +87,17 @@ test("the page has the parts that the speed budget and search engines need", () 
   assert.doesNotMatch(html, /<link rel="stylesheet"/);
 });
 
-test("the first screen links the resume with a button, and the nav and contact link it too", () => {
+test("the hero shows the name, role, headline and profile links", () => {
   const { html, llms } = build([repo("a")]);
-  assert.match(
-    html,
-    /<a class="btn" href="Tony_Wong_Resume.pdf">Resume \(PDF\)<\/a>/,
-  );
-  assert.equal((html.match(/href="Tony_Wong_Resume.pdf"/g) || []).length, 3);
-  assert.match(
-    llms,
-    /Resume: https:\/\/tonywonguf.github.io\/Tony_Wong_Resume.pdf/,
-  );
+  const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
+  assert.ok(hero.includes(`<h1 id="name">${site.name}</h1>`));
+  assert.ok(hero.includes(`<p class="role">${site.role}</p>`));
+  assert.ok(hero.includes(`<p class="lead">${site.headline}</p>`));
+  assert.ok(hero.includes(`<p class="intro">${site.intro}</p>`));
+  assert.ok(hero.includes(`<a class="primary" href="${site.resume}">Résumé <span>(PDF)</span></a>`));
+  assert.ok(hero.includes(`<a href="${site.links.github}" rel="me">GitHub</a>`));
+  assert.ok(hero.includes(`<a href="${site.links.linkedin}" rel="me">LinkedIn</a>`));
+  assert.match(llms, /Resume: https:\/\/tonywonguf.github.io\/Tony_Wong_Resume.pdf/);
 });
 
 test("Kumodesu is the first project, then Miltoast, then saola", () => {
@@ -115,10 +114,10 @@ test("a featured project links its repo only when GitHub lists it as public", ()
   const withRepo = build([repo("saola")]).html;
   assert.match(
     withRepo,
-    /href="https:\/\/github.com\/tonywonguf\/saola">Source on GitHub/,
+    /href="https:\/\/github.com\/tonywonguf\/saola">Source code on GitHub/,
   );
   const without = build([repo("other")]).html;
-  assert.doesNotMatch(without, /Source on GitHub/);
+  assert.doesNotMatch(without, /Source code on GitHub/);
   // Private projects never get a repo link.
   assert.doesNotMatch(withRepo, /github.com\/tonywonguf\/(kumodesu|miltoast)/i);
   assert.equal(
@@ -127,41 +126,37 @@ test("a featured project links its repo only when GitHub lists it as public", ()
   );
 });
 
-test("the measured numbers are in a table with one row for each fact", () => {
-  const { html } = build([repo("a")]);
-  const tables =
-    html.match(/<table class="facts" data-ui>[\s\S]*?<\/table>/g) || [];
-  assert.equal(tables.length, 2);
-  assert.equal((tables[0].match(/<tr>/g) || []).length, 4);
-  assert.match(tables[1], /<th scope="row">Recall at 10<\/th><td>0.985<\/td>/);
-  assert.match(
-    html,
-    /<pre><code>brew install tonywonguf\/saola\/saola<\/code><\/pre>/,
-  );
+test("every featured project has a named table with its stack and facts", () => {
+  const { html } = build([repo("saola")]);
+  const articles = [...html.matchAll(/<article class="project"[\s\S]*?<\/article>/g)];
+  assert.equal(articles.length, site.featured.length);
+  for (const [index, [article]] of articles.entries()) {
+    const project = site.featured[index];
+    const table = article.match(/<table class="facts"[^>]*>[\s\S]*?<\/table>/)?.[0];
+    assert.ok(table, project.name);
+    assert.ok(table.includes(`aria-label="${project.name} facts"`));
+    const rows = [...table.matchAll(/<tr><th scope="row">([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)];
+    assert.deepEqual(rows.map(([, label, value]) => [label, value]), [
+      ["Stack", project.stack],
+      ...project.facts,
+    ]);
+  }
+  assert.match(html, /<pre><code>brew install tonywonguf\/saola\/saola<\/code><\/pre>/);
 });
 
-test("the hero shows the three proof numbers", () => {
-  const { html } = build([repo("a")]);
-  const proof = html.match(/<dl class="proof" data-ui>([\s\S]*?)<\/dl>/)[1];
-  assert.deepEqual(
-    [...proof.matchAll(/<dd>([^<]+)<\/dd>/g)].map((m) => m[1]),
-    ["92%", "8,600", "3.92"],
-  );
-});
-
-test("the router demo works without the script: the example prompt is ranked at build time", () => {
-  const { html } = build([repo("a")]);
-  const demo = html.match(/<form class="demo"[\s\S]*?<\/form>/)[0];
-  assert.match(demo, /value="my tests pass but I am not sure they catch bugs"/);
-  assert.match(
-    demo,
-    /<li><span>mutation-testing<\/span><span class="bar" style="--w:1.000"><\/span><span class="val">\d+\.\d\d<\/span><\/li>/,
-  );
-  assert.equal((demo.match(/<li>/g) || []).length, 3);
-  assert.match(demo, /<label for="q">/);
-  // Only the first project has the demo.
-  assert.equal((html.match(/<form class="demo"/g) || []).length, 1);
-  assert.ok(html.indexOf('id="router"') < html.indexOf('id="p-miltoast"'));
+test("the HTML has readable content and links before any script runs", () => {
+  const { html } = build([repo("saola")]);
+  const body = html.split("<body>")[1].replace(/<script\b[\s\S]*?<\/script>/g, "");
+  for (const project of site.featured) {
+    assert.ok(body.includes(project.what));
+    for (const paragraph of project.body) assert.ok(body.includes(paragraph));
+  }
+  for (const paragraph of site.about) assert.ok(body.includes(paragraph));
+  for (const [term, detail] of site.now) {
+    assert.ok(body.includes(`<dt>${term}</dt><dd>${detail}</dd>`));
+  }
+  assert.match(body, /id="repos"[\s\S]*?<h3[^>]*>Public repositories<\/h3>[\s\S]*?<ul class="ledger">/);
+  assert.match(body, /id="contact"[\s\S]*?<h2[^>]*>Contact<\/h2>[\s\S]*?>GitHub<\/a>[\s\S]*?>LinkedIn<\/a>/);
 });
 
 test("the page has none of the slop patterns that the redesign removed", () => {
@@ -211,6 +206,8 @@ test("the built page is under the first-load budget", async (t) => {
   bytes += gzipSync(script).length;
   for (const f of fonts)
     bytes += (await stat(new URL(`fonts/${f}`, dist))).size;
+  for (const f of ["matrix.png", "bars.png", "graph.png", "wave.png"])
+    bytes += (await stat(new URL(`assets/${f}`, dist))).size;
   assert.ok(bytes < 100 * 1024, `first load is ${bytes} bytes`);
 });
 
