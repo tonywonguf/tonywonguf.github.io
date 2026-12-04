@@ -114,6 +114,8 @@ await writeFile(path(`dist/${input.app}`), input.script);
 for (const f of [...fonts, "OFL.txt"])
   await cp(path(`assets/fonts/${f}`), path(`dist/fonts/${f}`));
 await cp(path(`assets/${site.resume}`), path(`dist/${site.resume}`));
+await mkdir(path("dist/assets"), { recursive: true });
+await cp(path("assets/og.png"), path("dist/assets/og.png"));
 console.log(
   `Built dist/index.html: ${recent.length} recent, ${earlier.length} earlier, ${refused.length} not listed.`,
 );

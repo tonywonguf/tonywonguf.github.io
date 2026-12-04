@@ -61,9 +61,11 @@ You must have Node.js 20 or later. The build uses no packages.
 
 All text is in `content/site.json`. Change the text there and build again. Do not put work for an employer, private repositories, an email address, or a phone number in this file. Each fact on the page must come from the resume or from a public repository.
 
+After changing the name or headline, run `node perf/og.mjs` with `rsvg-convert` installed to update `assets/og.png`.
+
 ## Change the resume
 
-The resume comes from the LaTeX source of the current resume. Before you copy a new PDF to `assets/`, remove the email address and the phone number from the source, and remove each link to a private repository. Then build the PDF with tectonic. A test makes sure that the page has no email address and no phone number. The PDF does not have this test, so examine the PDF yourself.
+The resume comes from the LaTeX source of the current resume. Before you copy a new PDF to `assets/`, remove the email address and the phone number from the source, and remove each link to a private repository. Then build the PDF with tectonic. The privacy test checks the built HTML, `llms.txt`, and the resume text for email addresses and US phone numbers.
 
 ## Speed budget
 

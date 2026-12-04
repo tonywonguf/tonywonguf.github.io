@@ -5,6 +5,8 @@
   "role": "Software engineer",
   "headline": "I build systems software and local AI tools.",
   "intro": "I am a software engineer in Herndon, Virginia. I write Go, C, C++, Rust and Python.",
+  "university": "University of Florida",
+  "languages": ["Go", "C", "C++", "Rust", "Python"],
   "resume": "Tony_Wong_Resume.pdf",
   "links": {
     "github": "https://github.com/tonywonguf",

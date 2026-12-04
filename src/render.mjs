@@ -95,6 +95,8 @@ export function renderPage({
   const links = Object.entries(site.links).filter(([, url]) => url);
   const title = `${site.name}, ${site.role.toLowerCase()}`;
   const description = `${site.headline} ${site.intro}`;
+  const shareImage = new URL("assets/og.png", site.siteUrl).href;
+  const shareAlt = `${site.name}. ${site.headline}`;
   const preload = fonts
     .map(
       (f) =>
@@ -107,7 +109,9 @@ export function renderPage({
     name: site.name,
     url: site.siteUrl,
     jobTitle: site.role,
-    sameAs: links.map(([, url]) => url),
+    alumniOf: { "@type": "CollegeOrUniversity", name: site.university },
+    sameAs: [site.links.github, site.links.linkedin].filter(Boolean),
+    knowsAbout: site.languages,
   }).replace(/</g, "\\u003c");
   const profileLinks = links
     .map(([n, url]) => `<a href="${esc(url)}" rel="me">${esc(linkName(n))}</a>`)
@@ -125,6 +129,13 @@ export function renderPage({
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:url" content="${esc(site.siteUrl)}">
+  <meta property="og:image" content="${esc(shareImage)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${esc(shareAlt)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${esc(title)}">
+  <meta name="twitter:description" content="${esc(description)}">
   <meta name="theme-color" content="#111110">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23111110'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23d8f59a'/%3E%3C/svg%3E">
   <link rel="alternate" type="text/plain" href="llms.txt" title="Text for AI assistants">

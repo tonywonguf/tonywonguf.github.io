@@ -12,6 +12,42 @@ const now = new Date("2026-11-29T00:00:00Z");
 const fonts = ["schibsted-grotesk-400.woff2"];
 const input = { site, recent: [], earlier: [], now, css: "", fonts };
 
+test("the head has an absolute canonical URL and large social card metadata", () => {
+  const head = renderPage(input).split("</head>")[0];
+  assert.ok(head.includes('<link rel="canonical" href="https://tonywonguf.github.io/">'));
+  for (const [property, content] of Object.entries({
+    "og:url": "https://tonywonguf.github.io/",
+    "og:image": "https://tonywonguf.github.io/assets/og.png",
+    "og:image:width": "1200",
+    "og:image:height": "630",
+    "og:image:alt": `${site.name}. ${site.headline}`,
+  })) assert.ok(head.includes(`<meta property="${property}" content="${content}">`), property);
+  for (const [name, content] of Object.entries({
+    "twitter:card": "summary_large_image",
+    "twitter:title": `${site.name}, ${site.role.toLowerCase()}`,
+    "twitter:description": `${site.headline} ${site.intro}`,
+  })) assert.ok(head.includes(`<meta name="${name}" content="${content}">`), name);
+});
+
+test("the head has one Person JSON-LD record with public profile details", () => {
+  const records = [...renderPage(input).matchAll(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+  )];
+  assert.equal(records.length, 1);
+  const person = JSON.parse(records[0][1]);
+  assert.deepEqual(person, {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: site.name,
+    url: site.siteUrl,
+    jobTitle: site.role,
+    alumniOf: { "@type": "CollegeOrUniversity", name: "University of Florida" },
+    sameAs: [site.links.github, site.links.linkedin],
+    knowsAbout: ["Go", "C", "C++", "Rust", "Python"],
+  });
+  assert.doesNotMatch(JSON.stringify(person), /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+});
+
 test("the page loads the script by the name that the build gives", () => {
   const html = renderPage({ ...input, app: "app.0123abcdef.js" });
   assert.match(html, /<script src="app.0123abcdef.js" defer><\/script>/);
