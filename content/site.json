@@ -113,19 +113,5 @@
       "saola-mac",
       "homebrew-saola"
     ]
-  },
-  "proof": [
-    [
-      "Needed skills loaded by Claude Haiku with Kumodesu, up from 57%",
-      "92%"
-    ],
-    [
-      "Miltoast queries per second, one thread, 0.985 recall",
-      "8,600"
-    ],
-    [
-      "GPA, B.S. Computer Science and Statistics, University of Florida",
-      "3.92"
-    ]
-  ]
+  }
 }

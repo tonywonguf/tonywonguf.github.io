@@ -1,5 +1,3 @@
-import { rank } from "./router.mjs";
-
 // Make the HTML page and llms.txt from the site text and the selected repositories.
 // This module does not read files or use the network, so the tests can call it directly.
 
@@ -23,56 +21,73 @@ const slug = (name) => "p-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 const linkName = (name) =>
   name === "github" ? "GitHub" : name === "linkedin" ? "LinkedIn" : name;
 
-// The example prompt in the router demo. The build ranks it, so the page shows a result without the script.
-export const EXAMPLE = "my tests pass but I am not sure they catch bugs";
+const paragraphs = (items) => items.map((text) => `<p>${esc(text)}</p>`).join("\n");
 
-const hitRows = (hits) => {
-  const top = hits.length ? hits[0].score : 1;
-  return hits
-    .map(
-      (h) =>
-        `<li><span>${esc(h.name)}</span><span class="bar" style="--w:${(h.score / top).toFixed(3)}"></span><span class="val">${h.score.toFixed(2)}</span></li>`,
-    )
-    .join("");
-};
+const hero = (site, profileLinks) => `
+    <section class="hero" aria-labelledby="name">
+      <div class="wrap hero-inner">
+        <div class="identity">
+          <h1 id="name">${esc(site.name)}</h1>
+          <p class="role">${esc(site.role)}</p>
+        </div>
+        <div class="hero-copy">
+          <p class="lead">${esc(site.headline)}</p>
+          <p class="intro">${esc(site.intro)}</p>
+          <div class="actions">
+            <a class="primary" href="${esc(site.resume)}">Résumé <span>(PDF)</span></a>
+            ${profileLinks}
+          </div>
+        </div>
+        <div class="matrix artwork">
+          <img src="assets/matrix.png" alt="" width="650" height="480">
+          <canvas aria-hidden="true" width="650" height="480"></canvas>
+        </div>
+      </div>
+    </section>`;
 
-const demo = () => `
-          <form class="demo" id="router" data-ui role="search" aria-label="Router demo">
-            <label for="q">Type a task. The box ranks 16 skills while you type.</label>
-            <input id="q" name="q" type="text" value="${esc(EXAMPLE)}" autocomplete="off" spellcheck="false">
-            <ol class="hits" id="router-out" aria-live="polite">${hitRows(rank(EXAMPLE))}</ol>
-            <p class="small">This is BM25 over 16 skill descriptions, in your browser. The real router adds vector search, a calibrated confidence and 162 skills.</p>
-          </form>`;
+const facts = (project) => `
+              <table class="facts" aria-label="${esc(project.name)} facts">
+                <tbody>${[["Stack", project.stack], ...project.facts].map(([label, value]) => `
+                  <tr><th scope="row">${esc(label)}</th><td>${esc(value)}</td></tr>`).join("")}
+                </tbody>
+              </table>`;
 
-const facts = (rows) =>
-  rows.length
-    ? `
-          <table class="facts" data-ui>
-            <tbody>${rows.map(([k, v]) => `\n              <tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
-            </tbody>
-          </table>`
-    : "";
-
-const project = (p, repos, i) => {
-  const repo = p.repo ? repos.find((r) => r.name === p.repo) : null;
-  const link = repo
-    ? `<p class="go"><a href="${esc(repo.url)}">Source on GitHub</a></p>`
-    : p.source
-      ? `<p class="small">${esc(p.source)}</p>`
+const projectSource = (project, repos) => {
+  const repo = project.repo ? repos.find((r) => r.name === project.repo) : null;
+  const source = repo
+    ? `<a href="${esc(repo.url)}">Source code on GitHub</a>`
+    : project.source
+      ? `<p>${esc(project.source)}</p>`
       : "";
-  return `
-        <article class="project" id="${slug(p.name)}" aria-labelledby="${slug(p.name)}-t">
-          <h3 id="${slug(p.name)}-t">${esc(p.name)}<span>${esc(p.what)}</span></h3>
-          <p class="stack">${esc(p.stack)}</p>${p.body.map((t) => `\n          <p>${esc(t)}</p>`).join("")}${facts(p.facts)}${i === 0 ? demo() : ""}${
-            p.code
-              ? `
-          <p class="small">${esc(p.codeNote)}</p>
-          <pre><code>${esc(p.code)}</code></pre>`
-              : ""
-          }
-          ${link}
-        </article>`;
+  const install = project.code
+    ? `<p>${esc(project.codeNote)}</p><pre><code>${esc(project.code)}</code></pre>`
+    : "";
+  return source || install ? `<div class="source">${source}${install}</div>` : "";
 };
+
+const project = (project, repos) => {
+  const id = slug(project.name);
+  return `
+          <article class="project" id="${id}" aria-labelledby="${id}-t">
+            <h3 id="${id}-t">${esc(project.name)}</h3>
+            <p class="description">${esc(project.what)}</p>
+            <div class="project-details">
+              <div class="project-prose">${paragraphs(project.body)}</div>
+              <div class="project-facts">${facts(project)}
+                ${projectSource(project, repos)}
+              </div>
+            </div>
+          </article>`;
+};
+
+const plate = () => `
+        <figure class="plate artwork" aria-hidden="true">
+          <div class="plate-stills">${["bars", "graph", "wave"].map((image) => `
+            <img src="assets/${image}.png" alt="" width="460" height="450" loading="lazy">`).join("")}
+          </div>
+          <canvas class="gpu" aria-hidden="true" width="460" height="450" hidden></canvas>
+          <canvas class="cpu" aria-hidden="true" width="460" height="450" hidden></canvas>
+        </figure>`;
 
 const repoRows = (repos) =>
   repos
@@ -86,7 +101,6 @@ export function renderPage({
   site,
   recent,
   earlier,
-  now,
   css,
   fonts,
   app = "app.js",
@@ -136,8 +150,8 @@ export function renderPage({
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(description)}">
-  <meta name="theme-color" content="#111110">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23111110'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%23d8f59a'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#141914">
+  <link rel="icon" href="data:,">
   <link rel="alternate" type="text/plain" href="llms.txt" title="Text for AI assistants">
   ${preload}
   <style>${css}</style>
@@ -145,70 +159,51 @@ export function renderPage({
   <script src="${esc(app)}" defer></script>
 </head>
 <body>
-  <a class="skip" href="#work">Skip to projects</a>
-  <header class="bar">
-    <a class="home" href="#top">${esc(site.name)}</a>
-    <nav aria-label="Sections">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast">
+    <nav class="wrap" aria-label="Main">
       <a href="#work">Work</a>
       <a href="#about">About</a>
-      <a href="${esc(site.resume)}">Resume</a>
+      <a href="#contact">Contact</a>
     </nav>
   </header>
-  <main id="top">
-    <section class="hero col" aria-labelledby="name">
-      <h1 id="name">${esc(site.name)}<span>${esc(site.headline)}</span></h1>
-      <p class="lead">${esc(site.intro)}</p>
-      <p class="acts">
-        <a class="btn" href="${esc(site.resume)}">Resume (PDF)</a>
-        ${profileLinks}
-      </p>
-      <dl class="proof" data-ui>${(site.proof || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <canvas class="orb" aria-hidden="true"></canvas>
+  <main id="main" tabindex="-1">${hero(site, profileLinks)}
+
+    <section class="work wrap" id="work" aria-labelledby="work-title">
+      <header><h2 id="work-title">Work</h2></header>
+      <div class="signal-work">${plate()}
+        <div class="signal-articles">${site.featured.map((item) => project(item, repos)).join("")}
+        </div>
+      </div>${repos.length ? `
+      <section class="repos" id="repos" aria-labelledby="repos-title">
+        <h3 id="repos-title">Public repositories</h3>
+        <ul class="ledger">${repoRows(repos)}
+        </ul>
+      </section>` : ""}
     </section>
 
-    <div class="stage walk" id="walk" aria-hidden="true"><canvas class="turkey"></canvas><canvas class="ramp"></canvas></div>
-
-    <section class="work" id="work" aria-labelledby="t-work">
-      <div class="col">
-        <h2 id="t-work">Work</h2>${site.featured.map((p, i) => project(p, repos, i)).join("")}${
-          repos.length
-            ? `
-        <div class="repos">
-          <h3>Public repositories</h3>
-          <ul class="ledger">${repoRows(repos)}
-          </ul>
-        </div>`
-            : ""
-        }
+    <div class="rift" aria-hidden="true"><canvas aria-hidden="true" width="1200" height="116"></canvas></div>
+    <section class="section about" id="about" aria-labelledby="about-title">
+      <div class="wrap section-inner">
+        <h2 id="about-title">About</h2>
+        <div class="reading">${paragraphs(site.about)}</div>
       </div>
-      <canvas class="ramp up" aria-hidden="true"></canvas>
     </section>
 
-    <section class="col about" id="about" aria-labelledby="t-about">
-      <h2 id="t-about">About</h2>${site.about.map((t) => `\n      <p>${esc(t)}</p>`).join("")}
+    <section class="section now" id="now" aria-labelledby="now-title">
+      <div class="wrap section-inner">
+        <h2 id="now-title">What I work on now</h2>
+        <dl>${site.now.map(([term, detail]) => `
+          <div><dt>${esc(term)}</dt><dd>${esc(detail)}</dd></div>`).join("")}
+        </dl>
+      </div>
     </section>
-
-    <section class="col now" id="now" aria-labelledby="t-now">
-      <h2 id="t-now">What I work on now</h2>
-      <dl>${site.now.map(([k, v]) => `\n        <div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}
-      </dl>
-    </section>
-
-
-    <section class="col contact" id="contact" aria-labelledby="t-contact">
-      <h2 id="t-contact">Contact</h2>
-      <p>The best way to reach me is a message on LinkedIn. My resume has the details of my work.</p>
-      <p class="acts">
-        <a class="btn" href="${esc(site.links.linkedin)}">Message on LinkedIn</a>
-        <a href="${esc(site.resume)}">Resume (PDF)</a>
-      </p>
-    </section>
-
   </main>
-  <footer class="foot">
-    <p>${esc(site.name)}, ${esc(site.role.toLowerCase())}</p>
-    <p><a href="${esc(site.links.github)}/${esc(site.githubUser)}.github.io">Source of this page</a> <a href="llms.txt">Plain text version</a></p>
-    <p>Built ${day(now)}</p>
+  <footer class="section contact" id="contact" aria-labelledby="contact-title">
+    <div class="wrap section-inner">
+      <h2 id="contact-title">Contact</h2>
+      <div class="actions">${profileLinks}</div>
+    </div>
   </footer>
 </body>
 </html>

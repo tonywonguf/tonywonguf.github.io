@@ -10,6 +10,8 @@ const dir = fileURLToPath(new URL("../dist/", import.meta.url));
 const port = Number(process.argv[2] || 8000);
 const types = {
   ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
   ".txt": "text/plain; charset=utf-8",
   ".woff2": "font/woff2",
   ".pdf": "application/pdf",

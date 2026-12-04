@@ -1,4 +1,4 @@
-// Smoke check of one page: the script starts and the router demo goes live,
+// Smoke check of one page: the script paints the Signal project plate,
 // every request answers with a status under 400, and the console has no errors.
 // Use it on dist/ before a deploy, on the live site after a deploy, and on the Playground card.
 // Usage: node perf/smoke.mjs URL
@@ -27,19 +27,20 @@ await p.setViewport({ width: 1440, height: 900 });
 await p.goto(url, { waitUntil: "load" });
 let live = true;
 try {
-  await p.waitForSelector("#router.live", { timeout: 10000 });
+  await p.$eval(".plate", (plate) => plate.scrollIntoView({ block: "center" }));
+  await p.waitForSelector(".plate canvas.painted", { timeout: 10000 });
 } catch {
   live = false;
-  bad.push("app.js did not start: no #router.live after 10 s");
+  bad.push("Signal project plate did not paint within 10 s");
 }
 const info = await p.evaluate(() => ({
   projects: document.querySelectorAll("article.project").length,
-  hits: document.querySelectorAll("#router-out li").length,
+  facts: document.querySelectorAll("article.project table.facts").length,
 }));
 await b.close();
-const ok = live && !bad.length && info.projects > 0 && info.hits > 0;
+const ok = live && !bad.length && info.projects > 0 && info.facts === info.projects;
 console.log(
-  `${ok ? "PASS" : "FAIL"} smoke ${url}: projects ${info.projects}, demo results ${info.hits}`,
+  `${ok ? "PASS" : "FAIL"} smoke ${url}: projects ${info.projects}, facts tables ${info.facts}`,
 );
 for (const line of bad) console.log(`  ${line}`);
 process.exit(ok ? 0 : 1);

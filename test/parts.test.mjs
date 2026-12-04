@@ -1,5 +1,3 @@
-// The parts of the page that the November 2026 feedback changed:
-// no AI section, a hashed script name, and the dither canvases.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -62,37 +60,27 @@ test("the page has no section about AI", () => {
   assert.equal(site.ai, undefined);
 });
 
-test("the dither parts are canvases that screen readers skip", () => {
+test("Signal supplies decorative stills and reserves space for the artwork", () => {
   const html = renderPage(input);
-  const hero = html.match(/<section class="hero[\s\S]*?<\/section>/)[0];
-  assert.match(hero, /<canvas class="orb" aria-hidden="true"><\/canvas>/);
-  // The turkey stage is between the hero and the work field, and its ramp touches the field.
-  assert.match(
-    html,
-    /<\/section>\s*<div class="stage walk" id="walk" aria-hidden="true"><canvas class="turkey"><\/canvas><canvas class="ramp"><\/canvas><\/div>\s*<section class="work"/,
-  );
-  // The work field ends with a ramp back to the dark ground.
-  assert.match(
-    html,
-    /<canvas class="ramp up" aria-hidden="true"><\/canvas>\s*<\/section>/,
-  );
-  // A late image would count as the largest paint.
-  assert.doesNotMatch(html, /<img /);
+  assert.match(html, /<img src="assets\/matrix.png" alt="" width="650" height="480">/);
+  for (const image of ["bars", "graph", "wave"]) {
+    assert.ok(html.includes(`<img src="assets/${image}.png" alt="" width="460" height="450" loading="lazy">`));
+  }
+  const canvases = html.match(/<canvas[^>]*>/g);
+  assert.equal(canvases.length, 4);
+  assert.ok(canvases.every((canvas) => canvas.includes('aria-hidden="true"')));
 });
 
-test("the CSS gives each canvas a fixed size, so a late draw does not move the layout", async () => {
-  const css = await readFile(
-    new URL("../src/style.css", import.meta.url),
-    "utf8",
-  );
-  assert.match(
-    css,
-    /\.walk \{[^}]*height: calc\(64px \* var\(--turkey-pixel\) \+ 5rem \+ 24px\)/,
-  );
-  assert.match(css, /\.orb \{[^}]*height: 100%/);
-  assert.match(css, /\.turkey \{\s*image-rendering: pixelated/);
-  assert.match(css, /\.walk \{[^}]*--turkey-pixel: 3/);
-  assert.match(css, /@media \(max-width: 40rem\) \{\s*\.walk \{[^}]*--turkey-pixel: 2/);
-  // The full-width canvases must not make the page scroll sideways.
-  assert.match(css, /html \{\s*overflow-x: clip;/);
+test("the shipped CSS starts with the Hallmark stamp and honors reduced motion", async () => {
+  const css = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  assert.match(css, /^\/\* hallmark: direction signal /);
+  assert.match(css, /html, body \{ overflow-x: clip; \}/);
+  assert.match(css, /\.matrix \{[^}]*aspect-ratio:/);
+  assert.match(css, /\.plate \{[^}]*aspect-ratio:/);
+  const inline = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.equal(inline.split("\n")[0], css.split("\n")[0]);
+  const reduced = inline.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\{([^}]+)\}/)?.[1];
+  assert.match(reduced, /animation:\s*none\s*!important/);
+  assert.match(reduced, /transition:\s*none\s*!important/);
 });
