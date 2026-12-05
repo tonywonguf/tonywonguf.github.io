@@ -24,6 +24,8 @@
   --field-ink: #111110;
   --field-muted: #5c5c56;
   --field-surface: #e6e6e0;
+  --spectre-bg: #111110;
+  --spectre-ink: #262624;
 
   --small: 0.875rem;
   --body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
@@ -435,6 +437,25 @@ pre {
   }
 }
 
+/* The Spectre background (src/spectre): a 1-bit dither of a Spectre tiling behind the hero.
+   It has one canvas pixel per device pixel; the fade at the bottom leads into the next part. */
+.spectre {
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 100%;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease);
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.spectre.live {
+  opacity: 1;
+}
+
 /* Dither effects. Each canvas has its size from CSS, so a late draw does not move the layout.
    One dither pixel is 4 CSS pixels, and "pixelated" keeps the hard edges. */
 html {
@@ -505,7 +526,7 @@ html {
 
 /* Motion: the hero rises once. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero > :not(.orb) {
+  .hero > :not(.orb):not(.spectre) {
     animation: rise 0.7s var(--ease) both;
   }
   .hero > :nth-child(2) {
@@ -528,6 +549,7 @@ html {
   .hits .bar,
   .btn,
   .orb,
+  .spectre,
   .stage .turkey {
     transition: none;
   }

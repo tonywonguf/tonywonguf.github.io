@@ -152,6 +152,7 @@ export function renderPage({
         ${profileLinks}
       </p>
       <dl class="proof" data-ui>${(site.proof || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <canvas class="spectre" aria-hidden="true"></canvas>
       <canvas class="orb" aria-hidden="true"></canvas>
     </section>
 

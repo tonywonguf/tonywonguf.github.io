@@ -84,6 +84,24 @@ const minifyJs = (s) =>
     .join("\n");
 
 const fonts = ["schibsted-grotesk-400.woff2", "schibsted-grotesk-700.woff2"];
+// The Spectre background (src/spectre). The renderer and the worker loop go to their own
+// script file: it runs as a classic worker, and as a page script only when the browser
+// cannot run it in a worker. The page script gets the mount code and the file name.
+const strip = (s) =>
+  s.replace(/^import [\s\S]*?from "[^"]+";\n/gm, "").replace(/^export /gm, "");
+const spectreFile = (f) => readFile(path(`src/spectre/${f}`), "utf8");
+const spectreWorker = minifyJs(
+  [
+    "(() => {",
+    strip(await spectreFile("spectre.mjs")),
+    strip(await spectreFile("gl.mjs")),
+    'if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {',
+    strip(await spectreFile("worker.mjs")),
+    "} else self.SpectreCore = { create2D, createHost, cull, EDGE };",
+    "})();",
+  ].join("\n"),
+);
+const spectreName = `spectre.${createHash("sha256").update(spectreWorker).digest("hex").slice(0, 10)}.js`;
 const input = {
   site,
   recent,
@@ -98,6 +116,9 @@ const input = {
       (await readFile(path("src/router.mjs"), "utf8")).replace(/^export /gm, ""),
       await readFile(path("src/demo.js"), "utf8"),
       await readFile(path("src/stage.js"), "utf8"),
+      `const SPECTRE_WORKER = ${JSON.stringify(spectreName)};`,
+      `const spectreMount = (() => {\n${strip(await spectreFile("bg.mjs"))}\nreturn mount;\n})();`,
+      await spectreFile("start.js"),
     ].join("\n"),
   ),
   fonts,
@@ -111,6 +132,7 @@ await mkdir(path("dist/fonts"), { recursive: true });
 await writeFile(path("dist/index.html"), renderPage(input));
 await writeFile(path("dist/llms.txt"), renderLlms(input));
 await writeFile(path(`dist/${input.app}`), input.script);
+await writeFile(path(`dist/${spectreName}`), spectreWorker);
 for (const f of [...fonts, "OFL.txt"])
   await cp(path(`assets/fonts/${f}`), path(`dist/fonts/${f}`));
 await cp(path(`assets/${site.resume}`), path(`dist/${site.resume}`));
