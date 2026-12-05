@@ -254,3 +254,18 @@ test("inside() helper agrees with the shader rule on a unit square", () => {
   assert.ok(inside([0.5, 0.5], sq));
   assert.ok(!inside([1.5, 0.5], sq));
 });
+
+test("CENTER is the mean of the 14 corners and is inside Tile(1,1)", () => {
+  const m = S.SPECTRE.reduce((a, p) => [a[0] + p[0] / 14, a[1] + p[1] / 14], [0, 0]);
+  assert.ok(near(S.CENTER[0], m[0], 1e-12) && near(S.CENTER[1], m[1], 1e-12));
+  assert.ok(S.CENTER[0] > 1 && S.CENTER[1] > 0.5);
+  assert.ok(inside(S.CENTER, S.SPECTRE));
+});
+
+test("outline: n samples per edge, the corner first, 14 n points", () => {
+  for (const n of [1, 4, 12]) {
+    const o = S.outline(S.IDENT, S.VARIANTS[0], n);
+    assert.equal(o.length, 14 * n);
+    for (let i = 0; i < 14; i++) assert.deepEqual(o[i * n].map((x) => +x.toFixed(12)), S.SPECTRE[i].map((x) => +x.toFixed(12)));
+  }
+});

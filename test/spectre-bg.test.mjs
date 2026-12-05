@@ -13,9 +13,10 @@ import {
   snap,
   reach,
   cull,
+  patch4,
   SHADERS,
 } from "../src/spectre/gl.mjs";
-import { SPECTRE, VARIANTS, curve, patch } from "../src/spectre/spectre.mjs";
+import { SPECTRE, VARIANTS, CENTER, curve, patch } from "../src/spectre/spectre.mjs";
 import { area, inside } from "./spectre-geom.mjs";
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -137,4 +138,23 @@ test("tile size: one edge length on all screens, the visible tiles cover the can
     assert.ok(t.some((x) => x.my < -hh) && t.some((x) => x.my > hh), `y cover ${w}`);
     assert.ok(t.every((x) => Math.abs(x.mx) < hw + 7 && Math.abs(x.my) < hh + 6));
   }
+});
+
+test("patch4: centred on the mean tile middle, middles agree with the maps, rotation index 0..11", () => {
+  const P = patch4();
+  assert.equal(P.length, 4401);
+  let mx = 0;
+  let my = 0;
+  for (const t of P) {
+    mx += t.mx / P.length;
+    my += t.my / P.length;
+    // The middle of Tile(1,1) under the map (c, s, x, y) is the stored middle.
+    assert.ok(near(t.c * CENTER[0] - t.s * CENTER[1] + t.x, t.mx, 1e-9));
+    assert.ok(near(t.s * CENTER[0] + t.c * CENTER[1] + t.y, t.my, 1e-9));
+    assert.ok(Number.isInteger(t.k) && t.k >= 0 && t.k < 12, `k ${t.k}`);
+    assert.ok(near(Math.cos(Math.atan2(t.s, t.c) - (t.k * Math.PI) / 6), 1, 1e-9));
+  }
+  assert.ok(near(mx, 0, 1e-9) && near(my, 0, 1e-9));
+  // Tiles at every rotation index that the substitution makes, odd ones too.
+  assert.ok(P.some((t) => t.k % 2 === 1) && P.some((t) => t.k > 6));
 });

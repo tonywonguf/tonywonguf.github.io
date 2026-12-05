@@ -149,8 +149,7 @@ function up(sys) {
 }
 
 // All Spectres of a supertile of the given type and level, as affine maps from Tile(1,1).
-// Each tile also gets the index of its level-1 and level-2 ancestor (g1, g2), the type of
-// its level-1 ancestor (l1), and mystic = true for the two Spectres of a Mystic.
+// Each tile also gets the index of its level-1 and level-2 ancestor (g1, g2).
 // The maps are normalised to determinant +1 (a global mirror when the level is odd).
 export function tiles(level, type = "Delta") {
   let sys = base();
@@ -158,19 +157,19 @@ export function tiles(level, type = "Delta") {
   const out = [];
   const flip = level % 2 ? [-1, 0, 0, 0, 1, 0] : IDENT;
   let group = [0, 0];
-  const walk = (node, M, depth, l1) => {
+  const walk = (node, M, depth) => {
     if (!node.kids) {
-      out.push({ M, g1: group[0], g2: group[1], l1, mystic: depth < 0 });
+      out.push({ M, g1: group[0], g2: group[1] });
       return;
     }
     for (const k of node.kids) {
       // depth is the level of node; a child of a level-2 node is a level-1 supertile.
       if (depth === 3) group[1]++;
       if (depth === 2) group[0]++;
-      walk(k.node, mul(M, k.T), depth - 1, depth === 1 ? node.label : l1);
+      walk(k.node, mul(M, k.T), depth - 1);
     }
   };
-  walk(sys[type], flip, level, level === 0 ? type : null);
+  walk(sys[type], flip, level);
   return out;
 }
 
