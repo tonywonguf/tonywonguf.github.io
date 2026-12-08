@@ -577,8 +577,9 @@ h2 {
 /* About and the koi slot */
 .about {
   display: grid;
-  /* Pass 5: the pond column is wider, so the pond is bigger. */
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  /* Pass 7: the pond column is wider again, so the pond is about 700 px wide on a
+     desktop; the About text keeps at least 22rem. */
+  grid-template-columns: minmax(22rem, 0.8fr) minmax(0, 1.36fr);
   gap: var(--space-5);
   align-items: center;
   padding-block: var(--space-5) var(--space-6);
@@ -597,8 +598,9 @@ h2 {
   gap: var(--space-2);
 }
 .koi-stage {
-  /* The pond needs its size before it loads, so the page does not shift. */
-  aspect-ratio: 3 / 2;
+  /* The pond needs its size before it loads, so the page does not shift. The ratio
+     is near the ratio of the pond, so the pond fills the width. */
+  aspect-ratio: 34 / 25;
   width: 100%;
 }
 .koi-stage canvas {

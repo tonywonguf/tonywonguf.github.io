@@ -742,7 +742,7 @@ test.describe("about and koi pond (G8)", () => {
     await expect(canvas).toHaveAttribute("role", "img");
     // The stage keeps its size: no layout shift.
     const box = await fig.locator(".koi-stage").boundingBox();
-    expect(box.width / box.height).toBeCloseTo(1.5, 1);
+    expect(box.width / box.height).toBeCloseTo(34 / 25, 1);
     // The caption contrast: muted token on the surface, 4.5:1 or more.
     const ratio = await page.evaluate(() => {
       const cs = getComputedStyle(document.documentElement);
@@ -765,6 +765,84 @@ test.describe("about and koi pond (G8)", () => {
     const after = await canvas.evaluate((c) => c.toDataURL());
     expect(after).not.toBe(before);
     expect(errs).toEqual([]);
+  });
+});
+
+// Pass 7: a bigger pixel-art pond with a thin rim and a seasonal detail.
+const pondBox = (page) =>
+  page.evaluate(() => {
+    const c = document.querySelector(".koi-stage canvas");
+    const k = document.createElement("canvas");
+    k.width = c.width;
+    k.height = c.height;
+    const x = k.getContext("2d");
+    x.drawImage(c, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, x1 = -1;
+    const colors = new Set();
+    for (let y = 0; y < c.height; y++)
+      for (let i = 0; i < c.width; i++) {
+        const j = (y * c.width + i) * 4;
+        if (d[j + 3]) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); colors.add(`${d[j]},${d[j + 1]},${d[j + 2]}`); }
+      }
+    const r = c.getBoundingClientRect();
+    const st = document.querySelector(".koi-stage").getBoundingClientRect();
+    const t = document.querySelector(".about-text").getBoundingClientRect();
+    return { pondW: ((x1 - x0 + 1) * r.width) / c.width, stageW: st.width, left: st.left, right: innerWidth - st.right, textW: t.width, gap: st.left - t.right, colors: colors.size };
+  });
+test.describe("koi pond, pass 7", () => {
+  test("desktop: the pond is 680 to 720 px wide, and the About text keeps its room", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/?gl=1");
+    const fig = page.locator("figure[data-koi-slot]");
+    await fig.scrollIntoViewIfNeeded();
+    await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    const b = await pondBox(page);
+    expect(b.pondW).toBeGreaterThanOrEqual(680);
+    expect(b.pondW).toBeLessThanOrEqual(720);
+    expect(b.textW).toBeGreaterThanOrEqual(352); // 22rem
+    expect(b.gap).toBeGreaterThanOrEqual(48);
+    // Flat pixel art: a fixed set of pond colors, not a dither of many.
+    expect(b.colors).toBeLessThanOrEqual(24);
+  });
+  test("phone: the pond is full width with the page margins", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    const fig = page.locator("figure[data-koi-slot]");
+    await fig.scrollIntoViewIfNeeded();
+    await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    const b = await pondBox(page);
+    expect(b.left).toBeGreaterThanOrEqual(16);
+    expect(Math.abs(b.left - b.right)).toBeLessThan(2);
+    expect(b.pondW).toBeGreaterThanOrEqual(b.stageW * 0.9);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await ctx.close();
+  });
+  test("the seasonal detail follows the season switcher", async ({ browser }) => {
+    // Reduced motion: one still frame, so only the season changes the pixels.
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "light" });
+    const page = await ctx.newPage();
+    const errs = watchErrors(page);
+    await page.goto("/?season=spring");
+    const fig = page.locator("figure[data-koi-slot]");
+    await fig.scrollIntoViewIfNeeded();
+    await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
+    await page.waitForTimeout(400);
+    const canvas = fig.locator(".koi-stage canvas");
+    const shots = { spring: await canvas.evaluate((c) => c.toDataURL()) };
+    const pick = page.locator("[data-season-pick]");
+    for (const season of ["summer", "autumn", "winter"]) {
+      await pick.click();
+      await expect(page.locator("html")).toHaveAttribute("data-season", season);
+      await page.waitForTimeout(300);
+      shots[season] = await canvas.evaluate((c) => c.toDataURL());
+    }
+    expect(new Set(Object.values(shots)).size).toBe(4);
+    expect(errs).toEqual([]);
+    await ctx.close();
   });
 });
 

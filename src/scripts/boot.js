@@ -198,8 +198,10 @@ function koiLater() {
         base: "/pond/koi",
         palette: "css",
         mode: root.dataset.mode,
-        cell: 3,
-        rim: 0.11, // a thinner stone rim (koi-grain default 0.15; local change, see README)
+        // 3 px cells, as the field; 2 px on a phone, so the small pond keeps crisp stones.
+        cell: innerWidth < 600 ? 2 : 3,
+        rim: 0.075, // a thin stone rim (koi-grain default 0.15)
+        season: root.dataset.season, // petals, a lily pad, leaves or an ice edge
         still: reduced.matches,
         label: "A koi swims in a small stone pond.",
       }),
@@ -207,10 +209,10 @@ function koiLater() {
     .then((pond) => {
       stage.closest("figure")?.classList.add("has-pond");
       // The mode can change while the pond module loads.
-      pond.set({ mode: root.dataset.mode });
+      pond.set({ mode: root.dataset.mode, season: root.dataset.season });
       // The mode toggle sends "palette"; a season change sends "season".
       addEventListener("palette", () => pond.set({ mode: root.dataset.mode }));
-      addEventListener("season", () => pond.set({}));
+      addEventListener("season", () => pond.set({ season: root.dataset.season }));
     })
     .catch(() => {});
 }
