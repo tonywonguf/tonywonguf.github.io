@@ -14,7 +14,9 @@ import {
   SHINE,
   MIN_REGION,
   TILE_R,
-  FRUITS,
+  fruitRows,
+  foodWeight,
+  MINI_FRUIT_S,
 } from "../lib/fieldlayout.js";
 import { Snake, rng } from "../lib/snake.js";
 import { fieldSignal, inkShine } from "../lib/color.js";
@@ -25,12 +27,10 @@ import { zoneStrength } from "../lib/fieldlayout.js";
 const STATE_W = 64;
 const STEP_MS = 260; // one tile per 260 ms: a calm glide (Tony 2026-12-08: slower)
 const EAT_MS = 550; // the sparkle when the snake eats
-const GLIDE_MS = 200; // the head glides into a new tile in this time
 const PAUSE_MS = 450; // after a meal the snake stops and looks at the new food
 const REVEAL_MS = 40; // the planned route lights up one tile per 40 ms
 const PATH_MARK = 0.3; // food channel value of a tile on the planned route
 // Ease in and out: the head glides from tile to tile.
-const ease = (x) => x * x * (3 - 2 * x);
 const SCROLL_K = 0.12; // far layer: moves at 12% of the scroll
 const POINTER_PX = 7; // pointer parallax, CSS px
 
@@ -60,7 +60,7 @@ uniform float uPhone; uniform float uHero; uniform float uTop; uniform float uTe
 uniform float uColL; uniform float uColR; uniform float uBand0; uniform float uBand1; uniform vec4 uNote;
 uniform vec3 uAccent; uniform vec3 uSignal; uniform vec3 uInk; uniform vec3 uShine;
 uniform sampler2D uCenter; uniform sampler2D uFruit; uniform float uS;
-uniform vec4 uFace; uniform vec4 uFace2; uniform float uFaceOn; uniform vec3 uEat; uniform vec3 uFood;
+uniform vec4 uFace; uniform vec4 uFace2; uniform float uFaceOn; uniform vec3 uEat; uniform vec3 uFood; uniform int uFoodId;
 out vec4 o;
 int tid(ivec2 p){ vec4 c = texelFetch(uId, p, 0); return int(c.r * 255.0 + 0.5) + int(c.g * 255.0 + 0.5) * 256; }
 vec4 tstate(int id){ int k = id - 1; return texelFetch(uState, ivec2(k % ${STATE_W}, k / ${STATE_W}), 0); }
@@ -81,7 +81,6 @@ float zone(vec2 p){
   return z * (1.0 - note) * smoothstep(uTop - 4.0, uTop + 24.0, p.y);
 }
 float quilt(int k){ int i = (k * 73 + 41) % 5; return i == 2 ? 4.0 / 64.0 : i == 3 ? 8.0 / 64.0 : i == 4 ? 16.0 / 64.0 : 0.0; }
-float taperR(float b){ return b >= 0.8 ? 9.0 : 0.3 + (max(0.3, b) - 0.3) / 0.5 * 0.7; }
 // Mirrors overlay(): -1 none, 100 accent, 101 signal, 102 ink, 103 shine.
 int overlay(ivec2 ip, float t){
   vec2 p = vec2(ip) + 0.5;
@@ -103,13 +102,13 @@ int overlay(ivec2 ip, float t){
       ivec2 e = ivec2(floor(c + d * min(2.0, uS * 0.15) + n * 2.0 * side + uFace2.xy + 0.5));
       if (ip.x >= e.x - 1 && ip.x <= e.x && ip.y >= e.y - 1 && ip.y <= e.y) {
         if (ip.y == e.y) return 102;
-        if (uFace2.z > 0.5) return 101;
+        if (uFace2.z > 0.5) return 100;
         return ip.x == e.x - 1 ? 103 : 102;
       }
     }
-    if (length(p - c) < 5.2) return 101;
   }
-  if (uFood.z > 0.5) {
+  // The fruit is clipped to its own tile (see overlay() in fieldlayout.js).
+  if (uFood.z > 0.5 && tid(ip) == uFoodId) {
     ivec2 q = ip - ivec2(floor(uFood.xy));
     if (abs(q.x) <= 4 && abs(q.y) <= 4) {
       int f = int(texelFetch(uFruit, q + 4, 0).r * 255.0 + 0.5);
@@ -147,21 +146,23 @@ void main(){
   if (gap && (st.g > 0.04 || st.r > 0.04)) return;
   if (edge) {
     if (st.a > 0.6 && v > 0.5) { o = vec4(uSignal, 1.0); return; }
+    if (st.a > 0.04 && v > 0.5) { o = vec4(uAccent * 0.85, 0.85); return; }
     if (t >= smoothstep(0.02, 0.5, z)) return;
     float a = max(0.5 * z, min(1.0, st.b * 1.6) * z);
     a = a < 0.01 ? 0.0 : max(0.01, floor(a * 100.0 + 0.5) / 100.0);
     o = vec4(uAccent * a, a); return;
   }
-  if (st.g > 0.04) { if (t < v) o = vec4(uSignal, 1.0); return; }
+  if (st.g > 0.04) { if (t < v) o = vec4(uAccent, 1.0); return; }
   if (st.a > 0.6) return;
   int k = id - 1;
   vec2 c = texelFetch(uCenter, ivec2(k % ${STATE_W}, k / ${STATE_W}), 0).rg;
-  float rr = length(vec2(p) + 0.5 - c) / (${TILE_R.toFixed(2)} * uS);
+  vec2 dc = abs(vec2(p) + 0.5 - c);
+  float rr = (dc.x + dc.y) / (${TILE_R.toFixed(2)} * uS);
   if (st.r > 0.04) {
-    if (rr < taperR(st.r) && t < (0.25 + 0.6 * st.r) * v) o = vec4(uAccent, 1.0);
+    if (t < (0.35 + 0.5 * st.r) * v) o = vec4(uAccent, 1.0);
     return;
   }
-  if (st.a > 0.04 && rr < 0.28 && v > 0.5) { o = vec4(uAccent, 1.0); return; }
+  if (st.a > 0.04 && rr < 0.22 && v > 0.5) { o = vec4(uAccent, 1.0); return; }
   if (st.b > 0.04 && t < st.b * 0.35 * z) { o = vec4(uAccent * 0.7, 0.7); return; }
   if (t < quilt(id - 1) * z) o = vec4(uAccent * 0.4, 0.4);
 }`;
@@ -433,12 +434,17 @@ export async function start(canvas, { reduced = false } = {}) {
   const centerTex = gl.createTexture();
   // The fruit sprite of the season: 9 x 9 codes (1 fruit, 2 leaf, 3 ink, 4 shine).
   const fruitTex = gl.createTexture();
-  let fruitSeason = "";
+  // Layout state, set by layout().
+  let L = null;
+  let fruitKey = "";
   const setFruit = () => {
     const season = document.documentElement.dataset.season || "winter";
-    if (season === fruitSeason) return;
-    fruitSeason = season;
-    const rowsF = FRUITS[season] ?? FRUITS.winter;
+    // Small tiles get the small sprite (fruitRows), so the fruit fits in its tile.
+    const sc = L ? L.scale : Infinity;
+    const key = `${season}:${sc >= MINI_FRUIT_S}`;
+    if (key === fruitKey) return;
+    fruitKey = key;
+    const rowsF = fruitRows(season, sc);
     const map = { ".": 0, f: 1, l: 2, k: 3, s: 4 };
     const data = new Uint8Array(81);
     rowsF.forEach((row, y) => [...row].forEach((ch, x) => (data[y * 9 + x] = map[ch])));
@@ -484,6 +490,7 @@ export async function start(canvas, { reduced = false } = {}) {
     faceOn: U(pMain, "uFaceOn"),
     eat: U(pMain, "uEat"),
     food: U(pMain, "uFood"),
+    foodId: U(pMain, "uFoodId"),
   };
 
   let colors = fieldColors();
@@ -493,8 +500,6 @@ export async function start(canvas, { reduced = false } = {}) {
   };
   readColors();
 
-  // Layout state, set by layout().
-  let L = null;
   let snake = null;
   let body = new Float32Array(N);
   let sig = new Float32Array(N);
@@ -514,14 +519,12 @@ export async function start(canvas, { reduced = false } = {}) {
   let nextBlink = t0 + 2200;
   let nextTongue = t0 + 3600;
   let prevHead = -1;
-  let stepAt = -1e9;
   let eatAt = -1e9;
   let eatPos = [0, 0];
   let pauseUntil = 0;
   let pathT = new Float32Array(N);
   let planStart = t0;
   let pathFood = -1;
-  let faceDir = [1, 0];
   let heroVisible = true;
   let width = 0;
 
@@ -563,6 +566,7 @@ export async function start(canvas, { reduced = false } = {}) {
       navBottom: FL.navBottom,
       FL,
     };
+    setFruit(); // the sprite size follows the tile size
 
     gl.bindTexture(gl.TEXTURE_2D, idTex);
     gl.texImage2D(
@@ -625,11 +629,9 @@ export async function start(canvas, { reduced = false } = {}) {
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     if (region.nodes.length >= MIN_REGION) {
-      // Food prefers the right side, where the field is strongest.
-      const weight = (l) => {
-        const [sx] = toScreen(centers[local2tile[l]]);
-        return 0.3 + Math.max(0, (sx - box[0]) / (box[2] - box[0]));
-      };
+      // Food goes only where its fruit is drawn whole, and prefers the right side.
+      const Z0 = zones(FL, 0);
+      const weight = (l) => foodWeight(FL, Z0, toScreen(centers[local2tile[l]]));
       try {
         snake = new Snake(region.adj, {
           seed: (Math.random() * 1e9) | 0,
@@ -791,16 +793,12 @@ export async function start(canvas, { reduced = false } = {}) {
     }
     const a = idPx(local2tile[prevHead]);
     const b = idPx(local2tile[snake.head]);
-    const k = reduced ? 1 : ease(Math.min(1, (now - stepAt) / GLIDE_MS));
-    const c = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    // The face turns smoothly toward the way it goes.
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const dl = Math.hypot(dx, dy) || 1;
-    const turn = reduced ? 1 : 0.25;
-    faceDir = [faceDir[0] + (dx / dl - faceDir[0]) * turn, faceDir[1] + (dy / dl - faceDir[1]) * turn];
-    const fl = Math.hypot(faceDir[0], faceDir[1]) || 1;
-    const d = [faceDir[0] / fl, faceDir[1] / fl];
+    // The face sits at the centre of the head tile and looks the way the snake goes. It is
+    // part of the tile: no shape moves between tiles.
+    const c = b;
+    // Before the first step the neck and the head can be one tile: then face right.
+    const dl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const d = dl > 0 ? [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl] : [1, 0];
     let look = [0, 0];
     let fc = null;
     if (snake.food >= 0) {
@@ -821,6 +819,7 @@ export async function start(canvas, { reduced = false } = {}) {
     const bob = !reduced && Math.sin(now / 420) > 0.4 ? 1 : 0;
     if (fc) gl.uniform3f(u.food, fc[0], fc[1] - bob, 1);
     else gl.uniform3f(u.food, 0, 0, 0);
+    gl.uniform1i(u.foodId, snake.food >= 0 ? local2tile[snake.food] + 1 : 0);
     const age = (now - eatAt) / EAT_MS;
     gl.uniform3f(u.eat, eatPos[0], eatPos[1], age < 1 && !reduced ? age : 1);
   }
@@ -891,7 +890,6 @@ export async function start(canvas, { reduced = false } = {}) {
       while (acc >= STEP_MS) {
         acc -= STEP_MS;
         prevHead = snake.head;
-        stepAt = now;
         const foodTile = snake.food;
         const m = snake.step();
         if (m.ate && foodTile >= 0) {

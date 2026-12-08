@@ -255,6 +255,54 @@ main,
     opacity var(--dur) var(--ease-out),
     transform var(--dur) var(--ease-out);
 }
+/* The temporary season switcher (site.json "seasonSwitcher"). */
+.season-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.5rem;
+  padding-inline: 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--step--1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.season-pick:hover {
+  border-color: var(--muted);
+  color: var(--content);
+}
+.season-pick:active {
+  transform: scale(0.96);
+}
+.season-icon {
+  fill: var(--accent);
+}
+.season-icon g {
+  display: none;
+}
+.season-pick[data-choice="auto"] [data-icon="auto"],
+.season-pick[data-choice="spring"] [data-icon="spring"],
+.season-pick[data-choice="summer"] [data-icon="summer"],
+.season-pick[data-choice="autumn"] [data-icon="autumn"],
+.season-pick[data-choice="winter"] [data-icon="winter"] {
+  display: inline;
+}
+@media (max-width: 480px) {
+  .season-pick {
+    padding-inline: 0.7rem;
+  }
+  .season-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 [data-mode="dark"] .mode-moon,
 [data-mode="light"] .mode-sun {
   opacity: 0;
@@ -404,6 +452,9 @@ h2 {
   fill: currentColor;
   transition: opacity 400ms var(--ease-out);
 }
+.dots .t {
+  fill: var(--signal);
+}
 /* The GL canvas is larger than the plate, so a tilted plate is not cut off. */
 .plate-gl {
   position: absolute;
@@ -527,7 +578,8 @@ h2 {
 /* About and the koi slot */
 .about {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  /* Pass 5: the pond column is wider, so the pond is bigger. */
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
   gap: var(--space-5);
   align-items: center;
   padding-block: var(--space-5) var(--space-6);
@@ -555,10 +607,50 @@ h2 {
   width: 100%;
   height: 100%;
 }
-.koi figcaption {
+/* The caption plate: a raised plate with stepped pixel corners, a pixel koi, a label and a
+   dotted pixel rule (3 px, the dither cell of the field and the pond). */
+.koi-cap {
+  --px: 3px;
+  display: grid;
+  gap: var(--space-1);
+  justify-self: center;
+  width: min(100%, 30rem);
+  padding: var(--space-2);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  clip-path: polygon(
+    0 var(--px), var(--px) var(--px), var(--px) 0,
+    calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%,
+    var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px))
+  );
+}
+.koi-cap-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.koi-cap-icon {
+  flex: none;
+  fill: var(--accent);
+}
+.koi-cap-icon .spot {
+  fill: var(--signal);
+}
+.koi-cap-tag {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--content);
+}
+.koi-cap-dots {
+  flex: 1;
+  height: var(--px);
+  background-image: linear-gradient(90deg, var(--line) var(--px), transparent var(--px));
+  background-size: calc(var(--px) * 2) var(--px);
+}
+.koi-cap-text {
   font-size: var(--step--1);
   color: var(--muted);
-  text-align: center;
 }
 
 /* Contact and footer */

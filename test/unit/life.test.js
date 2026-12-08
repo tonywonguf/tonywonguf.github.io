@@ -8,16 +8,23 @@ import {
   tileCenter,
 } from "../../src/lib/graph.js";
 import { Snake } from "../../src/lib/snake.js";
-import { fieldLayout } from "../../src/lib/fieldlayout.js";
+import { fieldLayout, zones, zoneStrength, smooth } from "../../src/lib/fieldlayout.js";
 import { tilePolys, idMap, stillMask, playStill } from "../../src/lib/stillframe.js";
 import {
   SIGNAL,
   INK,
   SHINE,
-  taperR,
   fruitCode,
   overlay,
   FRUITS,
+  FRUITS_MINI,
+  MINI_FRUIT_S,
+  fruitRows,
+  foodVisible,
+  foodWeight,
+  inBox,
+  toScreen,
+  MIN_REGION,
 } from "../../src/lib/fieldlayout.js";
 import {
   fieldSignal,
@@ -43,18 +50,6 @@ const tiles = decodeTiles(field.tiles);
 const region = largestComponent(buildGraph(tiles).adj, (i) => {
   const [x, y] = tileCenter(tiles[i]);
   return x > -10 && x < 50 && y > -20 && y < 20;
-});
-
-describe("taper", () => {
-  it("the front third fills its tile, then the tile shrinks to a bead", () => {
-    expect(taperR(1)).toBe(9);
-    expect(taperR(0.8)).toBe(9);
-    expect(taperR(0.79)).toBeCloseTo(0.3 + (0.49 / 0.5) * 0.7, 9);
-    expect(taperR(0.5)).toBeCloseTo(0.58, 9);
-    expect(taperR(0.3)).toBeCloseTo(0.3, 9);
-    expect(taperR(0.1)).toBeCloseTo(0.3, 9); // never smaller than a bead
-    expect(taperR(0.6)).toBeGreaterThan(taperR(0.5));
-  });
 });
 
 describe("fruit sprites", () => {
@@ -103,18 +98,16 @@ describe("overlay: face, tongue, fruit, sparkle", () => {
       expect(overlay(ex - 1, ey - 1, O)).toBe(SHINE); // top left: the shine
       expect(overlay(ex, ey - 1, O)).toBe(INK);
     }
-    // Between the eyes: the cap.
-    expect(overlay(20, 20, O)).toBe(SIGNAL);
-    // Outside the cap radius 5.2.
-    expect(overlay(20, 26, O)).toBe(-1);
-    expect(overlay(20, 25, O)).toBe(SIGNAL);
+    // No round cap: between the eyes and around them the tile itself shows.
+    expect(overlay(20, 20, O)).toBe(-1);
+    expect(overlay(20, 25, O)).toBe(-1);
   });
   it("a blink keeps only the lower row", () => {
     const O = { face: face({ blink: 1 }) };
     const ex = Math.round(21.55);
     const ey = Math.round(22.5);
-    expect(overlay(ex - 1, ey - 1, O)).toBe(SIGNAL);
-    expect(overlay(ex, ey - 1, O)).toBe(SIGNAL);
+    expect(overlay(ex - 1, ey - 1, O)).toBe(100); // the lid has the head colour
+    expect(overlay(ex, ey - 1, O)).toBe(100);
     expect(overlay(ex, ey, O)).toBe(INK);
   });
   it("the eyes look toward the food", () => {
@@ -397,7 +390,7 @@ describe("still frame face", () => {
   const diff = (m) => m.reduce((s, v, i) => s + (v !== plain[i] ? 1 : 0), 0);
   it("draws the face where the zone is strong", () => {
     const m = faceAt(250, 100);
-    expect(diff(m)).toBeGreaterThan(40);
+    expect(diff(m)).toBeGreaterThan(6); // two 2 x 2 eyes; the head tile is drawn by shade()
     expect(m.includes(INK)).toBe(true);
     expect(m.includes(SHINE)).toBe(true);
   });
@@ -406,12 +399,85 @@ describe("still frame face", () => {
     const c0 = centers.slice();
     c0[0] = centers[k];
     const head0 = stillMask(L, ids, zero(), zero(), zero(), { centers: c0, headTile: 0, neckTile: tileAt(242, 100), foodTile: -1 });
-    expect(diff(head0)).toBeGreaterThan(40);
+    expect(diff(head0)).toBeGreaterThan(6);
     const f = tileAt(200, 120);
     c0[0] = centers[f];
     const food0 = stillMask(L, ids, zero(), zero(), zero(), { centers: c0, headTile: k, neckTile: tileAt(242, 100), foodTile: 0, season: "spring" });
     const noFood = stillMask(L, ids, zero(), zero(), zero(), { centers: c0, headTile: k, neckTile: tileAt(242, 100), foodTile: -1, season: "spring" });
-    expect(food0.reduce((s, v, i) => s + (v !== noFood[i] ? 1 : 0), 0)).toBeGreaterThan(20);
+    // The fruit is clipped to the real pixels of tile 0, so only the look of the eyes changes here.
+    expect(food0.reduce((s, v, i) => s + (v !== noFood[i] ? 1 : 0), 0)).toBeGreaterThan(0);
+  });
+  it("the eyes stay inside the head tile", () => {
+    for (const [x, y] of [[250, 100], [280, 120], [300, 90]]) {
+      const k = tileAt(x, y);
+      const m = faceAt(x, y);
+      let changed = 0;
+      for (let i = 0; i < m.length; i++)
+        if (m[i] !== plain[i]) {
+          changed++;
+          expect(ids[i]).toBe(k);
+        }
+      expect(changed).toBeGreaterThan(0);
+    }
+  });
+  // Pass 5: a round head or round body bead must fail here. Each snake tile must fill its
+  // whole Spectre polygon: the lit pixels reach the outer arms as densely as the centre.
+  it("head and body segments fill the whole tile polygon, not a round dot", () => {
+    const k0 = tileAt(250, 100);
+    const adjL = buildGraph(tiles).adj;
+    const chain = [k0];
+    while (chain.length < 6) {
+      const last = chain.at(-1);
+      const nxt = adjL[last].find((n) => !chain.includes(n) && ids.includes(n));
+      chain.push(nxt);
+    }
+    const head = zero();
+    const body = zero();
+    head[chain[0]] = 1;
+    const bs = [1, 0.8, 0.5, 0.3, 0.1];
+    chain.slice(1).forEach((k, j) => (body[k] = bs[j]));
+    // centers: so a shape rule that uses the distance from the centre would show here.
+    const m = stillMask(L, ids, body, head, zero(), { centers });
+    const Z = zones(L, 0);
+    for (const k of chain) {
+      const pix = [];
+      for (let py = 1; py < L.ch - 1; py++)
+        for (let px = 1; px < L.cw - 1; px++) {
+          const i = py * L.cw + px;
+          if (ids[i] !== k) continue;
+          const gap = ids[i + 1] !== k || ids[i - 1] !== k || ids[i + L.cw] !== k || ids[i - L.cw] !== k;
+          if (gap || smooth(0.15, 0.6, zoneStrength(Z, px, py)) < 0.99) continue;
+          pix.push([px, py, m[i] === 100]);
+        }
+      expect(pix.length).toBeGreaterThan(20);
+      const cx = pix.reduce((a, p) => a + p[0], 0) / pix.length;
+      const cy = pix.reduce((a, p) => a + p[1], 0) / pix.length;
+      const d = pix.map((p) => Math.hypot(p[0] - cx, p[1] - cy));
+      const dmax = Math.max(...d);
+      const dens = (sel) => {
+        const g = pix.filter((_, j) => sel(d[j] / dmax));
+        return g.filter((p) => p[2]).length / g.length;
+      };
+      const inner = dens((r) => r < 0.45);
+      const outer = dens((r) => r > 0.65);
+      if (head[k]) {
+        expect(inner).toBe(1); // solid
+        expect(outer).toBe(1);
+      } else {
+        expect(outer).toBeGreaterThan(0.25); // a round bead would leave the arms empty
+        expect(outer / inner).toBeGreaterThan(0.6);
+      }
+    }
+  });
+  it("the GPU shader mirrors it: head and body pixels use no distance from the centre", () => {
+    const glsl = readFileSync(new URL("../../src/scripts/field.js", import.meta.url), "utf8");
+    const head = glsl.match(/if \(st\.g > 0\.04\) \{[^\n]*/)[0];
+    expect(head).toContain("uAccent");
+    expect(head).not.toMatch(/rr|length|distance|uSignal/);
+    const body = glsl.match(/if \(st\.r > 0\.04\) \{[\s\S]*?return;\s*\}/)[0];
+    expect(body).toContain("uAccent");
+    expect(body).not.toMatch(/rr|length|distance/);
+    expect(glsl).not.toMatch(/taperR|< 5\.2/);
   });
   it("never draws the face behind the text (calm zone)", () => {
     expect(diff(faceAt(12, 60))).toBe(0);
@@ -493,7 +559,7 @@ function fxPicture() {
 
 describe("golden pictures", () => {
   it("overlay: faces in six directions, looks, blinks, tongues; fruits; sparkles", () => {
-    expect(sha(overlayPicture())).toBe("02f8c34b0a393f97");
+    expect(sha(overlayPicture())).toBe("01184111d69e7961");
   });
   it("seasonal particles and their pixels", () => {
     expect(sha(fxPicture())).toBe("3e4df90f66214999");
@@ -503,6 +569,98 @@ describe("golden pictures", () => {
     const adj = buildGraph(tiles).adj;
     const g = playStill(L, tiles, adj, 80, 3);
     const m = stillMask(L, idMap(L, tilePolys(tiles)), g.body, g.head, g.food, { ...g, centers: tiles.map(tileCenter), season: "spring" });
-    expect(sha(Buffer.from(m).toString("base64"))).toBe("bbc41d2d809d1a9f");
+    expect(sha(Buffer.from(m).toString("base64"))).toBe("e1c5c205a0e63414");
+  });
+});
+
+// Pass 5 bug: the food was sometimes drawn outside its tile (a 9 x 9 fruit on a small tile)
+// or hidden in the fade band. Property test over many seeds and three screens.
+describe("food: inside its tile, in the visible field, reachable", () => {
+  const adjAll = buildGraph(tiles).adj;
+  const centersAll = tiles.map(tileCenter);
+  const screens = [
+    ["desktop", fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] })],
+    ["wide", fieldLayout(1920, 1080, 900, 0, { textRight: 900, navBottom: 80 })],
+    ["phone", fieldLayout(390, 844, 700, 0)],
+  ];
+  for (const [name, L] of screens) {
+    it(`${name}: every food over 30 seeds`, () => {
+      const ids = idMap(L, tilePolys(tiles));
+      const Z = zones(L, 0);
+      const s = L.e / L.cell;
+      const region = largestComponent(adjAll, (i) => inBox(L, centersAll[i]));
+      expect(region.nodes.length).toBeGreaterThan(MIN_REGION);
+      const weight = (l) => foodWeight(L, Z, toScreen(L, centersAll[region.nodes[l]]));
+      let foods = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const g = new Snake(region.adj, { seed, startLen: L.phone ? 4 : 5, maxLen: 10, growAt: 5, weight });
+        let last = -2;
+        for (let step = 0; step < 160; step++) {
+          if (g.food >= 0 && g.food !== last) {
+            last = g.food;
+            foods++;
+            const k = region.nodes[g.food];
+            // Reachable: the food tile is in the region the snake plays on, and a free path
+            // from the head exists or opens (the region is one connected piece).
+            expect(region.nodes.includes(k)).toBe(true);
+            const c = toScreen(L, centersAll[k]).map((v) => v / L.cell);
+            // Visible: the whole sprite box is in the strong zone and on the canvas.
+            expect(foodVisible(L, Z, c, s)).toBe(true);
+            // Inside its tile: every fruit pixel the overlay draws is on the food tile.
+            const O = { fruit: { c, season: "spring", s, tile: k } };
+            let drawn = 0;
+            for (let py = Math.floor(c[1]) - 6; py <= Math.floor(c[1]) + 6; py++)
+              for (let px = Math.floor(c[0]) - 6; px <= Math.floor(c[0]) + 6; px++) {
+                const id = ids[py * L.cw + px];
+                if (overlay(px, py, O, id) >= 0) {
+                  drawn++;
+                  expect(id).toBe(k);
+                }
+              }
+            expect(drawn).toBeGreaterThanOrEqual(12); // still reads as a fruit
+          }
+          g.step();
+        }
+      }
+      expect(foods).toBeGreaterThan(30);
+    });
+  }
+  it("without the clip, a 9 x 9 fruit on a small tile spills (the bug)", () => {
+    const L = screens[2][1];
+    const ids = idMap(L, tilePolys(tiles));
+    const region = largestComponent(adjAll, (i) => inBox(L, centersAll[i]));
+    let spills = 0;
+    for (const k of region.nodes) {
+      const c = toScreen(L, centersAll[k]).map((v) => v / L.cell);
+      const O = { fruit: { c, season: "spring" } }; // no tile, no scale: the old fruit
+      for (let dy = -4; dy <= 4; dy++)
+        for (let dx = -4; dx <= 4; dx++) {
+          const px = Math.floor(c[0]) + dx;
+          const py = Math.floor(c[1]) + dy;
+          if (overlay(px, py, O) >= 0 && ids[py * L.cw + px] !== k) spills++;
+        }
+    }
+    expect(spills).toBeGreaterThan(0);
+  });
+  it("food never spawns in the fade band, and the small sprite is used on small tiles", () => {
+    const L = screens[0][1];
+    const Z = zones(L, 0);
+    // Behind the text (calm) the weight is 0.
+    expect(foodWeight(L, Z, [100, 300])).toBe(0);
+    expect(foodWeight(L, Z, [1100, 300])).toBeGreaterThan(0.3);
+    expect(fruitRows("spring", 4)).toHaveLength(9);
+    expect(fruitRows("spring", 4)[0]).toBe(".........");
+    expect(fruitRows("spring", 4)[2]).toBe("...lll...");
+    expect(fruitRows("spring", 7)).toBe(FRUITS.spring);
+    expect(fruitRows("nope", 4)[4]).toBe(`..${FRUITS_MINI.winter[2]}..`);
+    expect(fruitCode("spring", 0, 0, 4)).toBe(INK);
+    expect(fruitCode("spring", 3, 0, 4)).toBe(0); // outside the small sprite
+    expect(MINI_FRUIT_S).toBe(6.5);
+    // Off the canvas: not visible.
+    expect(foodVisible(L, Z, [1, 50], 4)).toBe(false);
+    expect(foodVisible(L, Z, [L.cw - 1, 50], 4)).toBe(false);
+    // The box is h = 2 px to each side: the last column on the canvas still counts.
+    expect(foodVisible(L, Z, [L.cw - 2.5, 90], 4)).toBe(true);
+    expect(foodVisible(L, Z, [L.cw - 1.5, 90], 4)).toBe(false);
   });
 });

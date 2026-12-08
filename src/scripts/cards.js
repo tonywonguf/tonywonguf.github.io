@@ -24,8 +24,10 @@ import {
   Color,
   ColorManagement,
   LinearSRGBColorSpace,
+  CanvasTexture,
+  NearestFilter,
 } from "three";
-import { visualPoints, PLATE_H } from "../lib/visuals.js";
+import { visualPoints, PLATE_H, TONE_LO, TONE_HI } from "../lib/visuals.js";
 
 const N_POINTS = 900;
 const FOV = 28;
@@ -49,29 +51,41 @@ function roundedRect(w, h, r) {
 }
 
 const plateVS = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-// The plate: a soft glare under the pointer, a sheen band that crosses the plate with the
-// tilt, and a thin bright rim on the edges that face the light. The light turns with the tilt.
-// Cosmos foil (method after Hugo Duprez, Sprite Fusion): three sheets of small pixel shapes
-// at three depths. A tilt moves the sheets 0, 2.5 and 5 CSS px (parallax), and the tilt
-// angle picks one palette colour per shape, so the foil changes colour as the card turns.
-// A few shapes are sparkles that light up at their own tilt angle.
+// The plate is a pixel-art foil card (method after Hugo Duprez, Sprite Fusion, "Cosmos foil").
+// One art pixel is 2 CSS px. The layers, from the back:
+// 1. Frame: a band of 5 art px with a dithered holo fill (the tilt shifts the colours), a
+//    bright outer and inner line, and a small gem in each corner.
+// 2. Title band and footer band: darker strips; the text comes from a canvas texture (uLabel).
+// 3. Art window: a darker field with a dithered moon (deepest parallax) and three foil sheets
+//    of small pixel shapes that move 0, 2.5 and 5 CSS px with the tilt. The tilt angle picks
+//    one palette colour per shape.
+// 4. Holo sheen: a dithered band across the whole card that moves with the tilt.
+// 5. Sparkles: 4-point stars that light up at their own tilt angle.
+// The particles (Points) float above the window.
 const plateFS = `uniform vec3 uBase; uniform vec3 uGlareColor; uniform vec2 uGlare; uniform vec2 uTilt; uniform float uHover;
-uniform vec2 uHalf; uniform float uR; uniform float uUnit; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; varying vec2 vP;
+uniform vec2 uHalf; uniform float uR; uniform float uUnit; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2;
+uniform vec3 uWin; uniform vec3 uBand; uniform vec3 uText; uniform vec3 uMuted; uniform sampler2D uLabel; uniform vec4 uBands; varying vec2 vP;
 float h21(vec2 p, float s){ p = fract(p * vec2(0.1031, 0.1030) + s); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-// One sheet: cells of 5 x 5 pixels (2 CSS px each); about one cell in twelve has a shape.
+float b2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+// 4 x 4 ordered dither, (k + 0.5) / 16: a level of 0 lights no pixel.
+float bayer4(vec2 a){ return b2(0.5 * a) * 0.25 + b2(a) + 0.03125; }
+vec3 holo(float x){ x = fract(x) * 3.0; return x < 1.0 ? mix(uC0, uC1, x) : x < 2.0 ? mix(uC1, uC2, x - 1.0) : mix(uC2, uC0, x - 2.0); }
+// One sheet: cells of 5 x 5 art pixels; about one cell in eleven has a shape.
 // Returns (lit, shape hash, sparkle).
 vec3 sheet(vec2 px, float k){
   vec2 cell = floor(px / 10.0);
   float h = h21(cell, k * 0.37 + 0.11);
-  if (h > 0.08) return vec3(0.0);
+  if (h > 0.09) return vec3(0.0);
   vec2 q = abs(floor(mod(px, 10.0) / 2.0) - 2.0);
   float g = fract(h * 71.3);
-  float lit = g < 0.5 ? float(q.x + q.y < 0.5)
+  float lit = g < 0.45 ? float(q.x + q.y < 0.5)
     : g < 0.8 ? float(q.x + q.y < 1.5 && min(q.x, q.y) < 0.5)
     : float(q.x == q.y && q.x < 1.5);
-  float sp = h < 0.012 && k > 1.5 ? smoothstep(0.82, 1.0, 0.5 + 0.5 * sin(h * 900.0 + uTilt.x * 7.0 + uTilt.y * 5.0)) : 0.0;
+  float sp = h < 0.014 && k > 1.5 ? smoothstep(0.8, 1.0, 0.5 + 0.5 * sin(h * 900.0 + uTilt.x * 7.0 + uTilt.y * 5.0)) : 0.0;
   return vec3(lit, h, sp);
 }
+// A 4-point star with arms of a art px at art pixel c.
+float star(vec2 p, vec2 c, float a){ vec2 d = abs(p - c); return float((d.x < 0.5 && d.y <= a) || (d.y < 0.5 && d.x <= a)); }
 void main(){
   vec2 q = abs(vP) - (uHalf - uR);
   float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uR;
@@ -79,12 +93,30 @@ void main(){
   vec2 n = (q.x > 0.0 && q.y > 0.0) ? normalize(sign(vP) * q) : (q.x > q.y ? vec2(sign(vP.x), 0.0) : vec2(0.0, sign(vP.y)));
   vec2 L = normalize(vec2(-0.55, 0.85) + uTilt * vec2(1.4, 1.1));
   float rim = (1.0 - smoothstep(0.0, 0.03, inside)) * pow(max(dot(n, L), 0.0), 2.0) * (0.35 + 0.45 * uHover);
-  float d = distance(vP, uGlare);
-  float glare = exp(-d * d / 0.5) * (0.03 + 0.06 * uHover);
+  float P = 2.0 * uUnit; // one art pixel in plate units
+  vec2 ap = floor(vP / P); // art pixel
+  float t = bayer4(ap);
+  float F = uBands.x; // frame width
   float s = dot(vP, normalize(vec2(1.0, 0.55))) - (uTilt.x * 0.9 - uTilt.y * 0.5);
-  float band = exp(-s * s * 9.0) * (0.025 + 0.06 * uHover);
-  vec3 c = mix(uBase, uGlareColor, glare + band);
-  if (inside > 0.03) {
+  float band = exp(-s * s * 16.0);
+  float shift = uTilt.x * 0.8 + uTilt.y * 0.5;
+  vec3 c;
+  if (inside < F) {
+    vec3 hc = holo(dot(vP, vec2(0.9, 0.6)) * 0.8 + shift);
+    float lvl = 0.4 + 0.25 * uHover + 0.35 * band;
+    c = mix(uBand, hc, t < lvl ? 0.85 : 0.2);
+    if (inside < P || (inside > F - P && inside < F)) c = mix(uC2, uGlareColor, 0.4 * band);
+  } else if (vP.y > uBands.y || vP.y < uBands.z) {
+    c = uBand;
+    // A dotted line on the edge toward the window.
+    float e = vP.y > uBands.y ? vP.y - uBands.y : uBands.z - vP.y;
+    if (e < P && mod(ap.x, 2.0) < 1.0) c = mix(uBand, uC2, 0.55);
+  } else {
+    c = uWin;
+    // The moon: a dithered disc behind the picture, with the deepest parallax.
+    vec2 mc = vec2(0.46, 0.04) - uTilt * vec2(1.0, -1.0) * 8.0 * uUnit;
+    float ml = (1.0 - smoothstep(0.15, 1.0, length(vP - mc) / 0.32)) * (0.22 + 0.12 * uHover);
+    if (t < ml) c = mix(c, uC0, 0.22);
     vec2 px = vP / uUnit;
     for (int i = 0; i < 3; i++) {
       float k = float(i);
@@ -92,10 +124,28 @@ void main(){
       if (f.x < 0.5) continue;
       float a = fract(f.y * 13.7 + 0.6 * (uTilt.x * cos(f.y * 40.0) + uTilt.y * sin(f.y * 40.0)));
       vec3 col = a < 0.34 ? uC0 : a < 0.67 ? uC1 : uC2;
-      float w = (0.07 + 0.035 * k) * (1.0 + 1.6 * uHover) + band * 1.2;
-      c = mix(c, col, min(0.5, w));
-      c = mix(c, uGlareColor, f.z * 0.85);
+      float w = (0.2 + 0.08 * k) * (1.0 + 0.9 * uHover) + band * 0.45;
+      c = mix(c, col, min(0.8, w));
+      c = mix(c, uGlareColor, f.z * 0.9);
     }
+  }
+  // The holo sheen: a dithered band of palette colours across the whole card.
+  // Not on the title and footer bands, so their text stays clean.
+  bool bands = inside > F && (vP.y > uBands.y || vP.y < uBands.z);
+  float sl = bands ? 0.0 : band * (0.1 + 0.4 * uHover);
+  if (bayer4(ap + vec2(1.0, 2.0)) < sl) c = mix(c, mix(holo(s * 2.0 + shift), uGlareColor, 0.45), 0.7);
+  // Corner gems: a diamond of 2 art px on each inner corner of the frame.
+  vec2 g = abs(ap + 0.5) - floor((uHalf - F) / P);
+  if (abs(g.x) + abs(g.y) < 2.0) c = (abs(g.x) + abs(g.y) < 1.0) ? uGlareColor : uC1;
+  // The title plate: text from the canvas texture, cut at half alpha (crisp pixels).
+  vec4 lb = texture2D(uLabel, vP / (2.0 * uHalf) + 0.5);
+  if (lb.a > 0.5 && inside > F) c = lb.r > 0.6 ? uText : uMuted;
+  // Sparkles: six stars that light up at their own tilt angle.
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    vec2 sp = vec2(fract(fi * 0.618 + 0.13) * 1.7 - 0.85, fract(fi * 0.382 + 0.71) * 1.0 - 0.5) * uHalf * vec2(1.0, 1.6);
+    float b = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(fi * 2.4 + uTilt.x * 5.0 - uTilt.y * 4.0 + uHover));
+    if (b > 0.01 && star(ap, floor(sp / P), 1.0 + floor(2.0 * b)) > 0.5) c = mix(c, uGlareColor, b * 0.65);
   }
   gl_FragColor = vec4(mix(c, uGlareColor, rim), 1.0);
 }`;
@@ -113,14 +163,17 @@ void main(){
   float t = clamp(uReveal * 1.6 - aSeed * 0.6, 0.0, 1.0); t = 1.0 - pow(1.0 - t, 3.0);
   vec3 p = mix(aFrom, position, t);
   p.xy += vec2(sin(uTime * 0.7 + aSeed * 31.0), cos(uTime * 0.6 + aSeed * 17.0)) * 0.006 * (1.0 - uHover * 0.6);
-  p.z += uHover * position.z * 0.8;
+  p.z += uHover * position.z * 0.45;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = uSize * (0.55 + 0.6 * aW) * (0.85 + 0.3 * fract(aSeed * 7.0));
   vW = aW;
 }`;
-// Lit points (w = 1) are full accent; quiet points are smaller and fainter.
-const pointFS = `uniform vec3 uColor; varying float vW; void main(){ vec2 c = gl_PointCoord - 0.5; if (dot(c, c) > 0.25) discard;
-  float a = 0.3 + 0.7 * vW; gl_FragColor = vec4(uColor * a, a); }`;
+// Lit points (w = 1) are full accent; quiet points are smaller and fainter. A weight in
+// [TONE_LO, TONE_HI] (visuals.js) is the second colour, at full strength. Square points:
+// pixel art.
+const pointFS = `uniform vec3 uColor; uniform vec3 uColor2; varying float vW; void main(){
+  bool tone = vW >= ${TONE_LO.toFixed(2)} && vW <= ${TONE_HI.toFixed(2)};
+  float a = tone ? 1.0 : 0.3 + 0.7 * vW; gl_FragColor = vec4((tone ? uColor2 : uColor) * a, a); }`;
 
 const css = (name) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -209,10 +262,23 @@ export function start(cardEls, { reduced = false } = {}) {
         uC0: { value: new Color() },
         uC1: { value: new Color() },
         uC2: { value: new Color() },
+        uWin: { value: new Color() },
+        uBand: { value: new Color() },
+        uText: { value: new Color() },
+        uMuted: { value: new Color() },
+        uLabel: { value: null },
+        // Frame width, bottom of the title band, top of the footer band (plate units).
+        uBands: { value: [0.05, 0.4, -0.45, 0] },
       },
       vertexShader: plateVS,
       fragmentShader: plateFS,
     });
+    const labelCanvas = document.createElement("canvas");
+    const label = new CanvasTexture(labelCanvas);
+    label.magFilter = NearestFilter;
+    label.minFilter = NearestFilter;
+    label.generateMipmaps = false;
+    plateMat.uniforms.uLabel.value = label;
     group.add(new Mesh(plateGeo, plateMat));
     const edgeMat = new LineBasicMaterial({ color: new Color() });
     group.add(new LineLoop(edgeGeo, edgeMat));
@@ -245,6 +311,7 @@ export function start(cardEls, { reduced = false } = {}) {
         uSize: { value: 2.2 * dpr },
         uHover: { value: 0 },
         uColor: { value: new Color() },
+        uColor2: { value: new Color() },
       },
       vertexShader: pointVS,
       fragmentShader: pointFS,
@@ -256,6 +323,8 @@ export function start(cardEls, { reduced = false } = {}) {
       el,
       out,
       ctx,
+      labelCanvas,
+      label,
       scene,
       group,
       plateMat,
@@ -290,11 +359,63 @@ export function start(cardEls, { reduced = false } = {}) {
       c.plateMat.uniforms.uGlareColor.value.copy(dark ? content : new Color(1, 1, 1));
       c.edgeMat.color.copy(line);
       c.pointMat.uniforms.uColor.value.copy(accent);
+      c.pointMat.uniforms.uColor2.value.copy(signal);
       // The foil colours: the season's accent, signal and content.
-      c.plateMat.uniforms.uC0.value.copy(accent);
-      c.plateMat.uniforms.uC1.value.copy(signal);
-      c.plateMat.uniforms.uC2.value.copy(content);
+      const pu = c.plateMat.uniforms;
+      pu.uC0.value.copy(accent);
+      pu.uC1.value.copy(signal);
+      pu.uC2.value.copy(content);
+      // The art window and the bands are darker than the plate (lighter in light mode is
+      // not visible enough, so light mode uses a small step toward the text colour).
+      const black = new Color(0, 0, 0);
+      pu.uWin.value.copy(base).lerp(dark ? black : content, dark ? 0.4 : 0.05);
+      pu.uBand.value.copy(base).lerp(dark ? black : content, dark ? 0.22 : 0.1);
+      pu.uText.value.copy(content);
+      pu.uMuted.value.copy(new Color(css("--muted")));
     }
+  };
+
+  // The text of the title plate and the footer, drawn at 1 texel per CSS px and cut at half
+  // alpha in the shader, so it reads as pixel text. White is the text colour, gray is muted.
+  const labels = (c) => {
+    const unit = c.plateMat.uniforms.uUnit.value; // plate units per CSS px
+    const W = Math.max(1, Math.round(2 / unit));
+    const H = Math.max(1, Math.round((2 * PLATE_H) / unit));
+    const F = 10; // the frame: 5 art px
+    const title = 0.17 / unit; // band heights in CSS px
+    const foot = 0.13 / unit;
+    c.plateMat.uniforms.uBands.value = [F * unit, PLATE_H - (F + title) * unit, -PLATE_H + (F + foot) * unit, 0];
+    const cv = c.labelCanvas;
+    // A new size reallocates the canvas and the texture: only when the size changes.
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    const x = cv.getContext("2d");
+    x.clearRect(0, 0, W, H);
+    x.textBaseline = "middle";
+    const d = c.el.dataset;
+    const small = `600 ${Math.round(Math.min(11, foot * 0.55))}px "Schibsted Grotesk", sans-serif`;
+    x.font = small;
+    x.letterSpacing = "0px";
+    const tagW = d.tag ? x.measureText(d.tag).width + 12 : 0;
+    x.font = `700 ${Math.round(Math.min(13, title * 0.55))}px "Schibsted Grotesk", sans-serif`;
+    x.letterSpacing = "1px";
+    x.fillStyle = "#fff";
+    x.textAlign = "left";
+    // The title never runs into the tag on the right.
+    x.fillText(d.title || "", F + 8, F + title / 2 + 1, Math.max(1, W - 2 * F - 16 - tagW));
+    x.font = small;
+    x.letterSpacing = "0px";
+    x.fillStyle = "#808080";
+    x.textAlign = "right";
+    if (d.tag) x.fillText(d.tag, W - F - 8, F + title / 2 + 1);
+    x.textAlign = "left";
+    if (d.commit) x.fillText(`#${d.commit}`, F + 8, H - F - foot / 2);
+    x.textAlign = "right";
+    x.fillStyle = "#fff";
+    if (d.no) x.fillText(d.no, W - F - 8, H - F - foot / 2);
+    c.label.needsUpdate = true;
   };
   paint();
 
@@ -309,6 +430,7 @@ export function start(cardEls, { reduced = false } = {}) {
       c.out.height = Math.round(c.h * dpr);
       // Plate units per CSS px: the canvas shows 2 * EXTRA_W plate units across.
       c.plateMat.uniforms.uUnit.value = (2 * EXTRA_W) / c.w;
+      labels(c);
       w = Math.max(w, c.w);
       h = Math.max(h, c.h);
     }
@@ -317,6 +439,10 @@ export function start(cardEls, { reduced = false } = {}) {
     camera.updateProjectionMatrix();
   };
   size();
+  document.fonts?.ready.then(() => {
+    cards.forEach(labels);
+    cards.forEach((c) => c.visible && render(c));
+  });
 
   const render = (c) => {
     const k = c.group;

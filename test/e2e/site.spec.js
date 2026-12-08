@@ -214,7 +214,7 @@ test.describe("keyboard (G10)", () => {
   test("tab order and visible focus", async ({ page }) => {
     await page.goto("/");
     const order = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) {
       await page.keyboard.press("Tab");
       order.push(await page.evaluate(() => {
         const a = document.activeElement;
@@ -225,9 +225,11 @@ test.describe("keyboard (G10)", () => {
       }));
     }
     const names = order.map((s) => s.split("|")[0]);
-    expect(names[4]).toMatch(/^Switch to (light|dark) mode$/);
-    expect([...names.slice(0, 4), ...names.slice(5, 9)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email"]);
-    expect(names.slice(9, 12)).toEqual(main.work.map((id) => work[id].title));
+    // The temporary season switcher comes before the light and dark button.
+    expect(names[4]).toMatch(/^Season: /);
+    expect(names[5]).toMatch(/^Switch to (light|dark) mode$/);
+    expect([...names.slice(0, 4), ...names.slice(6, 10)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email"]);
+    expect(names.slice(10, 13)).toEqual(main.work.map((id) => work[id].title));
     expect(order.every((s) => s.endsWith("|true"))).toBe(true);
   });
   test("skip link moves to the work section", async ({ page }) => {
@@ -278,6 +280,87 @@ test.describe("modes and seasons (G7)", () => {
     await expect(page.locator("html")).toHaveAttribute("data-season", "summer");
     await page.goto("/?season=bogus");
     await expect(page.locator("html")).toHaveAttribute("data-season", /^(winter|spring|summer|autumn)$/);
+  });
+});
+
+// The temporary season switcher (site.json "seasonSwitcher": true).
+test.describe("season switcher (pass 5)", () => {
+  const surface = (page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim());
+  test("cycles auto, spring, summer, autumn, winter; each applies its palette and effect; the choice survives a reload", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+    const page = await ctx.newPage();
+    const errs = watchErrors(page);
+    await page.clock.setFixedTime(new Date("2026-01-15T12:00:00"));
+    await page.goto("/?gl=1");
+    const pick = page.locator("[data-season-pick]");
+    await expect(pick).toBeVisible();
+    await expect(pick).toHaveAttribute("aria-label", "Season: auto (follows the date). Switch to spring");
+    await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
+    // It sits next to the light and dark button.
+    const [a, b] = [await pick.boundingBox(), await page.locator(".mode").boundingBox()];
+    expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(2);
+    expect(b.x - (a.x + a.width)).toBeLessThan(40);
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+    for (const season of ["spring", "summer", "autumn", "winter"]) {
+      await pick.click();
+      await expect(page.locator("html")).toHaveAttribute("data-season", season);
+      await expect(pick).toHaveAttribute("data-choice", season);
+      await expect(pick).toHaveText(season);
+      expect(await surface(page)).toBe(palettes[season].dark.surface);
+      expect(await page.evaluate(() => localStorage.getItem("season"))).toBe(season);
+      // The seasonal effect layer runs with the new season.
+      await expect(page.locator("#fx.on")).toHaveCount(1);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-season", season);
+      await expect(pick).toHaveAttribute("data-choice", season);
+      expect(await surface(page)).toBe(palettes[season].dark.surface);
+    }
+    // Back to auto: the stored choice is removed and the date decides again.
+    await pick.click();
+    await expect(pick).toHaveAttribute("data-choice", "auto");
+    await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
+    expect(await page.evaluate(() => localStorage.getItem("season"))).toBeNull();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
+    expect(errs).toEqual([]);
+    await ctx.close();
+  });
+  test("keyboard: Enter and Space switch it; the name says the state", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-07-04T12:00:00"));
+    await page.goto("/");
+    const pick = page.getByRole("button", { name: /^Season: auto/ });
+    await pick.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-season", "spring");
+    await expect(page.getByRole("button", { name: "Season: spring. Switch to summer" })).toBeFocused();
+    await page.keyboard.press(" ");
+    await expect(page.locator("html")).toHaveAttribute("data-season", "summer");
+    // The mode does not change with the season.
+    const mode = await page.locator("html").getAttribute("data-mode");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+  });
+  test("?season= shows in the button; a click replaces it, so a reload keeps the click", async ({ page }) => {
+    await page.goto("/?season=summer");
+    const pick = page.locator("[data-season-pick]");
+    await expect(pick).toHaveAttribute("data-choice", "summer");
+    await expect(pick).toHaveAttribute("aria-label", "Season: summer. Switch to autumn");
+    await pick.click();
+    await expect(page.locator("html")).toHaveAttribute("data-season", "autumn");
+    expect(new URL(page.url()).searchParams.has("season")).toBe(false);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-season", "autumn");
+  });
+  test("phone: icon only, the header does not overflow", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    const page = await ctx.newPage();
+    await page.goto("/");
+    const pick = page.locator("[data-season-pick]");
+    await expect(pick).toBeVisible();
+    const box = await pick.boundingBox();
+    expect(box.width).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await ctx.close();
   });
 });
 
@@ -405,9 +488,9 @@ test.describe("field (G2, G9)", () => {
       gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const [hx, hy] = f.head;
       const ink = f.colors.ink.map((v) => Math.round(v * 255));
-      const sig = f.colors.signal.map((v) => Math.round(v * 255));
+      const acc = f.colors.accent.map((v) => Math.round(v * 255));
       let eyes = 0;
-      let cap = 0;
+      let head = 0;
       for (let y = Math.floor(hy) - 9; y <= hy + 9; y++)
         for (let x = Math.floor(hx) - 9; x <= hx + 9; x++) {
           if (x < 0 || y < 0 || x >= c.width || y >= c.height) continue;
@@ -415,15 +498,16 @@ test.describe("field (G2, G9)", () => {
           if (px[i + 3] < 250) continue;
           const d = (q) => Math.abs(px[i] - q[0]) + Math.abs(px[i + 1] - q[1]) + Math.abs(px[i + 2] - q[2]);
           if (d(ink) < 12) eyes++;
-          if (d(sig) < 12) cap++;
+          if (d(acc) < 12) head++;
         }
-      return { eyes, cap, route: f.route };
+      return { eyes, head, route: f.route };
     });
-    // Two eyes of 2 x 2 (at least 3 ink pixels: a blink or the glide can hide some) in a head cap.
+    // Two eyes of 2 x 2 (at least 3 ink pixels: a blink can hide some) on a head tile that is
+    // filled solid in the accent colour (pass 5: no round cap in the signal colour).
     let r;
     await expect.poll(async () => {
       r = await read();
-      return r.eyes >= 3 && r.cap > 40;
+      return r.eyes >= 3 && r.head > 25;
     }, { timeout: 20000, intervals: [300] }).toBe(true);
     expect(r.route).toBeGreaterThan(0);
   });
@@ -561,7 +645,8 @@ test.describe("about and koi pond (G8)", () => {
     page.on("request", (r) => urls.push(new URL(r.url()).pathname));
     await page.goto("/?gl=1");
     const fig = page.locator("figure[data-koi-slot]");
-    await expect(fig.locator("figcaption")).toHaveText("This koi grows from my GitHub activity, rebuilt daily.");
+    await expect(fig.locator("figcaption .koi-cap-text")).toHaveText("This koi grows from my GitHub activity, rebuilt daily.");
+    await expect(fig.locator("figcaption .koi-cap-tag")).toHaveText("koi-grain");
     // Not loaded while far from the view.
     await page.waitForTimeout(1500);
     expect(urls.some((u) => u.startsWith("/pond/koi-pond"))).toBe(false);
