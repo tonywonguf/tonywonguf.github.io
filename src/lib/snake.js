@@ -145,6 +145,30 @@ export class Snake {
     return (v) => (mark[v] === st ? dist[v] : Infinity);
   }
 
+  /**
+   * The planned route: a shortest path over free tiles from the head to the food (next tile
+   * first, food last). Empty when there is no food or no free path. The field lights it.
+   */
+  path() {
+    if (this.food < 0) return [];
+    const d = this.#foodDistance();
+    const out = [];
+    let at = this.head;
+    let dist = Infinity;
+    for (const v of this.adj[at]) if (d(v) < dist) dist = d(v);
+    while (dist < Infinity && out.length <= this.n) {
+      let next = -1;
+      for (const v of this.adj[at])
+        if (d(v) === dist && (next < 0 || v < next)) next = v;
+      if (next < 0) break;
+      out.push(next);
+      if (next === this.food) return out;
+      at = next;
+      dist--;
+    }
+    return [];
+  }
+
   /** The safe moves: [{ to, grow }]. Exported for tests. */
   safeMoves() {
     const out = [];

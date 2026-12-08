@@ -179,7 +179,8 @@ ul[role="list"] {
 }
 
 /* Far layer: the field. The page content sits above it. */
-#field {
+#field,
+#fx {
   position: fixed;
   top: 0;
   left: 0;
@@ -194,7 +195,8 @@ ul[role="list"] {
   opacity: 0;
   transition: opacity 900ms var(--ease-out);
 }
-#field.on {
+#field.on,
+#fx.on {
   opacity: 1;
 }
 /* The still frame belongs to the hero: it scrolls away with it. */
@@ -844,7 +846,8 @@ h2 {
     --muted: var(--content);
     --line: var(--content);
   }
-  #field.on {
+  #field.on,
+  #fx.on {
     opacity: 0.4;
   }
   .field-note {
@@ -867,6 +870,7 @@ h2 {
 /* Forced colors (Windows high contrast): no field; the system colors draw the rest. */
 @media (forced-colors: active) {
   #field,
+  #fx,
   .plate-gl {
     display: none;
   }

@@ -2,6 +2,8 @@
 import { decodeTiles, buildGraph, largestComponent, tileCorners, tileCenter } from "../lib/graph.js";
 import { Snake } from "../lib/snake.js";
 import { threshold } from "../lib/dither.js";
+import { particles, pixelsOf } from "../lib/fx.js";
+import { inkShine } from "../lib/color.js";
 
 const W = 96;
 const H = 56;
@@ -75,6 +77,7 @@ export async function review() {
     for (const e of es) if (e.isIntersecting) { paint(e.target); io.unobserve(e.target); }
   }, { rootMargin: "400px" });
   document.querySelectorAll(".pr-card").forEach((li) => io.observe(li));
+  liveFx();
 
   const KEY = "palette-picks";
   const out = document.getElementById("out");
@@ -106,4 +109,57 @@ export async function review() {
     try { await navigator.clipboard.writeText(out.value); count.textContent += ", copied"; } catch { out.select(); }
   });
   update();
+}
+
+// The seasonal effect on each chosen set: about 20 fps, only while the card is on screen,
+// one still frame with reduced motion.
+function liveFx() {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const live = [...document.querySelectorAll(".pr-live")].map((li) => {
+    const t = JSON.parse(li.dataset.tokens);
+    const { ink, shine } = inkShine(t.surface, t.content);
+    return {
+      li,
+      season: li.dataset.season,
+      mode: li.dataset.mode,
+      ctx: li.querySelector(".pr-fx").getContext("2d"),
+      col: { a: t.accent, s: t.signal, k: ink, w: shine },
+      on: false,
+    };
+  });
+  const draw = (c, t) => {
+    c.ctx.clearRect(0, 0, W, H);
+    for (const p of particles(c.season, t, W, H, 8, 7))
+      for (const [x, y, k, a] of pixelsOf(c.season, c.mode, p, threshold)) {
+        c.ctx.globalAlpha = a;
+        c.ctx.fillStyle = c.col[k];
+        c.ctx.fillRect(x, y, 1, 1);
+      }
+    c.ctx.globalAlpha = 1;
+  };
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      const c = live.find((x) => x.li === e.target);
+      if (!c) continue;
+      c.on = e.isIntersecting;
+      if (c.on) draw(c, 3);
+    }
+    if (!reduced) kick();
+  });
+  live.forEach((c) => io.observe(c.li));
+  let raf = 0;
+  let last = 0;
+  const t0 = performance.now();
+  function frame(now) {
+    raf = 0;
+    if (now - last >= 48) {
+      last = now;
+      for (const c of live) if (c.on) draw(c, 3 + (now - t0) / 1000);
+    }
+    kick();
+  }
+  function kick() {
+    if (!raf && !document.hidden && live.some((c) => c.on)) raf = requestAnimationFrame(frame);
+  }
+  document.addEventListener("visibilitychange", () => !reduced && kick());
 }

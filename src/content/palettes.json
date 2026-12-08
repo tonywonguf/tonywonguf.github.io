@@ -1,5 +1,5 @@
 {
-  "_note": "Temporary palette set (Signal look, one accent hue per season). Replace each set with Tony's picks; keep the keys. Tests check WCAG AA for every set.",
+  "_note": "Tony's picks (2026-12-08), one set per season and mode. In spring light, summer light and autumn light, accent or signal is under 4.5:1 on surface: they color only marks, large text and the dither, never small text.",
   "winter": {
     "light": {
       "surface": "#eef8fc",
@@ -24,68 +24,68 @@
   },
   "spring": {
     "light": {
-      "surface": "#f3f7ef",
-      "content": "#181c12",
-      "muted": "#545b4c",
-      "accent": "#4f6f15",
-      "signal": "#a56217",
-      "raised": "#ebefe7",
-      "line": "#d2d6ce",
-      "onAccent": "#f3f7ef"
+      "surface": "#fcd8af",
+      "content": "#2f4857",
+      "muted": "#505f65",
+      "accent": "#dc416a",
+      "signal": "#045071",
+      "raised": "#f4d2ab",
+      "line": "#dbc1a1",
+      "onAccent": "#000000"
     },
     "dark": {
-      "surface": "#11140e",
-      "content": "#ebf1e4",
-      "muted": "#acb4a4",
-      "accent": "#c2e697",
-      "signal": "#eab98f",
-      "raised": "#1c1f19",
-      "line": "#363a32",
-      "onAccent": "#11140e"
+      "surface": "#01151a",
+      "content": "#f9ded3",
+      "muted": "#8c8682",
+      "accent": "#fab4b6",
+      "signal": "#a6edd0",
+      "raised": "#102125",
+      "line": "#2e393b",
+      "onAccent": "#01151a"
     }
   },
   "summer": {
     "light": {
-      "surface": "#f8f6ed",
-      "content": "#1d1b10",
-      "muted": "#5c5849",
-      "accent": "#73630a",
-      "signal": "#04848f",
-      "raised": "#f0eee5",
-      "line": "#d7d5cc",
-      "onAccent": "#f8f6ed"
+      "surface": "#f8dcb4",
+      "content": "#2d2d43",
+      "muted": "#625b60",
+      "accent": "#a75293",
+      "signal": "#4d887b",
+      "raised": "#f0d5af",
+      "line": "#d8c0a2",
+      "onAccent": "#ffffff"
     },
     "dark": {
-      "surface": "#14130d",
-      "content": "#f1efe1",
-      "muted": "#b5b2a0",
-      "accent": "#ebd981",
-      "signal": "#83d4dd",
-      "raised": "#1f1e18",
-      "line": "#3a3831",
-      "onAccent": "#14130d"
+      "surface": "#0a121f",
+      "content": "#f7efd8",
+      "muted": "#8a8983",
+      "accent": "#e4a691",
+      "signal": "#86d7d1",
+      "raised": "#181f2a",
+      "line": "#353a40",
+      "onAccent": "#0a121f"
     }
   },
   "autumn": {
     "light": {
-      "surface": "#fcf4ee",
-      "content": "#211911",
-      "muted": "#63554a",
-      "accent": "#905100",
-      "signal": "#36884d",
-      "raised": "#f4ece6",
-      "line": "#dbd3cd",
-      "onAccent": "#fcf4ee"
+      "surface": "#ffe6bd",
+      "content": "#1e0914",
+      "muted": "#745d54",
+      "accent": "#8a2f62",
+      "signal": "#aa7a22",
+      "raised": "#f6ddb6",
+      "line": "#dbc3a2",
+      "onAccent": "#ffe6bd"
     },
     "dark": {
-      "surface": "#17120d",
-      "content": "#f8ece3",
-      "muted": "#bdaea1",
-      "accent": "#ffcca1",
-      "signal": "#9fd3a9",
-      "raised": "#221d18",
-      "line": "#3d3731",
-      "onAccent": "#17120d"
+      "surface": "#0f1214",
+      "content": "#e9e5c7",
+      "muted": "#898878",
+      "accent": "#eee6ab",
+      "signal": "#c5bc8e",
+      "raised": "#1c1f1f",
+      "line": "#363834",
+      "onAccent": "#0f1214"
     }
   }
 }

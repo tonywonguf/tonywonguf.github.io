@@ -10,12 +10,27 @@ import {
   toScreen as toScreenL,
   zones,
   SIGNAL,
+  INK,
+  SHINE,
   MIN_REGION,
+  TILE_R,
+  FRUITS,
 } from "../lib/fieldlayout.js";
-import { Snake } from "../lib/snake.js";
+import { Snake, rng } from "../lib/snake.js";
+import { fieldSignal, inkShine } from "../lib/color.js";
+import { particles, pixelsOf, count as fxCount } from "../lib/fx.js";
+import { threshold } from "../lib/dither.js";
+import { zoneStrength } from "../lib/fieldlayout.js";
 
 const STATE_W = 64;
-const STEP_MS = 120;
+const STEP_MS = 260; // one tile per 260 ms: a calm glide (Tony 2026-12-08: slower)
+const EAT_MS = 550; // the sparkle when the snake eats
+const GLIDE_MS = 200; // the head glides into a new tile in this time
+const PAUSE_MS = 450; // after a meal the snake stops and looks at the new food
+const REVEAL_MS = 40; // the planned route lights up one tile per 40 ms
+const PATH_MARK = 0.3; // food channel value of a tile on the planned route
+// Ease in and out: the head glides from tile to tile.
+const ease = (x) => x * x * (3 - 2 * x);
 const SCROLL_K = 0.12; // far layer: moves at 12% of the scroll
 const POINTER_PX = 7; // pointer parallax, CSS px
 
@@ -43,7 +58,9 @@ uniform sampler2D uId; uniform sampler2D uState;
 uniform ivec2 uOff; uniform vec2 uCanvas;
 uniform float uPhone; uniform float uHero; uniform float uTop; uniform float uTextR;
 uniform float uColL; uniform float uColR; uniform float uBand0; uniform float uBand1; uniform vec4 uNote;
-uniform vec3 uAccent; uniform vec3 uSignal;
+uniform vec3 uAccent; uniform vec3 uSignal; uniform vec3 uInk; uniform vec3 uShine;
+uniform sampler2D uCenter; uniform sampler2D uFruit; uniform float uS;
+uniform vec4 uFace; uniform vec4 uFace2; uniform float uFaceOn; uniform vec3 uEat; uniform vec3 uFood;
 out vec4 o;
 int tid(ivec2 p){ vec4 c = texelFetch(uId, p, 0); return int(c.r * 255.0 + 0.5) + int(c.g * 255.0 + 0.5) * 256; }
 vec4 tstate(int id){ int k = id - 1; return texelFetch(uState, ivec2(k % ${STATE_W}, k / ${STATE_W}), 0); }
@@ -55,23 +72,71 @@ float zone(vec2 p){
   if (uPhone > 0.5) {
     z = smoothstep(uBand0 - 2.0, uBand0 + 16.0, p.y) * (1.0 - smoothstep(uBand1 + 2.0, uBand1 + 22.0, p.y)) * 0.85;
   } else {
-    float hero = (1.0 - below) * smoothstep(uTextR, uTextR + 60.0, p.x);
+    float hero = (1.0 - below) * smoothstep(uTextR, uTextR + 45.0, p.x);
     float side = smoothstep(uColR + 6.0, uColR + 16.0, p.x);
     z = max(hero, below * side * 0.5);
   }
-  bool inNote = p.x > uNote.x && p.x < uNote.z && p.y > uNote.y && p.y < uNote.w;
-  return inNote ? 0.0 : z * smoothstep(uTop - 4.0, uTop + 24.0, p.y);
+  float note = smoothstep(uNote.x - 8.0, uNote.x, p.x) * (1.0 - smoothstep(uNote.z, uNote.z + 8.0, p.x))
+    * smoothstep(uNote.y - 8.0, uNote.y, p.y) * (1.0 - smoothstep(uNote.w, uNote.w + 8.0, p.y));
+  return z * (1.0 - note) * smoothstep(uTop - 4.0, uTop + 24.0, p.y);
 }
 float quilt(int k){ int i = (k * 73 + 41) % 5; return i == 2 ? 4.0 / 64.0 : i == 3 ? 8.0 / 64.0 : i == 4 ? 16.0 / 64.0 : 0.0; }
+float taperR(float b){ return b >= 0.8 ? 9.0 : 0.3 + (max(0.3, b) - 0.3) / 0.5 * 0.7; }
+// Mirrors overlay(): -1 none, 100 accent, 101 signal, 102 ink, 103 shine.
+int overlay(ivec2 ip, float t){
+  vec2 p = vec2(ip) + 0.5;
+  if (uEat.z < 1.0) {
+    vec2 q = p - (floor(uEat.xy) + 0.5); vec2 a = abs(q); float rr = 3.0 + 7.0 * uEat.z;
+    bool onRay = a.x < 0.5 || a.y < 0.5 || abs(a.x - a.y) < 0.6;
+    if (onRay && abs(length(q) - rr) < 0.75 && t < 1.0 - uEat.z) return (a.x < 0.5 || a.y < 0.5) ? 101 : 100;
+  }
+  if (uFaceOn > 0.5) {
+    vec2 d = uFace.zw; vec2 n = vec2(-d.y, d.x); vec2 c = floor(uFace.xy) + 0.5;
+    if (uFace2.w > 0.0) {
+      float len = floor(1.0 + 3.0 * sin(3.14159265 * min(1.0, uFace2.w)) + 0.5);
+      vec2 s0 = c + d * uS * 1.05; float a = dot(p - s0, d); float cc = dot(p - s0, n);
+      if (a >= 0.0 && a <= len && abs(cc) < 0.5) return 101;
+      if (len >= 3.0 && a > len && a <= len + 1.5 && abs(abs(cc) - (a - len)) < 0.6) return 101;
+    }
+    for (int k = 0; k < 2; k++) {
+      float side = k == 0 ? -1.0 : 1.0;
+      ivec2 e = ivec2(floor(c + d * min(2.0, uS * 0.15) + n * 2.0 * side + uFace2.xy + 0.5));
+      if (ip.x >= e.x - 1 && ip.x <= e.x && ip.y >= e.y - 1 && ip.y <= e.y) {
+        if (ip.y == e.y) return 102;
+        if (uFace2.z > 0.5) return 101;
+        return ip.x == e.x - 1 ? 103 : 102;
+      }
+    }
+    if (length(p - c) < 5.2) return 101;
+  }
+  if (uFood.z > 0.5) {
+    ivec2 q = ip - ivec2(floor(uFood.xy));
+    if (abs(q.x) <= 4 && abs(q.y) <= 4) {
+      int f = int(texelFetch(uFruit, q + 4, 0).r * 255.0 + 0.5);
+      if (f == 1) return 101; if (f == 2) return 100; if (f == 3) return 102; if (f == 4) return 103;
+    }
+  }
+  return -1;
+}
 void main(){
   ivec2 s = ivec2(int(gl_FragCoord.x), int(uCanvas.y) - 1 - int(gl_FragCoord.y));
   ivec2 p = s + uOff;
-  int id = tid(p);
   o = vec4(0.0);
+  float z = zone(vec2(s));
+  float t = (float(bayer8(s)) + 0.5) / 64.0;
+  float v = smoothstep(0.15, 0.6, z);
+  int id = tid(p);
   if (id == 0) return;
+  if (v > 0.5) {
+    int ov = overlay(p, t);
+    if (ov == 100) { o = vec4(uAccent, 1.0); return; }
+    if (ov == 101) { o = vec4(uSignal, 1.0); return; }
+    if (ov == 102) { o = vec4(uInk, 1.0); return; }
+    if (ov == 103) { o = vec4(uShine, 1.0); return; }
+  }
   int r = tid(p + ivec2(1, 0)); int d = tid(p + ivec2(0, 1));
   bool edge = id != r || id != d;
-  // state: r body, g head, b pointer glow, a food
+  // state: r body, g head, b pointer glow, a food (1) or planned route (0.3)
   vec4 st = tstate(id);
   if (edge) {
     if (r > 0) st = max(st, tstate(r));
@@ -80,19 +145,23 @@ void main(){
   // Snake tiles: a gap of two dither pixels toward every neighbour (see shade()).
   bool gap = edge || tid(p - ivec2(1, 0)) != id || tid(p - ivec2(0, 1)) != id;
   if (gap && (st.g > 0.04 || st.r > 0.04)) return;
-  float z = zone(vec2(s));
-  float t = (float(bayer8(s)) + 0.5) / 64.0;
-  float v = smoothstep(0.15, 0.6, z);
   if (edge) {
-    if (st.a > 0.04 && v > 0.5) { o = vec4(uSignal, 1.0); return; }
+    if (st.a > 0.6 && v > 0.5) { o = vec4(uSignal, 1.0); return; }
     if (t >= smoothstep(0.02, 0.5, z)) return;
     float a = max(0.5 * z, min(1.0, st.b * 1.6) * z);
     a = a < 0.01 ? 0.0 : max(0.01, floor(a * 100.0 + 0.5) / 100.0);
     o = vec4(uAccent * a, a); return;
   }
   if (st.g > 0.04) { if (t < v) o = vec4(uSignal, 1.0); return; }
-  if (st.a > 0.04) { if (t < (0.25 + 0.3 * st.a) * v) o = vec4(uSignal, 1.0); return; }
-  if (st.r > 0.04) { if (t < (0.25 + 0.6 * st.r) * v) o = vec4(uAccent, 1.0); return; }
+  if (st.a > 0.6) return;
+  int k = id - 1;
+  vec2 c = texelFetch(uCenter, ivec2(k % ${STATE_W}, k / ${STATE_W}), 0).rg;
+  float rr = length(vec2(p) + 0.5 - c) / (${TILE_R.toFixed(2)} * uS);
+  if (st.r > 0.04) {
+    if (rr < taperR(st.r) && t < (0.25 + 0.6 * st.r) * v) o = vec4(uAccent, 1.0);
+    return;
+  }
+  if (st.a > 0.04 && rr < 0.28 && v > 0.5) { o = vec4(uAccent, 1.0); return; }
   if (st.b > 0.04 && t < st.b * 0.35 * z) { o = vec4(uAccent * 0.7, 0.7); return; }
   if (t < quilt(id - 1) * z) o = vec4(uAccent * 0.4, 0.4);
 }`;
@@ -139,6 +208,19 @@ const rgb = (v) => {
   const n = m ? parseInt(m[1], 16) : 0xffffff;
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
+// The field colours from the page tokens. The signal moves away from the accent when the
+// two are too close (fieldSignal); ink and shine are the darker and lighter text tokens.
+function fieldColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (k) => cs.getPropertyValue(k).trim();
+  const { ink, shine } = inkShine(tok("--surface"), tok("--content"));
+  return {
+    accent: rgb(tok("--accent")),
+    signal: rgb(fieldSignal(tok("--accent"), tok("--signal"), tok("--surface"))),
+    ink: rgb(ink),
+    shine: rgb(shine),
+  };
+}
 
 // Still mode (reduced motion, software GL): the worker plays and rasterizes one frame on
 // the CPU; the page only colors it. The canvas scrolls with the hero.
@@ -147,15 +229,18 @@ async function startStill(canvas) {
   const ctx = canvas.getContext("2d");
   const paint = () => {
     if (!frame) return;
-    const cs = getComputedStyle(document.documentElement);
-    const accent = rgb(cs.getPropertyValue("--accent")).map((v) => v * 255);
-    const signal = rgb(cs.getPropertyValue("--signal")).map((v) => v * 255);
+    const c = fieldColors();
+    const [accent, signal, ink, shine] = [c.accent, c.signal, c.ink, c.shine].map(
+      (v) => v.map((x) => x * 255),
+    );
     const img = ctx.createImageData(frame.cw, frame.ch);
-    // Codes: 1..100 accent with that alpha in percent, SIGNAL the signal colour.
+    // Codes: 1..100 accent with that alpha in percent, SIGNAL, INK and SHINE solid colours.
     for (let i = 0; i < frame.mask.length; i++) {
       const m = frame.mask[i];
       if (!m) continue;
       if (m === SIGNAL) img.data.set([...signal, 255], i * 4);
+      else if (m === INK) img.data.set([...ink, 255], i * 4);
+      else if (m === SHINE) img.data.set([...shine, 255], i * 4);
       else img.data.set([...accent, Math.round(m * 2.55)], i * 4);
     }
     ctx.putImageData(img, 0, 0);
@@ -195,7 +280,12 @@ async function startStill(canvas) {
       };
       w.postMessage({
         url: "/field.json",
-        still: { W: innerWidth, H: innerHeight, ...pageMarks(innerHeight) },
+        still: {
+          W: innerWidth,
+          H: innerHeight,
+          season: document.documentElement.dataset.season,
+          ...pageMarks(innerHeight),
+        },
       });
     });
   await run();
@@ -338,6 +428,29 @@ export async function start(canvas, { reduced = false } = {}) {
   for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
     gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
 
+  // Tile centres in id-texture px (for the thinner tail), set by layout().
+  const centerData = new Float32Array(STATE_W * rows * 2);
+  const centerTex = gl.createTexture();
+  // The fruit sprite of the season: 9 x 9 codes (1 fruit, 2 leaf, 3 ink, 4 shine).
+  const fruitTex = gl.createTexture();
+  let fruitSeason = "";
+  const setFruit = () => {
+    const season = document.documentElement.dataset.season || "winter";
+    if (season === fruitSeason) return;
+    fruitSeason = season;
+    const rowsF = FRUITS[season] ?? FRUITS.winter;
+    const map = { ".": 0, f: 1, l: 2, k: 3, s: 4 };
+    const data = new Uint8Array(81);
+    rowsF.forEach((row, y) => [...row].forEach((ch, x) => (data[y * 9 + x] = map[ch])));
+    gl.bindTexture(gl.TEXTURE_2D, fruitTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 9, 9, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+  };
+  setFruit();
+
   const idTex = gl.createTexture();
   const fbo = gl.createFramebuffer();
 
@@ -361,15 +474,22 @@ export async function start(canvas, { reduced = false } = {}) {
     note: U(pMain, "uNote"),
     accent: U(pMain, "uAccent"),
     signal: U(pMain, "uSignal"),
+    ink: U(pMain, "uInk"),
+    shine: U(pMain, "uShine"),
+    center: U(pMain, "uCenter"),
+    fruit: U(pMain, "uFruit"),
+    s: U(pMain, "uS"),
+    face: U(pMain, "uFace"),
+    face2: U(pMain, "uFace2"),
+    faceOn: U(pMain, "uFaceOn"),
+    eat: U(pMain, "uEat"),
+    food: U(pMain, "uFood"),
   };
 
-  let colors = { accent: [1, 1, 1], signal: [1, 1, 1] };
+  let colors = fieldColors();
   const readColors = () => {
-    const cs = getComputedStyle(document.documentElement);
-    colors = {
-      accent: rgb(cs.getPropertyValue("--accent")),
-      signal: rgb(cs.getPropertyValue("--signal")),
-    };
+    colors = fieldColors();
+    setFruit();
   };
   readColors();
 
@@ -387,6 +507,21 @@ export async function start(canvas, { reduced = false } = {}) {
   let last = performance.now();
   let acc = 0;
   let pointer = { x: -1e4, y: -1e4, nx: 0, ny: 0, sx: 0, sy: 0 };
+  // Life touches, on a seeded clock (no Math.random): blinks, tongue flicks, the eat sparkle,
+  // the pause after a meal, and the planned route.
+  const life = rng(20261208);
+  const t0 = performance.now();
+  let nextBlink = t0 + 2200;
+  let nextTongue = t0 + 3600;
+  let prevHead = -1;
+  let stepAt = -1e9;
+  let eatAt = -1e9;
+  let eatPos = [0, 0];
+  let pauseUntil = 0;
+  let pathT = new Float32Array(N);
+  let planStart = t0;
+  let pathFood = -1;
+  let faceDir = [1, 0];
   let heroVisible = true;
   let width = 0;
 
@@ -478,7 +613,17 @@ export async function start(canvas, { reduced = false } = {}) {
     sig = new Float32Array(N);
     food = new Float32Array(N);
     glow = new Float32Array(N);
+    pathT = new Float32Array(N);
+    pathFood = -1;
     snake = null;
+    for (let i = 0; i < N; i++) {
+      centerData[i * 2] = (centers[i][0] - origin[0]) * scale;
+      centerData[i * 2 + 1] = (centers[i][1] - origin[1]) * scale;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, centerTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, STATE_W, rows, 0, gl.RG, gl.FLOAT, centerData);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     if (region.nodes.length >= MIN_REGION) {
       // Food prefers the right side, where the field is strongest.
       const weight = (l) => {
@@ -496,11 +641,25 @@ export async function start(canvas, { reduced = false } = {}) {
           growAt: 5,
           weight,
         });
+        prevHead = snake.body[1];
+        replan(performance.now());
         paintBody(1);
       } catch {
         snake = null; // a region with no room for a safe start: the tiles stay, no game
       }
     }
+  }
+
+  // The planned route: the tiles from the head to the food. A new food lights it again from
+  // the head, one tile at a time.
+  function replan(now) {
+    pathT.fill(0);
+    if (!snake) return;
+    if (snake.food !== pathFood) {
+      pathFood = snake.food;
+      planStart = now;
+    }
+    snake.path().forEach((l, k) => (pathT[local2tile[l]] = k + 1));
   }
 
   function paintBody(prog) {
@@ -515,9 +674,13 @@ export async function start(canvas, { reduced = false } = {}) {
     sig.fill(0);
     food.fill(0);
     sig[head] = 0.55 + 0.45 * prog;
-    if (snake.food >= 0)
-      food[local2tile[snake.food]] =
-        0.75 + 0.25 * Math.sin(performance.now() / 260);
+    // The planned route: a crumb on each tile, food channel 0.3 (the food itself is 1).
+    const now = performance.now();
+    for (let i = 0; i < N; i++) {
+      const k = pathT[i];
+      if (k && now - planStart > (k - 1) * REVEAL_MS) food[i] = PATH_MARK;
+    }
+    if (snake.food >= 0) food[local2tile[snake.food]] = 1;
   }
 
   function updateState(dt) {
@@ -601,9 +764,113 @@ export async function start(canvas, { reduced = false } = {}) {
     gl.uniform4fv(u.note, Z.note);
     gl.uniform3fv(u.accent, colors.accent);
     gl.uniform3fv(u.signal, colors.signal);
+    gl.uniform3fv(u.ink, colors.ink);
+    gl.uniform3fv(u.shine, colors.shine);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, centerTex);
+    gl.uniform1i(u.center, 2);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, fruitTex);
+    gl.uniform1i(u.fruit, 3);
+    gl.uniform1f(u.s, L.scale);
+    setLife(performance.now());
     gl.bindVertexArray(emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // A tile centre in id-texture px.
+  const idPx = (g) => [centerData[g * 2], centerData[g * 2 + 1]];
+  // The face, the fruit and the sparkle (see overlay() in fieldlayout.js).
+  function setLife(now) {
+    if (!snake || prevHead < 0) {
+      gl.uniform1f(u.faceOn, 0);
+      gl.uniform3f(u.food, 0, 0, 0);
+      gl.uniform3f(u.eat, 0, 0, 1);
+      return;
+    }
+    const a = idPx(local2tile[prevHead]);
+    const b = idPx(local2tile[snake.head]);
+    const k = reduced ? 1 : ease(Math.min(1, (now - stepAt) / GLIDE_MS));
+    const c = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    // The face turns smoothly toward the way it goes.
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const dl = Math.hypot(dx, dy) || 1;
+    const turn = reduced ? 1 : 0.25;
+    faceDir = [faceDir[0] + (dx / dl - faceDir[0]) * turn, faceDir[1] + (dy / dl - faceDir[1]) * turn];
+    const fl = Math.hypot(faceDir[0], faceDir[1]) || 1;
+    const d = [faceDir[0] / fl, faceDir[1] / fl];
+    let look = [0, 0];
+    let fc = null;
+    if (snake.food >= 0) {
+      fc = idPx(local2tile[snake.food]);
+      const lx = fc[0] - c[0];
+      const ly = fc[1] - c[1];
+      const ll = Math.hypot(lx, ly) || 1;
+      look = [(lx / ll) * 0.9, (ly / ll) * 0.9];
+    }
+    if (now > nextBlink + 140) nextBlink = now + 2600 + life() * 3200;
+    if (now > nextTongue + 420) nextTongue = now + 3400 + life() * 3600;
+    const blink = !reduced && now >= nextBlink && now < nextBlink + 140 ? 1 : 0;
+    const tongue = !reduced && now >= nextTongue ? (now - nextTongue) / 420 : 0;
+    gl.uniform1f(u.faceOn, 1);
+    gl.uniform4f(u.face, c[0], c[1], d[0], d[1]);
+    gl.uniform4f(u.face2, look[0], look[1], blink, tongue);
+    // The fruit bobs by one pixel.
+    const bob = !reduced && Math.sin(now / 420) > 0.4 ? 1 : 0;
+    if (fc) gl.uniform3f(u.food, fc[0], fc[1] - bob, 1);
+    else gl.uniform3f(u.food, 0, 0, 0);
+    const age = (now - eatAt) / EAT_MS;
+    gl.uniform3f(u.eat, eatPos[0], eatPos[1], age < 1 && !reduced ? age : 1);
+  }
+
+  // The seasonal layer: a 2D canvas over the field at the same pixel size, about 20 frames
+  // per second, only where the zone is strong (never over text). Off with reduced motion.
+  let fx = null;
+  let fxLast = 0;
+  let fxCol = null;
+  let fxFrom = null;
+  function startFx() {
+    if (reduced) return;
+    const c = document.createElement("canvas");
+    c.id = "fx";
+    c.setAttribute("aria-hidden", "true");
+    canvas.after(c);
+    fx = { c, ctx: c.getContext("2d") };
+    c.classList.add("on");
+  }
+  function drawFx(now) {
+    const { c, ctx } = fx;
+    if (c.width !== L.cw || c.height !== L.ch) {
+      c.width = L.cw;
+      c.height = L.ch;
+      c.style.width = canvas.style.width;
+      c.style.height = canvas.style.height;
+    }
+    ctx.clearRect(0, 0, L.cw, L.ch);
+    const de = document.documentElement.dataset;
+    const season = de.season || "winter";
+    const mode = de.mode || "dark";
+    const Z = zones(L.FL, scrollY);
+    // The colour strings change only when the palette changes.
+    if (fxFrom !== colors) {
+      const css = (v) => `rgb(${v.map((x) => Math.round(x * 255)).join(",")})`;
+      fxCol = { a: css(colors.accent), s: css(colors.signal), k: css(colors.ink), w: css(colors.shine) };
+      fxFrom = colors;
+    }
+    const col = fxCol;
+    const t = (now - t0) / 1000;
+    for (const p of particles(season, t, L.cw, L.ch, fxCount(L.phone), 7)) {
+      for (const [x, y, k, a] of pixelsOf(season, mode, p, threshold)) {
+        if (x < 0 || y < 0 || x >= L.cw || y >= L.ch) continue;
+        if (zoneStrength(Z, x, y) < 0.35) continue;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = col[k];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   let raf = 0;
@@ -620,15 +887,30 @@ export async function start(canvas, { reduced = false } = {}) {
     const dtd = Math.min(100, now - lastDraw);
     lastDraw = now;
     if (snake && heroVisible && !reduced) {
-      acc += dtd;
+      if (now >= pauseUntil) acc += dtd;
       while (acc >= STEP_MS) {
         acc -= STEP_MS;
-        snake.step();
+        prevHead = snake.head;
+        stepAt = now;
+        const foodTile = snake.food;
+        const m = snake.step();
+        if (m.ate && foodTile >= 0) {
+          eatAt = now;
+          eatPos = idPx(local2tile[foodTile]);
+          pauseUntil = now + PAUSE_MS;
+          acc = 0;
+        }
+        replan(now);
       }
       progress = acc / STEP_MS;
     }
     updateState(dtd);
     draw();
+    // About 20 frames per second, on any display refresh rate.
+    if (fx && now - fxLast >= 48) {
+      fxLast = now;
+      drawFx(now);
+    }
     scheduleIfShown();
   }
   function schedule() {
@@ -651,6 +933,7 @@ export async function start(canvas, { reduced = false } = {}) {
   width = innerWidth;
   schedule();
   canvas.classList.add("on");
+  startFx();
 
   let t = 0;
   addEventListener("resize", () => {
@@ -715,6 +998,23 @@ export async function start(canvas, { reduced = false } = {}) {
     },
     get tiles() {
       return N;
+    },
+    // The head centre in canvas pixels at scroll 0, the planned route length and the colours.
+    get head() {
+      if (!snake) return null;
+      const p = idPx(local2tile[snake.head]);
+      return [p[0] - L.margin, p[1] - L.margin];
+    },
+    get route() {
+      let n = 0;
+      for (const v of pathT) if (v > 0) n++;
+      return n;
+    },
+    get colors() {
+      return colors;
+    },
+    get fx() {
+      return !!fx;
     },
     draw,
     layout,

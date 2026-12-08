@@ -23,14 +23,18 @@ Add `?gl=1` to a page address to make the animated field start on a computer wit
 ## Layers of the page
 
 1. Back layer: the snake field (`src/scripts/field.js`). Raw WebGL2 draws the tiles into an id texture. A second pass applies the Bayer dither. The tile geometry is made in a worker (`src/scripts/field-worker.js`) from `public/field.json`. The script `scripts/field-data.mjs` writes this file before each build.
-2. Middle layer: the work cards (`src/scripts/cards.js`). One three.js renderer draws each card. A card has the proportions of a credit card (1.586 to 1). It tilts and lifts toward the pointer, and a sheen moves on its edge and its face with the tilt. On a touch screen, the scroll position tilts the cards a little.
-3. Front layer: the text.
+2. Middle layer: the work cards (`src/scripts/cards.js`). One three.js renderer draws each card. A card has the proportions of a credit card (1.586 to 1). It tilts and lifts toward the pointer, and a sheen moves on its edge and its face with the tilt. The face has a cosmos foil: three sheets of small pixel shapes that move 0, 2.5 and 5 px with the tilt. The tilt angle picks one season color for each shape, and a few shapes sparkle. On a touch screen, the scroll position tilts the cards a little. With reduced motion, the foil is still.
+3. Seasonal layer: a 2D canvas over the field (`src/lib/fx.js`). Spring has petals, summer fireflies, autumn leaves, winter snow. The particles are few, use the season colors and the same 3 px pixels, and show only where the field is strong, so never on the text. Each frame is a function of the time and a fixed seed (no `Math.random`). Light mode uses solid, darker marks. The layer is off with reduced motion.
+4. Front layer: the text.
 
 How the field looks (`src/lib/fieldlayout.js`, mirrored in the shader of `field.js`):
 
 - Each tile has a crisp outline, one dither pixel (3 CSS px) wide. The tile edges are only a little curved, so the Spectre shape is easy to see.
 - Empty tiles get one of four quiet fill levels. Each level is a regular Bayer pattern.
-- The snake body is a chain of dense tiles with dark gaps between them. The head is a solid tile in the signal color. The food is a tile with a signal outline and a half fill.
+- The tiles are small (18 to 26 px per edge on a desktop, 12 px on a phone), so many tiles are in view.
+- The snake body is a chain of dense tiles with dark gaps between them. It gets thinner toward the tail, down to small beads. The head is solid, in the signal color, with a face: two eyes that look at the food and blink, and a tongue that flicks out now and then. The snake moves about 4 tiles per second, glides between tiles, and stops for a short time after it eats.
+- The food is a small seasonal pixel fruit (strawberry, watermelon, persimmon, snowflake) in a tile with a signal outline. A sparkle shows when the snake eats it.
+- The planned route is visible: a small crumb at the center of each tile on the shortest free path from the head to the food (`Snake.path()`). After each meal, the crumbs show one by one from the head.
 - Zones keep the text calm. On a desktop, the field is strong only right of the hero text. Below the hero, it shows only in the right margin, at half strength. On a phone, it shows only in a band below the hero buttons. Nothing is drawn behind the top bar or the field note. At the edge of a zone, the outlines dissolve in Bayer order over 60 to 180 px, so there is no straight seam. The end-to-end tests read the canvas and check that no pixel is drawn behind the text. A screenshot test checks that the field is visible on the screen in dark and light mode.
 
 With reduced motion, or with software WebGL, the field is one still frame that the CPU makes (`src/lib/stillframe.js`). The cards then show a 2D dot picture (`src/scripts/cards-still.js`).
@@ -66,7 +70,7 @@ The main page uses the `ai-tooling` resume. Each role page uses its own. The res
 
 `src/content/palettes.json` holds 8 color sets: 4 seasons, each in light and dark. The season comes from the local date of the visitor (December to February is winter). The mode comes from the system setting, and the button at the top right changes it. The choice is kept in `localStorage`. Add `?season=summer` to an address to see another season.
 
-The tests check that each set meets WCAG AA. To pick new sets, open the hidden review page `/p/34hqcjwh7s/`. It shows the candidates of `src/content/palette-candidates.json` as small live heroes. Pick one per season and mode, use "Copy picks", and put the result in `palettes.json`.
+The tests check that each set meets WCAG AA. In some light sets the accent or the signal color has a contrast of only about 3.1 to 1. Use these two colors for large marks, outlines and decoration, never for small text. The field gets its colors from the same tokens. When the signal is too close to the accent, the field uses a darker step of the signal in the same hue (`fieldSignal` in `src/lib/color.js`). The review page also shows the 8 sets in use, each with its seasonal effect. To pick new sets, open the hidden review page `/p/34hqcjwh7s/`. It shows the candidates of `src/content/palette-candidates.json` as small live heroes. Pick one per season and mode, use "Copy picks", and put the result in `palettes.json`.
 
 ## Daily build
 

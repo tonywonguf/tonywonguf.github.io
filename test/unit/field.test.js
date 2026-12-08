@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { bayer8, threshold } from "../../src/lib/dither.js";
 import { outline, earClip, template, CURVE } from "../../src/lib/template.js";
-import { fieldLayout, toScreen, toUnits, inBox, zones, zoneStrength, quilt, shade, smooth, CELL, SIGNAL, MIN_REGION } from "../../src/lib/fieldlayout.js";
+import { fieldLayout, toScreen, toUnits, inBox, zones, zoneStrength, quilt, shade, smooth, CELL, SIGNAL, INK, SHINE, MIN_REGION, TILE_R, taperR, fruitCode, overlay, FRUITS } from "../../src/lib/fieldlayout.js";
 import { tilePolys, idMap, playStill, stillMask } from "../../src/lib/stillframe.js";
 import { decodeTiles, buildGraph } from "../../src/lib/graph.js";
 import { SPECTRE } from "../../src/lib/spectre.js";
@@ -65,13 +65,13 @@ describe("tile template", () => {
 describe("field layout", () => {
   const D = fieldLayout(1440, 900, 700, 0);
   const P = fieldLayout(390, 844, 1100, 600);
-  it("desktop and phone scales: big tiles", () => {
+  it("desktop and phone scales: small tiles, so the route search is visible", () => {
     expect(D.phone).toBe(false);
-    expect(D.e).toBe(36);
-    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(38);
-    expect(fieldLayout(800, 600, 500, 0).e).toBe(26);
+    expect(D.e).toBe(22.5);
+    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(26);
+    expect(fieldLayout(800, 600, 500, 0).e).toBe(18);
     expect(P.phone).toBe(true);
-    expect(P.e).toBe(15);
+    expect(P.e).toBe(12);
     expect(fieldLayout(719, 600, 500, 0).phone).toBe(true);
     expect(fieldLayout(720, 600, 500, 0).phone).toBe(false);
     expect(D.cw).toBe(480);
@@ -92,14 +92,18 @@ describe("field layout", () => {
   });
   it("desktop snake box: right of the text, below the top bar, above the note", () => {
     const B = fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] });
-    expect(B.box).toEqual([700 + 3 * 36, 80 + 72, 1440 - 32 - 36, 630 - 36 - 30]);
+    // e = 22.5: two edge units right of the text, four below the top bar, one above the note.
+    expect(B.box).toEqual([700 + 2 * 22.5, 80 + 4 * 22.5, 1440 - 16, 630 - 22.5 - 16]);
     expect(inBox(B, toUnits(B, [1100, 300]))).toBe(true);
-    expect(inBox(B, toUnits(B, [790, 300]))).toBe(false);
-    expect(inBox(B, toUnits(B, [1100, 140]))).toBe(false);
-    expect(inBox(B, toUnits(B, [1100, 580]))).toBe(false);
-    expect(inBox(B, toUnits(B, [1380, 300]))).toBe(false);
+    expect(inBox(B, toUnits(B, [730, 300]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1100, 160]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1100, 600]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1430, 300]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1410, 300]))).toBe(true);
+    // A narrow text column: the box starts at 44 % of the width.
+    expect(fieldLayout(1440, 900, 760, 0, { textRight: 300 }).box[0]).toBeCloseTo(1440 * 0.44);
     // Defaults: half the width, no top bar, the hero bottom.
-    expect(D.box).toEqual([720 + 3 * 36, 72, 1440 - 32 - 36, 670]);
+    expect(D.box).toEqual([720 + 2 * 22.5, 4 * 22.5, 1440 - 16, 700 - 16]);
   });
   it("phone snake box: the band, 12 px from both sides", () => {
     expect(inBox(P, toUnits(P, [200, 700]))).toBe(true);
@@ -120,7 +124,7 @@ describe("field layout", () => {
       phone: 0,
       hero: (760 - 300) / 3,
       top: (81 - 300) / 3,
-      textR: 628 / 3,
+      textR: 620 / 3,
       colL: 112 / 3,
       colR: 1328 / 3,
       band0: -100,
@@ -136,9 +140,9 @@ describe("field layout", () => {
     it("hero: zero behind the text, full right of it, a wide fade between", () => {
       expect(zoneStrength(Z, 150, 150)).toBe(0);
       expect(zoneStrength(Z, Z.textR, 150)).toBe(0);
-      expect(zoneStrength(Z, Z.textR + 60, 150)).toBe(1);
-      expect(zoneStrength(Z, Z.textR + 30, 150)).toBeCloseTo(0.5, 6);
-      expect(zoneStrength(Z, Z.textR + 15, 150)).toBeCloseTo(smooth(0, 60, 15), 6);
+      expect(zoneStrength(Z, Z.textR + 45, 150)).toBe(1);
+      expect(zoneStrength(Z, Z.textR + 22.5, 150)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, Z.textR + 15, 150)).toBeCloseTo(smooth(0, 45, 15), 6);
     });
     it("below the hero: only the right margin, at most 0.5", () => {
       const y = Z.hero + 40;
@@ -156,9 +160,18 @@ describe("field layout", () => {
     it("calm behind the field note and the top bar", () => {
       expect(zoneStrength(Z, 300, 200)).toBe(1);
       expect(zoneStrength(Z, 1100 / 3, 660 / 3)).toBe(0);
-      expect(zoneStrength(Z, 1030 / 3 - 0.5, 200)).toBe(1);
+      expect(zoneStrength(Z, 1030 / 3 - 9, 220)).toBe(1);
       expect(zoneStrength(Z, 1340 / 3 + 0.5, 200)).toBeGreaterThan(0.9);
       expect(zoneStrength(Z, 1100 / 3, 320 / 3 - 0.5)).toBeGreaterThan(0.9);
+      // A soft edge outside the note box (cells 1030/3..1340/3 x 620/3..710/3): half the
+      // strength 4 cells out, none at the box edge, full 8 cells out.
+      expect(zoneStrength(Z, 1100 / 3, 620 / 3 - 9)).toBeGreaterThan(0.9);
+      expect(zoneStrength(Z, 1100 / 3, 620 / 3 - 4)).toBeCloseTo(0.5 * zoneStrength(Z, 1100 / 3, 620 / 3 - 9), 6);
+      expect(zoneStrength(Z, 1100 / 3, 620 / 3)).toBe(0);
+      expect(zoneStrength(Z, 1030 / 3 - 4, 660 / 3)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, 1030 / 3, 660 / 3)).toBe(0);
+      expect(zoneStrength(Z, 1340 / 3 + 4, 660 / 3)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, 1340 / 3 + 9, 660 / 3)).toBe(1);
       expect(zoneStrength(Z, 1100 / 3, 710 / 3 + 0.5)).toBeGreaterThan(0);
       expect(zoneStrength(Z, 400, 10)).toBe(0);
       expect(zoneStrength(Z, 400, Z.top - 4)).toBe(0);
@@ -208,14 +221,23 @@ describe("field layout", () => {
       expect(shade(0, 0, true, st({ f: 1 }), 0, 1)).toBe(SIGNAL);
       expect(shade(0, 0, true, st({ f: 1 }), 0, 0.3)).toBe(15); // calm: no food ring, only the plain outline
     });
-    it("head solid, food half filled, body dense, all in Bayer order", () => {
+    it("head solid, fruit ground clear, body dense and tapered, route crumbs", () => {
       expect(shade(7, 7, false, st({ h: 1 }), 0, 1)).toBe(SIGNAL);
       expect(shade(1, 1, false, st({ h: 0.5 }), 0, 1)).toBe(SIGNAL);
-      expect(shade(0, 0, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL);
-      expect(shade(1, 0, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL); // 0.508 < 0.55
-      expect(shade(1, 1, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL); // 16.5/64 < 0.55
-      expect(shade(0, 1, false, st({ f: 1 }), 0, 1)).toBe(0); // 0.758 > 0.55
+      expect(shade(0, 1, false, st({ h: 0.1 }), 0, 1)).toBe(SIGNAL); // solid: every pixel
+      // The food tile is clear: the fruit sprite (overlay) is drawn there.
+      expect(shade(0, 0, false, st({ f: 1 }), 0, 1)).toBe(0);
+      expect(shade(1, 1, false, st({ f: 0.61 }), 16 / 64, 1)).toBe(0);
       expect(shade(0, 1, false, st({ b: 1 }), 0, 1)).toBe(100); // 0.758 < 0.85
+      // Taper: the tail tile (b 0.5) is a bead of radius 0.58; the front fills its tile.
+      expect(shade(0, 0, false, st({ b: 0.5 }), 0, 1, false, 0.5)).toBe(100);
+      expect(shade(0, 0, false, st({ b: 0.5 }), 0, 1, false, 0.7)).toBe(0);
+      expect(shade(0, 0, false, st({ b: 1 }), 0, 1, false, 2)).toBe(100);
+      // Route tiles (food 0.3): a crumb at the centre only, a plain outline.
+      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 1, false, 0.2)).toBe(100);
+      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 1, false, 0.3)).toBe(0);
+      expect(shade(0, 0, false, st({ f: 0.04 }), 0, 1, false, 0)).toBe(0);
+      expect(shade(0, 1, true, st({ f: 0.3 }), 0, 1)).toBe(50);
       expect(shade(1, 0, false, st({ b: 0.4 }), 0, 1)).toBe(0); // 0.508 > 0.49
       expect(shade(1, 0, false, st({ b: 0.5 }), 0, 1)).toBe(100); // 0.508 < 0.55
     });
@@ -225,11 +247,10 @@ describe("field layout", () => {
       expect(shade(0, 0, false, st({ b: 1 }), 0, 0.6)).toBe(100);
       expect(shade(1, 0, false, st({ h: 1 }), 0, 0.375)).toBe(0); // v = 0.5 < 0.508
       expect(shade(1, 1, false, st({ h: 1 }), 0, 0.375)).toBe(SIGNAL); // 0.258 < 0.5
-      // Food: (0.25 + 0.3 f) v. At f = 0.5, v = 1 the level is 0.4; at f = 1, v = 0.5 it is 0.275.
-      expect(shade(1, 0, false, st({ f: 0.5 }), 0, 1)).toBe(0); // 0.508 > 0.4
-      expect(shade(1, 1, false, st({ f: 0.5 }), 0, 1)).toBe(SIGNAL); // 0.258 < 0.4
-      expect(shade(1, 0, false, st({ f: 1 }), 0, 0.375)).toBe(0); // 0.508 > 0.275
-      expect(shade(1, 1, false, st({ f: 1 }), 0, 0.375)).toBe(SIGNAL); // 0.258 < 0.275
+      // Route crumbs only where v > 0.5; the food ring only there too.
+      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 0.3, false, 0)).toBe(0); // v < 0.5
+      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 0.4, false, 0)).toBe(100);
+      expect(shade(0, 0, true, st({ f: 1 }), 0, 0.3)).not.toBe(SIGNAL);
     });
     it("glow and quilt fill only in the zone", () => {
       expect(shade(0, 0, false, st({ g: 1 }), 0, 1)).toBe(70);
@@ -268,12 +289,16 @@ describe("still frame", () => {
     expect(steps).toBe(80);
     expect(body.filter((v) => v > 0).length).toBeGreaterThanOrEqual(5);
     expect(head.filter((v) => v > 0)).toEqual(new Float32Array([1]));
-    expect(food.filter((v) => v > 0)).toEqual(new Float32Array([1]));
-    expect(head.findIndex((v) => v > 0)).not.toBe(food.findIndex((v) => v > 0));
+    // One food tile (1) and the planned route to it (0.3 each).
+    expect(food.filter((v) => v > 0.6)).toEqual(new Float32Array([1]));
+    const route = food.filter((v) => v > 0 && v < 0.6);
+    expect(route.length).toBeGreaterThan(0);
+    for (const v of route) expect(v).toBeCloseTo(0.3, 6);
+    expect(head.findIndex((v) => v > 0)).not.toBe(food.findIndex((v) => v > 0.6));
     const mask = stillMask(L, idMap(L, tilePolys(tiles)), body, head, food);
     const kinds = new Set(mask);
     for (const k of [0, SIGNAL, 100, 40]) expect(kinds.has(k)).toBe(true);
-    expect([...kinds].every((k) => k <= SIGNAL)).toBe(true);
+    expect([...kinds].every((k) => k <= SHINE)).toBe(true);
     const tiny = fieldLayout(60, 60, 50, 0);
     expect(playStill(tiny, tiles, adj, 10).steps).toBe(0);
   });

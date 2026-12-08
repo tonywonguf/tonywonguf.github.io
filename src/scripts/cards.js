@@ -51,8 +51,27 @@ function roundedRect(w, h, r) {
 const plateVS = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 // The plate: a soft glare under the pointer, a sheen band that crosses the plate with the
 // tilt, and a thin bright rim on the edges that face the light. The light turns with the tilt.
+// Cosmos foil (method after Hugo Duprez, Sprite Fusion): three sheets of small pixel shapes
+// at three depths. A tilt moves the sheets 0, 2.5 and 5 CSS px (parallax), and the tilt
+// angle picks one palette colour per shape, so the foil changes colour as the card turns.
+// A few shapes are sparkles that light up at their own tilt angle.
 const plateFS = `uniform vec3 uBase; uniform vec3 uGlareColor; uniform vec2 uGlare; uniform vec2 uTilt; uniform float uHover;
-uniform vec2 uHalf; uniform float uR; varying vec2 vP;
+uniform vec2 uHalf; uniform float uR; uniform float uUnit; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; varying vec2 vP;
+float h21(vec2 p, float s){ p = fract(p * vec2(0.1031, 0.1030) + s); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// One sheet: cells of 5 x 5 pixels (2 CSS px each); about one cell in twelve has a shape.
+// Returns (lit, shape hash, sparkle).
+vec3 sheet(vec2 px, float k){
+  vec2 cell = floor(px / 10.0);
+  float h = h21(cell, k * 0.37 + 0.11);
+  if (h > 0.08) return vec3(0.0);
+  vec2 q = abs(floor(mod(px, 10.0) / 2.0) - 2.0);
+  float g = fract(h * 71.3);
+  float lit = g < 0.5 ? float(q.x + q.y < 0.5)
+    : g < 0.8 ? float(q.x + q.y < 1.5 && min(q.x, q.y) < 0.5)
+    : float(q.x == q.y && q.x < 1.5);
+  float sp = h < 0.012 && k > 1.5 ? smoothstep(0.82, 1.0, 0.5 + 0.5 * sin(h * 900.0 + uTilt.x * 7.0 + uTilt.y * 5.0)) : 0.0;
+  return vec3(lit, h, sp);
+}
 void main(){
   vec2 q = abs(vP) - (uHalf - uR);
   float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uR;
@@ -65,6 +84,19 @@ void main(){
   float s = dot(vP, normalize(vec2(1.0, 0.55))) - (uTilt.x * 0.9 - uTilt.y * 0.5);
   float band = exp(-s * s * 9.0) * (0.025 + 0.06 * uHover);
   vec3 c = mix(uBase, uGlareColor, glare + band);
+  if (inside > 0.03) {
+    vec2 px = vP / uUnit;
+    for (int i = 0; i < 3; i++) {
+      float k = float(i);
+      vec3 f = sheet(px + uTilt * vec2(-1.0, 1.0) * 2.5 * k, k);
+      if (f.x < 0.5) continue;
+      float a = fract(f.y * 13.7 + 0.6 * (uTilt.x * cos(f.y * 40.0) + uTilt.y * sin(f.y * 40.0)));
+      vec3 col = a < 0.34 ? uC0 : a < 0.67 ? uC1 : uC2;
+      float w = (0.07 + 0.035 * k) * (1.0 + 1.6 * uHover) + band * 1.2;
+      c = mix(c, col, min(0.5, w));
+      c = mix(c, uGlareColor, f.z * 0.85);
+    }
+  }
   gl_FragColor = vec4(mix(c, uGlareColor, rim), 1.0);
 }`;
 // A soft shadow under the plate. It grows and moves away when the card lifts.
@@ -173,6 +205,10 @@ export function start(cardEls, { reduced = false } = {}) {
         uHover: { value: 0 },
         uHalf: { value: [1, PLATE_H] },
         uR: { value: R },
+        uUnit: { value: 0.01 },
+        uC0: { value: new Color() },
+        uC1: { value: new Color() },
+        uC2: { value: new Color() },
       },
       vertexShader: plateVS,
       fragmentShader: plateFS,
@@ -245,6 +281,7 @@ export function start(cardEls, { reduced = false } = {}) {
     const line = new Color(css("--line"));
     const content = new Color(css("--content"));
     const accent = new Color(css("--accent"));
+    const signal = new Color(css("--signal"));
     const dark = document.documentElement.dataset.mode === "dark";
     for (const c of cards) {
       c.shadowMat.uniforms.uInk.value.set(dark ? 0x000000 : 0x0b1a24);
@@ -253,6 +290,10 @@ export function start(cardEls, { reduced = false } = {}) {
       c.plateMat.uniforms.uGlareColor.value.copy(dark ? content : new Color(1, 1, 1));
       c.edgeMat.color.copy(line);
       c.pointMat.uniforms.uColor.value.copy(accent);
+      // The foil colours: the season's accent, signal and content.
+      c.plateMat.uniforms.uC0.value.copy(accent);
+      c.plateMat.uniforms.uC1.value.copy(signal);
+      c.plateMat.uniforms.uC2.value.copy(content);
     }
   };
   paint();
@@ -266,6 +307,8 @@ export function start(cardEls, { reduced = false } = {}) {
       c.h = Math.max(1, Math.round(r.height));
       c.out.width = Math.round(c.w * dpr);
       c.out.height = Math.round(c.h * dpr);
+      // Plate units per CSS px: the canvas shows 2 * EXTRA_W plate units across.
+      c.plateMat.uniforms.uUnit.value = (2 * EXTRA_W) / c.w;
       w = Math.max(w, c.w);
       h = Math.max(h, c.h);
     }
