@@ -26,7 +26,6 @@ export const SHINE = 103; // the lighter of surface and content (eye shine, frui
  * @param o.navBottom bottom of the top bar in page px; the field fades out above it
  * @param o.textRight right edge of the hero text in CSS px (desktop calm zone)
  * @param o.colLeft, o.colRight the text column below the hero in CSS px
- * @param o.note the field note box [x0, y0, x1, y1] in page px (calm)
  */
 export function fieldLayout(W, H, heroBottom, band, o = {}) {
   const phone = W < 720;
@@ -48,7 +47,7 @@ export function fieldLayout(W, H, heroBottom, band, o = {}) {
         Math.max(W * 0.44, textRight + 2 * e),
         (o.navBottom ?? 0) + 4 * e, // below the top fade, so the fruit is never cut
         W - 16,
-        Math.min(heroBottom, H, o.note ? o.note[1] - e : Infinity) - 16,
+        Math.min(heroBottom, H) - 16,
       ];
   return {
     W,
@@ -67,7 +66,6 @@ export function fieldLayout(W, H, heroBottom, band, o = {}) {
     colRight: o.colRight ?? W,
     band: band ?? 0,
     bandEnd: o.bandEnd ?? heroBottom - 12,
-    note: o.note ?? null,
   };
 }
 
@@ -100,7 +98,6 @@ export const smooth = (a, b, x) => {
  */
 export function zones(L, scroll = 0) {
   const c = L.cell;
-  const n = L.note;
   return {
     phone: L.phone ? 1 : 0,
     hero: (L.heroBottom - scroll) / c,
@@ -110,15 +107,6 @@ export function zones(L, scroll = 0) {
     colR: L.colRight / c,
     band0: (L.band - scroll) / c,
     band1: (L.bandEnd - scroll) / c,
-    // The note box with 10 px of air; off screen when there is no note.
-    note: n
-      ? [
-          (n[0] - 10) / c,
-          (n[1] - 10 - scroll) / c,
-          (n[2] + 10) / c,
-          (n[3] + 10 - scroll) / c,
-        ]
-      : [-9, -9, -8, -8],
   };
 }
 
@@ -126,7 +114,7 @@ export function zones(L, scroll = 0) {
  * Field strength in [0, 1] at canvas pixel (sx, sy).
  * Desktop: full in the hero right of the text, zero behind the text; below the hero only in
  * the right margin, and at most 0.5. Phone: only in the snake band of the hero.
- * Always zero behind the top bar and the field note.
+ * Always zero behind the top bar.
  */
 export function zoneStrength(Z, sx, sy) {
   const below = smooth(Z.hero - 30, Z.hero + 2, sy);
@@ -142,15 +130,7 @@ export function zoneStrength(Z, sx, sy) {
     const side = smooth(Z.colR + 6, Z.colR + 16, sx);
     z = Math.max(hero, below * side * 0.5);
   }
-  // Zero inside the note box; outside it, the field comes back over 8 px, so the box has no
-  // hard straight edge (the outlines dissolve in Bayer order).
-  const [n0, n1, n2, n3] = Z.note;
-  const note =
-    smooth(n0 - 8, n0, sx) *
-    (1 - smooth(n2, n2 + 8, sx)) *
-    smooth(n1 - 8, n1, sy) *
-    (1 - smooth(n3, n3 + 8, sy));
-  return z * (1 - note) * smooth(Z.top - 4, Z.top + 24, sy);
+  return z * smooth(Z.top - 4, Z.top + 24, sy);
 }
 
 /** The quiet fill level of an empty tile: one of four ordered patterns (or none). */

@@ -94,17 +94,20 @@ describe("field layout", () => {
     expect(toScreen(P, [0, 0])[0]).toBeCloseTo(195);
     expect(toScreen(P, [0, 0])[1]).toBeCloseTo(844 * 0.3);
   });
-  it("desktop snake box: right of the text, below the top bar, above the note", () => {
+  it("desktop snake box: right of the text, below the top bar, down to the hero bottom", () => {
+    // Pass 6: no field note, so an old note option has no effect.
     const B = fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] });
-    // Two edge units right of the text, four below the top bar, one above the note.
+    // Two edge units right of the text, four below the top bar, 16 px above the hero bottom.
     const e = 1440 / 107;
-    expect(B.box).toEqual([700 + 2 * e, 80 + 4 * e, 1440 - 16, 630 - e - 16]);
+    expect(B.box).toEqual([700 + 2 * e, 80 + 4 * e, 1440 - 16, 760 - 16]);
+    expect(B.note).toBeUndefined();
     expect(inBox(B, toUnits(B, [1100, 300]))).toBe(true);
     expect(inBox(B, toUnits(B, [725, 300]))).toBe(false); // left edge 727
     expect(inBox(B, toUnits(B, [729, 300]))).toBe(true);
     expect(inBox(B, toUnits(B, [1100, 132]))).toBe(false); // top edge 134
     expect(inBox(B, toUnits(B, [1100, 136]))).toBe(true);
-    expect(inBox(B, toUnits(B, [1100, 601]))).toBe(false); // bottom edge 600.5
+    expect(inBox(B, toUnits(B, [1100, 660]))).toBe(true); // the old note area
+    expect(inBox(B, toUnits(B, [1100, 746]))).toBe(false); // bottom edge 744
     expect(inBox(B, toUnits(B, [1430, 300]))).toBe(false);
     expect(inBox(B, toUnits(B, [1410, 300]))).toBe(true);
     // A narrow text column: the box starts at 44 % of the width.
@@ -136,9 +139,7 @@ describe("field layout", () => {
       colR: 1328 / 3,
       band0: -100,
       band1: (748 - 300) / 3,
-      note: [1030 / 3, 320 / 3, 1340 / 3, 410 / 3],
     });
-    expect(zones(D).note).toEqual([-9, -9, -8, -8]);
     expect(zones(P).phone).toBe(1);
   });
   describe("zone strength", () => {
@@ -164,22 +165,13 @@ describe("field layout", () => {
       expect(zoneStrength(Z, 300, Z.hero - 30)).toBe(1);
       expect(zoneStrength(Z, 400, Z.hero + 2)).toBe(0);
     });
-    it("calm behind the field note and the top bar", () => {
+    it("calm behind the top bar; the field fills the old note area (pass 6)", () => {
       expect(zoneStrength(Z, 300, 200)).toBe(1);
-      expect(zoneStrength(Z, 1100 / 3, 660 / 3)).toBe(0);
-      expect(zoneStrength(Z, 1030 / 3 - 9, 220)).toBe(1);
-      expect(zoneStrength(Z, 1340 / 3 + 0.5, 200)).toBeGreaterThan(0.9);
-      expect(zoneStrength(Z, 1100 / 3, 320 / 3 - 0.5)).toBeGreaterThan(0.9);
-      // A soft edge outside the note box (cells 1030/3..1340/3 x 620/3..710/3): half the
-      // strength 4 cells out, none at the box edge, full 8 cells out.
-      expect(zoneStrength(Z, 1100 / 3, 620 / 3 - 9)).toBeGreaterThan(0.9);
-      expect(zoneStrength(Z, 1100 / 3, 620 / 3 - 4)).toBeCloseTo(0.5 * zoneStrength(Z, 1100 / 3, 620 / 3 - 9), 6);
-      expect(zoneStrength(Z, 1100 / 3, 620 / 3)).toBe(0);
-      expect(zoneStrength(Z, 1030 / 3 - 4, 660 / 3)).toBeCloseTo(0.5, 6);
-      expect(zoneStrength(Z, 1030 / 3, 660 / 3)).toBe(0);
-      expect(zoneStrength(Z, 1340 / 3 + 4, 660 / 3)).toBeCloseTo(0.5, 6);
-      expect(zoneStrength(Z, 1340 / 3 + 9, 660 / 3)).toBe(1);
-      expect(zoneStrength(Z, 1100 / 3, 710 / 3 + 0.5)).toBeGreaterThan(0);
+      // Where the field note was (page px 1040..1330 x 630..700): full field now.
+      expect(zoneStrength(Z, 1100 / 3, 660 / 3)).toBe(1);
+      expect(zoneStrength(Z, 1030 / 3, 660 / 3)).toBe(1);
+      expect(zoneStrength(Z, 1340 / 3 + 4, 660 / 3)).toBe(1);
+      expect(Z.note).toBeUndefined();
       expect(zoneStrength(Z, 400, 10)).toBe(0);
       expect(zoneStrength(Z, 400, Z.top - 4)).toBe(0);
       expect(zoneStrength(Z, 400, Z.top + 10)).toBeCloseTo(0.5, 6);
@@ -196,7 +188,7 @@ describe("field layout", () => {
       expect(zoneStrength(Zp, 60, 760 / 3 + 2)).toBeCloseTo(0.85, 6);
       expect(zoneStrength(Zp, 60, 760 / 3 + 12)).toBeCloseTo(0.425, 6);
       expect(zoneStrength(Zp, 60, 760 / 3 + 22)).toBe(0);
-      expect(zoneStrength(Zp, 60, 1200 / 3)).toBe(0); // the field note and the work
+      expect(zoneStrength(Zp, 60, 1200 / 3)).toBe(0); // the work
     });
   });
   it("quilt: four ordered fill levels, by tile id", () => {

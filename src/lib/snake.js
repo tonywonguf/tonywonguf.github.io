@@ -24,7 +24,9 @@ export class Snake {
   /**
    * @param {number[][]} adj neighbour lists (local indices)
    * @param {object} o options: seed, startLen (>= 3), maxLen, growAt (foods at max
-   *   length before the shrink phase), weight(i) (food spawn weight, default 1)
+   *   length before the shrink phase), weight(i) (food spawn weight, default 1),
+   *   far (the share of the reachable tiles, farthest from the head, that can get food;
+   *   default 0.3; 1 means any reachable tile)
    */
   constructor(adj, o = {}) {
     if (!adj.length) throw new Error("empty graph");
@@ -35,6 +37,7 @@ export class Snake {
     this.maxLen = Math.max(this.startLen, Math.min(o.maxLen ?? 40, this.n - 2));
     this.growAt = o.growAt ?? 6;
     this.weight = o.weight ?? (() => 1);
+    this.far = Math.min(1, Math.max(0, o.far ?? 0.3));
     this.occ = new Uint8Array(this.n);
     this.mark = new Int32Array(this.n);
     this.dist = new Int32Array(this.n);
@@ -78,20 +81,35 @@ export class Snake {
     return this.body[this.body.length - 1];
   }
 
-  /** Put food on a free tile, chosen by weight. Returns the tile or -1. */
+  /**
+   * Put food on a free tile, chosen by weight. Returns the tile or -1.
+   * Far first: among the free tiles that the head can reach, only the farthest share
+   * (this.far, by path distance from the head) can get the food, so the snake travels a
+   * long way. When no reachable tile has weight, any free tile with weight can.
+   */
   spawnFood() {
+    const w = (i) => (this.occ[i] ? 0 : this.weight(i));
+    this.#bfs(this.head, this.occ);
+    const st = this.stamp;
+    let pool = [];
+    for (let i = 0; i < this.n; i++) if (this.mark[i] === st && i !== this.head && w(i) > 0) pool.push(i);
+    if (pool.length) {
+      pool.sort((a, b) => this.dist[b] - this.dist[a] || a - b);
+      pool = pool.slice(0, Math.max(1, Math.ceil(pool.length * this.far)));
+    } else {
+      for (let i = 0; i < this.n; i++) if (w(i) > 0) pool.push(i);
+    }
     let total = 0;
-    for (let i = 0; i < this.n; i++) if (!this.occ[i]) total += this.weight(i);
+    for (const i of pool) total += w(i);
     if (total <= 0) {
       this.food = -1;
       return -1;
     }
     let r = this.random() * total;
     let pick = -1;
-    for (let i = 0; i < this.n; i++) {
-      if (this.occ[i]) continue;
+    for (const i of pool) {
       pick = i;
-      r -= this.weight(i);
+      r -= w(i);
       if (r < 0) break;
     }
     this.food = pick;

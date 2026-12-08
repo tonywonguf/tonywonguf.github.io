@@ -24,6 +24,9 @@ export const WINDOW = { hx: 0.84, cy: -0.02, hy: 0.34 };
 export const TONE_LO = 0.62;
 export const TONE_HI = 0.9;
 export const isTone = (w) => w >= TONE_LO && w <= TONE_HI;
+// Pass 6: more and larger marks on the cards, so each picture reads in one glance.
+export const CARD_POINTS = 1400; // marks per card
+export const POINT_SIZE = 3.4; // CSS px of a mark at weight 0.5 before the size spread
 
 const clampX = (x) => Math.max(-WINDOW.hx, Math.min(WINDOW.hx, x));
 const clampY = (y) => Math.max(WINDOW.cy - WINDOW.hy, Math.min(WINDOW.cy + WINDOW.hy, y));

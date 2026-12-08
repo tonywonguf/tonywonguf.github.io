@@ -1,6 +1,7 @@
 // Season, mode and token logic. Used by the build, the head script and the review page.
 
 import { contrast, distance, luminance, mix, oklch, oklchFit } from "./color.js";
+import { cardVars } from "./cardcolors.js";
 
 export const SEASONS = ["winter", "spring", "summer", "autumn"];
 export const MODES = ["light", "dark"];
@@ -58,7 +59,7 @@ export function paletteCss(palettes) {
     for (const m of MODES) {
       const t = palettes[s]?.[m];
       if (!t) throw new Error(`missing palette ${s}/${m}`);
-      out.push(`html[data-season="${s}"][data-mode="${m}"]{${cssVars(t)};color-scheme:${m}}`);
+      out.push(`html[data-season="${s}"][data-mode="${m}"]{${cssVars(t)};${cardVars(t)};color-scheme:${m}}`);
     }
   return out.join("\n");
 }

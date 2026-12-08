@@ -569,7 +569,7 @@ describe("golden pictures", () => {
     const adj = buildGraph(tiles).adj;
     const g = playStill(L, tiles, adj, 80, 3);
     const m = stillMask(L, idMap(L, tilePolys(tiles)), g.body, g.head, g.food, { ...g, centers: tiles.map(tileCenter), season: "spring" });
-    expect(sha(Buffer.from(m).toString("base64"))).toBe("e1c5c205a0e63414");
+    expect(sha(Buffer.from(m).toString("base64"))).toBe("5cd7cb6d9c1c4a34");
   });
 });
 
@@ -579,7 +579,7 @@ describe("food: inside its tile, in the visible field, reachable", () => {
   const adjAll = buildGraph(tiles).adj;
   const centersAll = tiles.map(tileCenter);
   const screens = [
-    ["desktop", fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] })],
+    ["desktop", fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80 })],
     ["wide", fieldLayout(1920, 1080, 900, 0, { textRight: 900, navBottom: 80 })],
     ["phone", fieldLayout(390, 844, 700, 0)],
   ];

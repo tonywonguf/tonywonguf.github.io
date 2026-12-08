@@ -37,7 +37,7 @@ const svgDots = (w: any, i: number) =>
   visualPoints(w.visual.type, 140, i + 1)
     .map(
       ([x, y, , k]) =>
-        `<circle${isTone(k) ? ' class="t"' : ""} cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="${(0.7 + 0.9 * k).toFixed(2)}" fill-opacity="${(isTone(k) ? 1 : 0.3 + 0.7 * k).toFixed(2)}"/>`,
+        `<circle${isTone(k) ? ' class="t"' : ""} cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="${(1.1 + 1.1 * k).toFixed(2)}" fill-opacity="${(isTone(k) ? 1 : 0.55 + 0.45 * k).toFixed(2)}"/>`,
     )
     .join("");
 const vbH = (PLATE_H * 100).toFixed(1);
@@ -76,7 +76,8 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
     <section class="hero wrap" aria-labelledby="name">
       <div class="hero-text">
         <h1 id="name">{site.name}</h1>
-        <p class="line">{variant.hero}</p>
+        {/* One sentence per line: each sentence is a block span; the space keeps the text one string. */}
+        <p class="line">{variant.hero.split(/(?<=\.)\s+/).map((t: string, i: number) => <>{i > 0 && " "}<span>{t}</span></>)}</p>
         {subline && <p class="sub">{subline}</p>}
         <p class="role">{site.role} in {site.location}</p>
         <div class="actions">
@@ -88,9 +89,6 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
           <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
         </div>
       </div>
-      <p class="field-note">
-        Behind this page, an engine plays snake on Spectre tiles, an aperiodic monotile. It never dies.
-      </p>
     </section>
 
     <section id="work" class="work wrap" aria-labelledby="work-h">

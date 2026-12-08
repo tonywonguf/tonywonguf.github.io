@@ -169,9 +169,9 @@ describe("snake engine", () => {
     expect(firstPick).toBeGreaterThan(0);
   });
 
-  it("food is spread evenly over the free tiles", () => {
+  it("with far = 1, food is spread evenly over the free tiles", () => {
     const ring = Array.from({ length: 8 }, (_, i) => [(i + 7) % 8, (i + 1) % 8]);
-    const s = new Snake(ring, { seed: 3, startLen: 3 });
+    const s = new Snake(ring, { seed: 3, startLen: 3, far: 1 });
     const counts = new Map();
     for (let k = 0; k < 5000; k++) {
       const f = s.spawnFood();
@@ -183,6 +183,89 @@ describe("snake engine", () => {
       expect(c).toBeGreaterThan(800);
       expect(c).toBeLessThan(1200);
     }
+  });
+
+  // Pass 6: food spawns far from the head, so the visitor sees the snake travel.
+  const bfsFrom = (g) => {
+    const d = new Array(g.n).fill(-1);
+    d[g.head] = 0;
+    const q = [g.head];
+    while (q.length) {
+      const u = q.shift();
+      for (const v of g.adj[u]) if (d[v] < 0 && !g.occ[v]) { d[v] = d[u] + 1; q.push(v); }
+    }
+    return d;
+  };
+  it("food spawns far: the median spawn is beyond 60 % of the farthest reachable tile", () => {
+    const ratios = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = new Snake(region.adj, { seed, startLen: 5, maxLen: 12 });
+      for (let k = 0; k < 400; k++) {
+        const before = g.food;
+        g.step();
+        if (g.food >= 0 && g.food !== before) {
+          const d = bfsFrom(g);
+          const max = Math.max(...d);
+          expect(g.occ[g.food]).toBe(0); // free
+          expect(d[g.food]).toBeGreaterThan(0); // reachable now
+          ratios.push(d[g.food] / max);
+        }
+      }
+    }
+    ratios.sort((a, b) => a - b);
+    expect(ratios.length).toBeGreaterThan(100);
+    expect(ratios[Math.floor(ratios.length / 2)]).toBeGreaterThan(0.6);
+    // The old rule (far = 1) is much closer on the same seeds: the change is real.
+    const old = [];
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = new Snake(region.adj, { seed, startLen: 5, maxLen: 12, far: 1 });
+      const d = bfsFrom(g);
+      old.push(d[g.food] / Math.max(...d));
+    }
+    old.sort((a, b) => a - b);
+    expect(old[5]).toBeLessThan(ratios[Math.floor(ratios.length / 2)]);
+  });
+  it("far spawn keeps the weight rule, is the same for the same seed, and never kills", () => {
+    const right = (i) => (tileCenter(tiles[region.nodes[i]])[0] > 20 ? 1 : 0);
+    const a = new Snake(region.adj, { seed: 9, weight: right });
+    const b = new Snake(region.adj, { seed: 9, weight: right });
+    for (let k = 0; k < 3000; k++) {
+      const ma = a.step();
+      const mb = b.step();
+      expect(ma.to).toBe(mb.to);
+      if (a.food >= 0) expect(right(a.food)).toBe(1);
+      expect(a.reachesTail(a.body)).toBe(true);
+    }
+    expect(a.eaten).toBeGreaterThan(10);
+  });
+  it("falls back to any tile with weight when no reachable tile has weight", () => {
+    // A ring 0..5 and a separate pair 6-7: the snake lives on the ring.
+    const adj = [[5, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 0], [7], [6]];
+    const g = new Snake(adj, { seed: 2, startLen: 3, weight: (i) => (i >= 6 ? 1 : 0) });
+    expect(g.body.every((v) => v < 6)).toBe(true);
+    expect([6, 7]).toContain(g.food);
+    const none = new Snake(adj, { seed: 2, startLen: 3, weight: () => 0 });
+    expect(none.food).toBe(-1);
+  });
+  it("the far share is clamped to 0 .. 1", () => {
+    expect(new Snake(region.adj, { seed: 1, far: 5 }).far).toBe(1);
+    expect(new Snake(region.adj, { seed: 1, far: -1 }).far).toBe(0);
+    expect(new Snake(region.adj, { seed: 1 }).far).toBe(0.3);
+    // far = 0 still gives food: the single farthest tile.
+    expect(new Snake(region.adj, { seed: 1, far: 0 }).food).toBeGreaterThanOrEqual(0);
+  });
+
+  it("far = 0 picks the farthest tile, the lowest index on a tie", () => {
+    let ties = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = new Snake(region.adj, { seed, startLen: 5, far: 0 });
+      const d = bfsFrom(g);
+      const max = Math.max(...d);
+      const at = d.map((v, i) => (v === max ? i : -1)).filter((i) => i >= 0);
+      if (at.length > 1) ties++;
+      expect(g.food).toBe(at[0]);
+    }
+    expect(ties).toBeGreaterThan(0); // the tie rule was really tested
   });
 
   it("chases food on tile 0 too", () => {

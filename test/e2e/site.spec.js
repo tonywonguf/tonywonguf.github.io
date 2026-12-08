@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import sharp from "sharp";
+import { cardFails, cardColors } from "../../src/lib/cardcolors.js";
+import { contrast, rgbToHex } from "../../src/lib/color.js";
 
 const palettes = JSON.parse(readFileSync("src/content/palettes.json", "utf8"));
 const site = JSON.parse(readFileSync("src/content/site.json", "utf8"));
@@ -442,7 +444,7 @@ test.describe("field (G2, G9)", () => {
     await page.goto("/?gl=1");
     await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
     await page.waitForTimeout(800);
-    const hero = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note");
+    const hero = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *");
     expect(hero.all).toBeGreaterThan(5000);
     expect(hero.on).toBe(0);
     expect(hero.total).toBeGreaterThan(5000); // the field is on the right
@@ -530,7 +532,7 @@ test.describe("field (G2, G9)", () => {
           const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
           let total = 0;
           for (let i = 3; i < d.length; i += 4) if (d[i]) total++;
-          const boxes = [...document.querySelectorAll(".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note, header.top a")].map((e) => {
+          const boxes = [...document.querySelectorAll(".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, header.top a")].map((e) => {
             const r = document.createRange();
             r.selectNodeContents(e);
             return r.getBoundingClientRect();
@@ -572,7 +574,7 @@ test.describe("field (G2, G9)", () => {
     await page.goto("/?gl=1");
     await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
     await page.waitForTimeout(800);
-    const text = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note");
+    const text = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *");
     expect(text.on).toBe(0);
     expect(text.total).toBeGreaterThan(500);
     expect(await page.evaluate(() => document.getElementById("field").__field.snake)).not.toBeNull();
@@ -622,6 +624,89 @@ test.describe("field (G2, G9)", () => {
     expect(a).toBe(b);
     await expect(page.locator(".card.gl")).toHaveCount(0);
     expect(urls.some((u) => /cards\./.test(u))).toBe(false);
+  });
+});
+
+// Pass 6: the cards are measured in all 8 palette and mode combinations: the card vars
+// pass the gates, and in the drawn pixels the face stands out from the page and the
+// subject marks stand out from the face. The screenshots are kept with the test results.
+test.describe("cards: contrast in all 8 combinations (pass 6)", () => {
+  for (const season of ["spring", "summer", "autumn", "winter"])
+    for (const mode of ["dark", "light"])
+      test(`cards: ${season} ${mode}`, async ({ browser }, info) => {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: mode });
+        const page = await ctx.newPage();
+        const errs = watchErrors(page);
+        await page.goto(`/?gl=1&season=${season}`);
+        await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+        await page.locator("#work").scrollIntoViewIfNeeded();
+        await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+        await page.waitForTimeout(2500);
+        const t = palettes[season][mode];
+        // The CSS vars are the measured card colors.
+        const vars = await page.evaluate(() => {
+          const cs = getComputedStyle(document.documentElement);
+          const g = (n) => cs.getPropertyValue(n).trim();
+          return { face: g("--card-face"), band: g("--card-band"), frame: g("--card-frame"), subject: g("--card-subject"), second: g("--card-second"), text: g("--card-text"), textMuted: g("--card-text-muted") };
+        });
+        expect(vars).toEqual(cardColors(t));
+        expect(cardFails(t, vars)).toEqual([]);
+        // The drawn pixels of the first card: the most common color of the window is the face.
+        const plate = await page.locator(".card .plate").first().boundingBox();
+        const shot = await page.screenshot({ clip: { x: plate.x - 24, y: plate.y - 24, width: plate.width + 48, height: plate.height + 48 } });
+        await info.attach(`cards-${season}-${mode}`, { body: shot, contentType: "image/png" });
+        const { data, info: im } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const px = (x, y) => { const i = (y * im.width + x) * 3; return rgbToHex([data[i], data[i + 1], data[i + 2]]); };
+        const page0 = px(4, 4);
+        const counts = new Map();
+        const x0 = Math.round(24 + plate.width * 0.1), x1 = Math.round(24 + plate.width * 0.9);
+        const y0 = Math.round(24 + plate.height * 0.3), y1 = Math.round(24 + plate.height * 0.7);
+        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const c = px(x, y); counts.set(c, (counts.get(c) ?? 0) + 1); }
+        const face = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+        expect(contrast(face, page0)).toBeGreaterThanOrEqual(1.25);
+        // Subject marks: enough window pixels at 3:1 or more against the face.
+        let marks = 0, total = 0;
+        for (const [c, n] of counts) { total += n; if (contrast(c, face) >= 3) marks += n; }
+        expect(marks / total).toBeGreaterThan(0.03);
+        expect(errs).toEqual([]);
+        await ctx.close();
+      });
+});
+
+test.describe("hero (pass 6)", () => {
+  test("no field note: the box and its text are gone", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".field-note")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText("Behind this page");
+  });
+  test("the hero line: one sentence per line, and it fits at 320 px", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto("/");
+    await expect(page.locator(".line")).toHaveText(main.hero);
+    // Tony's words keep their case: the rendered text starts with a lowercase "y"
+    // (innerText follows text-transform), and no style changes the case.
+    const shown = await page.evaluate(() => {
+      const l = document.querySelector(".line");
+      const cs = getComputedStyle(l);
+      return { text: l.innerText.trim(), tt: cs.textTransform, first: getComputedStyle(l.firstElementChild, "::first-letter").textTransform };
+    });
+    expect(shown.text.startsWith("y")).toBe(true);
+    expect(main.hero.startsWith("yapper")).toBe(true);
+    expect(shown.tt).toBe("none");
+    expect(shown.first).toBe("none");
+    await expect(page.locator(".line > span")).toHaveCount(main.hero.split(/(?<=\.)\s+/).length);
+    const r = await page.evaluate(() => {
+      const l = document.querySelector(".line");
+      const b = l.getBoundingClientRect();
+      const spans = [...l.children].map((e) => e.getBoundingClientRect());
+      return { sw: document.documentElement.scrollWidth, right: b.right, over: l.scrollWidth - l.clientWidth, tops: spans.map((s) => s.top), maxRight: Math.max(...spans.map((s) => s.right)) };
+    });
+    expect(r.sw).toBeLessThanOrEqual(320);
+    expect(r.over).toBeLessThanOrEqual(0);
+    expect(r.maxRight).toBeLessThanOrEqual(320);
+    expect(r.tops[1]).toBeGreaterThan(r.tops[0]); // the second sentence starts a new line
+    await ctx.close();
   });
 });
 

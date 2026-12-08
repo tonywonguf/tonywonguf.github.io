@@ -57,7 +57,7 @@ precision highp float; precision highp int;
 uniform sampler2D uId; uniform sampler2D uState;
 uniform ivec2 uOff; uniform vec2 uCanvas;
 uniform float uPhone; uniform float uHero; uniform float uTop; uniform float uTextR;
-uniform float uColL; uniform float uColR; uniform float uBand0; uniform float uBand1; uniform vec4 uNote;
+uniform float uColL; uniform float uColR; uniform float uBand0; uniform float uBand1;
 uniform vec3 uAccent; uniform vec3 uSignal; uniform vec3 uInk; uniform vec3 uShine;
 uniform sampler2D uCenter; uniform sampler2D uFruit; uniform float uS;
 uniform vec4 uFace; uniform vec4 uFace2; uniform float uFaceOn; uniform vec3 uEat; uniform vec3 uFood; uniform int uFoodId;
@@ -76,9 +76,7 @@ float zone(vec2 p){
     float side = smoothstep(uColR + 6.0, uColR + 16.0, p.x);
     z = max(hero, below * side * 0.5);
   }
-  float note = smoothstep(uNote.x - 8.0, uNote.x, p.x) * (1.0 - smoothstep(uNote.z, uNote.z + 8.0, p.x))
-    * smoothstep(uNote.y - 8.0, uNote.y, p.y) * (1.0 - smoothstep(uNote.w, uNote.w + 8.0, p.y));
-  return z * (1.0 - note) * smoothstep(uTop - 4.0, uTop + 24.0, p.y);
+  return z * smoothstep(uTop - 4.0, uTop + 24.0, p.y);
 }
 float quilt(int k){ int i = (k * 73 + 41) % 5; return i == 2 ? 4.0 / 64.0 : i == 3 ? 8.0 / 64.0 : i == 4 ? 16.0 / 64.0 : 0.0; }
 // Mirrors overlay(): -1 none, 100 accent, 101 signal, 102 ink, 103 shine.
@@ -312,7 +310,7 @@ async function startStill(canvas) {
 }
 
 // Page positions (page px) that place the snake and fade the field: the hero bottom, the
-// phone band (below the actions, above the field note) and the bottom of the top bar.
+// phone band (below the actions) and the bottom of the top bar.
 function pageMarks(H) {
   const y = (sel, edge, dflt) => {
     const el = document.querySelector(sel);
@@ -337,12 +335,6 @@ function pageMarks(H) {
     ? getComputedStyle(document.querySelector("main .work"))
     : null;
   const pad = cs ? parseFloat(cs.paddingLeft) || 0 : 0;
-  const n = rect(".field-note");
-  const nv =
-    n &&
-    n.width > 0 &&
-    getComputedStyle(document.querySelector(".field-note")).position ===
-      "absolute";
   return {
     heroBottom: y(".hero", "bottom", H),
     band: actions + 24,
@@ -351,7 +343,6 @@ function pageMarks(H) {
     textRight: textRight || innerWidth * 0.5,
     colLeft: col.left + pad,
     colRight: col.right - pad,
-    note: nv ? [n.left, n.top + scrollY, n.right, n.bottom + scrollY] : null,
   };
 }
 
@@ -477,7 +468,6 @@ export async function start(canvas, { reduced = false } = {}) {
     colR: U(pMain, "uColR"),
     band0: U(pMain, "uBand0"),
     band1: U(pMain, "uBand1"),
-    note: U(pMain, "uNote"),
     accent: U(pMain, "uAccent"),
     signal: U(pMain, "uSignal"),
     ink: U(pMain, "uInk"),
@@ -763,7 +753,6 @@ export async function start(canvas, { reduced = false } = {}) {
     gl.uniform1f(u.colR, Z.colR);
     gl.uniform1f(u.band0, Z.band0);
     gl.uniform1f(u.band1, Z.band1);
-    gl.uniform4fv(u.note, Z.note);
     gl.uniform3fv(u.accent, colors.accent);
     gl.uniform3fv(u.signal, colors.signal);
     gl.uniform3fv(u.ink, colors.ink);
