@@ -85,9 +85,11 @@ The pond comes from the repository `tonywonguf/koi-grain` (see its `docs/pond.md
 - `dist/pond/pond-loader.js` and `dist/pond/koi-pond.js` to `public/pond/`
 - `web/koi/` to `public/pond/koi/` (the sheets, `koi.json` and the license files)
 
-`src/scripts/boot.js` imports the loader and calls `lazyPond` with the page tokens (`palette: "css"`), the mode, the dither cell of the field (3 px) and a rim width (`rim: 0.11`). The pond loads only when the About part comes within 300 px of the view. The mode button calls `pond.set({ mode })`. A `season` event calls `pond.set({})`, so the pond reads the new tokens.
+`src/scripts/boot.js` imports the loader and calls `lazyPond` with the page tokens (`palette: "css"`), the mode, the cell size (3 px, as the field; 2 px on a phone narrower than 600 px), a thin stone rim (`rim: 0.075`) and the season (`season: html[data-season]`). The pond loads only when the About part comes within 300 px of the view. The mode button calls `pond.set({ mode })`. A `season` event calls `pond.set({ season })`, so the pond reads the new tokens and draws the new seasonal detail.
 
-Local change: the copy of `public/pond/koi-pond.js` in this repository has one change that is not in koi-grain yet. The option `rim` sets the width of the stone rim (koi-grain uses 0.15). The change is two places in the file: `Ct(e.seed??Lt("koi-pond","tonywonguf"),{rim:e.rim})` and `coping:a.rim??.15`. The random sequence of the pond shape does not change. When you copy a new build from koi-grain, add the option there first, or apply these two changes again.
+The pond is clean pixel art (koi-grain branch `claude/koi-pond`): one flat dark water color with a soft dither only near the rim, a few moving glints and pixel ripple rings, flat stones with a 1 px top highlight and a 1 px bottom shadow, and a big koi (0.82 units long, about two times its old size on the screen) in 2 to 3 solid tones with a 1 px outline and a pixel drop shadow. The seasonal detail: petals in spring, a lily pad in summer, leaves in autumn and a thin ice edge in winter. All pond colors come from the five palette tokens (`pondColors` in koi-grain `web/pond-frame.js`).
+
+The About part gives the pond the wider column: the pond is about 693 px wide on a 1440 px screen (pass 5: 579 px), and the About text keeps at least 22rem. On a phone, the pond fills the width inside the page margins.
 
 The caption under the pond is a small plate in the pixel style of the page: a pixel koi, the label "koi-grain", a dotted 3 px rule in the line colour and the text of `koiCaption` in `src/content/site.json`.
 
