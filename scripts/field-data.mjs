@@ -4,7 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { patch } from "../src/lib/spectre.js";
 
-export const BOX = [-78, -52, 78, 82];
+export const BOX = [-92, -58, 92, 100];
 const tiles = patch(5, BOX);
 const flat = [];
 for (const t of tiles) flat.push(t.k, +t.x.toFixed(3), +t.y.toFixed(3));

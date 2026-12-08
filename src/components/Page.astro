@@ -5,11 +5,21 @@ import Icon from "./Icon.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
-import { visualPoints, PLATE_H } from "../lib/visuals.js";
+import { visualPoints, PLATE_H, isTone } from "../lib/visuals.js";
 import { sourceLabel } from "../lib/source.js";
 import { moreWork } from "../lib/repos.js";
 import { fetchRepos } from "../lib/fetch-repos.js";
 
+// Pixel icons (7 x 7) for the season switcher.
+const SEASON_ICONS = {
+  auto: ["..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."],
+  spring: ["...#...", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "...#..."],
+  summer: ["#..#..#", ".#...#.", "..###..", "#.###.#", "..###..", ".#...#.", "#..#..#"],
+  autumn: ["....###", "...####", "..####.", ".####..", ".###...", "#.#....", "#......"],
+  winter: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+};
+// Pixel koi (11 x 5) for the pond caption: accent body, signal spots.
+const KOI_ICON = [".....##....", "..##oo##.##", "#.#oo#####.", "..######.##", ".....##...."];
 interface Props { variant: any }
 const { variant } = Astro.props;
 const { items, resume } = variantData(variant);
@@ -27,7 +37,7 @@ const svgDots = (w: any, i: number) =>
   visualPoints(w.visual.type, 140, i + 1)
     .map(
       ([x, y, , k]) =>
-        `<circle cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="${(0.7 + 0.9 * k).toFixed(2)}" fill-opacity="${(0.3 + 0.7 * k).toFixed(2)}"/>`,
+        `<circle${isTone(k) ? ' class="t"' : ""} cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="${(0.7 + 0.9 * k).toFixed(2)}" fill-opacity="${(isTone(k) ? 1 : 0.3 + 0.7 * k).toFixed(2)}"/>`,
     )
     .join("");
 const vbH = (PLATE_H * 100).toFixed(1);
@@ -44,6 +54,18 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       <a href="#about">About</a>
       <a href="#contact">Contact</a>
     </nav>
+    {site.seasonSwitcher === true && (
+      <button class="season-pick" type="button" data-season-pick data-choice="auto" aria-label="Season: auto (follows the date). Switch to spring" title="Preview the seasons">
+        <svg class="season-icon" viewBox="0 0 7 7" width="14" height="14" aria-hidden="true" shape-rendering="crispEdges">
+          {Object.entries(SEASON_ICONS).map(([k, rows]) => (
+            <g data-icon={k}>
+              {rows.flatMap((row, y) => [...row].map((ch, x) => (ch === "#" ? <rect x={x} y={y} width="1" height="1" /> : null)))}
+            </g>
+          ))}
+        </svg>
+        <span class="season-name">auto</span>
+      </button>
+    )}
     <button class="mode" type="button" aria-label="Switch to light mode" title="Switch light and dark">
       <span class="mode-sun"><Icon name="sun" /></span>
       <span class="mode-moon"><Icon name="moon" /></span>
@@ -75,7 +97,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       <h2 id="work-h">Selected work</h2>
       <ul class="cards" role="list">
         {items.map((w: any, i: number) => (
-          <li class="card" data-kind={w.visual.type} data-seed={i + 1}>
+          <li class="card" data-kind={w.visual.type} data-seed={i + 1} data-title={w.title} data-tag={w.stack?.[0]} data-commit={w.proof?.source?.commit?.slice(0, 7)} data-no={`${String(i + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}`}>
             <div class="plate" aria-hidden="true">
               <svg class="dots" viewBox={`-100 -${vbH} 200 ${(PLATE_H * 200).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" set:html={svgDots(w, i)} />
               <canvas class="plate-gl"></canvas>
@@ -116,7 +138,16 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       <!-- Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. -->
       <figure class="koi" data-koi-slot>
         <div class="koi-stage"></div>
-        <figcaption>{site.koiCaption}</figcaption>
+        <figcaption class="koi-cap">
+          <span class="koi-cap-row" aria-hidden="true">
+            <svg class="koi-cap-icon" viewBox="0 0 11 5" width="33" height="15" shape-rendering="crispEdges">
+              {KOI_ICON.flatMap((row, y) => [...row].map((ch, x) => (ch === "." ? null : <rect class={ch === "o" ? "spot" : undefined} x={x} y={y} width="1" height="1" />)))}
+            </svg>
+            <span class="koi-cap-tag">koi-grain</span>
+            <span class="koi-cap-dots"></span>
+          </span>
+          <span class="koi-cap-text">{site.koiCaption}</span>
+        </figcaption>
       </figure>
     </section>
 

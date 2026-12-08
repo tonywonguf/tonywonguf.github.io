@@ -16,6 +16,7 @@ import {
   overlay,
   smooth,
   TILE_R,
+  foodWeight,
 } from "./fieldlayout.js";
 
 const GRID = 4; // edge units per grid cell
@@ -100,6 +101,7 @@ export function playStill(L, tiles, adj, steps = 140, seed = 7) {
   const glow = new Float32Array(N);
   const none = { body, head, food, glow, steps: 0, headTile: -1, neckTile: -1, foodTile: -1 };
   if (region.nodes.length < MIN_REGION) return none;
+  const Z0 = zones(L, 0);
   let s;
   try {
     s = new Snake(region.adj, {
@@ -107,6 +109,7 @@ export function playStill(L, tiles, adj, steps = 140, seed = 7) {
       startLen: L.phone ? 4 : 5,
       maxLen: Math.max(6, Math.min(14, Math.floor(region.nodes.length * 0.3))),
       growAt: 5,
+      weight: (l) => foodWeight(L, Z0, toScreen(L, centers[region.nodes[l]])),
     });
   } catch {
     return none; // no room for a safe start
@@ -145,15 +148,16 @@ export function stillMask(L, ids, body, head, food, o = {}) {
   if (o.centers && o.headTile >= 0) {
     const c = px2(o.headTile);
     const n = px2(o.neckTile);
-    const dl = Math.hypot(c[0] - n[0], c[1] - n[1]) || 1;
+    const dl = Math.hypot(c[0] - n[0], c[1] - n[1]);
     let look = [0, 0];
     if (o.foodTile >= 0) {
       const f = px2(o.foodTile);
       const ll = Math.hypot(f[0] - c[0], f[1] - c[1]) || 1;
       look = [((f[0] - c[0]) / ll) * 0.9, ((f[1] - c[1]) / ll) * 0.9];
-      O.fruit = { c: f, season: o.season };
+      O.fruit = { c: f, season: o.season, s, tile: o.foodTile };
     }
-    O.face = { c, d: [(c[0] - n[0]) / dl, (c[1] - n[1]) / dl], look, s, blink: 0, tongue: 0 };
+    const d = dl > 0 ? [(c[0] - n[0]) / dl, (c[1] - n[1]) / dl] : [1, 0]; // same tile: face right
+    O.face = { c, d, look, s, blink: 0, tongue: 0 };
   }
   const glow = o.glow ?? new Float32Array(body.length);
   for (let py = 0; py < L.ch; py++)
@@ -168,7 +172,7 @@ export function stillMask(L, ids, body, head, food, o = {}) {
         edge || (px > 0 && ids[i - 1] !== k) || (py > 0 && ids[i - L.cw] !== k);
       const z = zoneStrength(Z, px, py);
       if (smooth(0.15, 0.6, z) > 0.5) {
-        const ov = overlay(px, py, O);
+        const ov = overlay(px, py, O, k);
         if (ov >= 0) {
           mask[i] = ov;
           continue;
@@ -188,9 +192,9 @@ export function stillMask(L, ids, body, head, food, o = {}) {
             st.g = Math.max(st.g, glow[n]);
           }
       let r = 0;
-      if (o.centers && (body[k] > 0.04 || food[k] > 0.04)) {
+      if (o.centers && (body[k] > 0.04 || head[k] > 0.04 || food[k] > 0.04)) {
         const [cx, cy] = px2(k);
-        r = Math.hypot(px + 0.5 - cx, py + 0.5 - cy) / (TILE_R * s);
+        r = (Math.abs(px + 0.5 - cx) + Math.abs(py + 0.5 - cy)) / (TILE_R * s);
       }
       mask[i] = shade(px, py, edge, st, quilt(k), z, gap, r);
     }

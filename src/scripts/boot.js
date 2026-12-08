@@ -2,6 +2,7 @@
 // heavy parts (field, cards, koi) later. Keep it small.
 import { decodeEmail } from "../lib/email.js";
 import { loadCounter } from "../lib/analytics.js";
+import { nextChoice, readChoice, seasonOf, pickLabel } from "../lib/seasonpick.js";
 
 const root = document.documentElement;
 root.classList.add("js");
@@ -34,6 +35,42 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   } catch {}
   if (!stored) setMode(e.matches ? "dark" : "light", false);
 });
+
+// The temporary season switcher (only when site.json has "seasonSwitcher": true). The head
+// script already applied a stored choice; this sets the button and handles clicks.
+const pick = document.querySelector("[data-season-pick]");
+if (pick) {
+  let stored = null;
+  try {
+    stored = localStorage.getItem("season");
+  } catch {}
+  const show = (c) => {
+    pick.dataset.choice = c;
+    pick.setAttribute("aria-label", pickLabel(c));
+    pick.querySelector(".season-name").textContent = c;
+  };
+  // ?season= wins over the stored choice (as in the head script), so the button shows it.
+  const url = new URL(location.href);
+  const asked = url.searchParams.get("season");
+  let choice = readChoice(asked) !== "auto" ? asked : readChoice(stored);
+  show(choice);
+  pick.addEventListener("click", () => {
+    choice = nextChoice(choice);
+    try {
+      if (choice === "auto") localStorage.removeItem("season");
+      else localStorage.setItem("season", choice);
+    } catch {}
+    // A click replaces ?season=, so a reload keeps the new choice.
+    if (url.searchParams.has("season")) {
+      url.searchParams.delete("season");
+      history.replaceState(history.state, "", url);
+    }
+    root.dataset.season = seasonOf(choice, new Date());
+    show(choice);
+    setMode(root.dataset.mode, false); // new palette: theme colour, field, cards
+    dispatchEvent(new Event("season")); // the koi pond
+  });
+}
 
 // Email links: the address exists only after this script joins it.
 for (const a of document.querySelectorAll("a[data-u]")) {
@@ -162,6 +199,7 @@ function koiLater() {
         palette: "css",
         mode: root.dataset.mode,
         cell: 3,
+        rim: 0.11, // a thinner stone rim (koi-grain default 0.15; local change, see README)
         still: reduced.matches,
         label: "A koi swims in a small stone pond.",
       }),

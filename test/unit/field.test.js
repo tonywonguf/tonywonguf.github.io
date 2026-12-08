@@ -3,13 +3,15 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { bayer8, threshold } from "../../src/lib/dither.js";
 import { outline, earClip, template, CURVE } from "../../src/lib/template.js";
-import { fieldLayout, toScreen, toUnits, inBox, zones, zoneStrength, quilt, shade, smooth, CELL, SIGNAL, INK, SHINE, MIN_REGION, TILE_R, taperR, fruitCode, overlay, FRUITS } from "../../src/lib/fieldlayout.js";
+import { fieldLayout, toScreen, toUnits, inBox, zones, zoneStrength, quilt, shade, smooth, CELL, SIGNAL, INK, SHINE, MIN_REGION, TILE_R, fruitCode, overlay, FRUITS } from "../../src/lib/fieldlayout.js";
 import { tilePolys, idMap, playStill, stillMask } from "../../src/lib/stillframe.js";
 import { decodeTiles, buildGraph } from "../../src/lib/graph.js";
 import { SPECTRE } from "../../src/lib/spectre.js";
-import { visualPoints, PLATE_H, KINDS } from "../../src/lib/visuals.js";
-import { HEAD_SCRIPT } from "../../src/lib/headscript.js";
+import { visualPoints, PLATE_H, KINDS, WINDOW, isTone, TONE_LO, TONE_HI } from "../../src/lib/visuals.js";
+import { HEAD_SCRIPT, headScript } from "../../src/lib/headscript.js";
+import { CHOICES, nextChoice, readChoice, seasonOf, pickLabel } from "../../src/lib/seasonpick.js";
 import { seasonFor, resolveMode } from "../../src/lib/season.js";
+import site from "../../src/content/site.json";
 import { stripPhone, PHONE } from "../../src/lib/privacy.js";
 
 const field = JSON.parse(readFileSync(new URL("../../public/field.json", import.meta.url)));
@@ -67,11 +69,13 @@ describe("field layout", () => {
   const P = fieldLayout(390, 844, 1100, 600);
   it("desktop and phone scales: small tiles, so the route search is visible", () => {
     expect(D.phone).toBe(false);
-    expect(D.e).toBe(22.5);
-    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(26);
-    expect(fieldLayout(800, 600, 500, 0).e).toBe(18);
+    // Pass 5: tiles about 0.6 times the pass-4 size (22.5 -> 13.5 at 1440 px).
+    expect(D.e).toBe(1440 / 107);
+    expect(D.e).toBeLessThan(22.5 * 0.62);
+    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(16);
+    expect(fieldLayout(800, 600, 500, 0).e).toBe(11);
     expect(P.phone).toBe(true);
-    expect(P.e).toBe(12);
+    expect(P.e).toBe(8);
     expect(fieldLayout(719, 600, 500, 0).phone).toBe(true);
     expect(fieldLayout(720, 600, 500, 0).phone).toBe(false);
     expect(D.cw).toBe(480);
@@ -92,18 +96,21 @@ describe("field layout", () => {
   });
   it("desktop snake box: right of the text, below the top bar, above the note", () => {
     const B = fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] });
-    // e = 22.5: two edge units right of the text, four below the top bar, one above the note.
-    expect(B.box).toEqual([700 + 2 * 22.5, 80 + 4 * 22.5, 1440 - 16, 630 - 22.5 - 16]);
+    // Two edge units right of the text, four below the top bar, one above the note.
+    const e = 1440 / 107;
+    expect(B.box).toEqual([700 + 2 * e, 80 + 4 * e, 1440 - 16, 630 - e - 16]);
     expect(inBox(B, toUnits(B, [1100, 300]))).toBe(true);
-    expect(inBox(B, toUnits(B, [730, 300]))).toBe(false);
-    expect(inBox(B, toUnits(B, [1100, 160]))).toBe(false);
-    expect(inBox(B, toUnits(B, [1100, 600]))).toBe(false);
+    expect(inBox(B, toUnits(B, [725, 300]))).toBe(false); // left edge 727
+    expect(inBox(B, toUnits(B, [729, 300]))).toBe(true);
+    expect(inBox(B, toUnits(B, [1100, 132]))).toBe(false); // top edge 134
+    expect(inBox(B, toUnits(B, [1100, 136]))).toBe(true);
+    expect(inBox(B, toUnits(B, [1100, 601]))).toBe(false); // bottom edge 600.5
     expect(inBox(B, toUnits(B, [1430, 300]))).toBe(false);
     expect(inBox(B, toUnits(B, [1410, 300]))).toBe(true);
     // A narrow text column: the box starts at 44 % of the width.
     expect(fieldLayout(1440, 900, 760, 0, { textRight: 300 }).box[0]).toBeCloseTo(1440 * 0.44);
     // Defaults: half the width, no top bar, the hero bottom.
-    expect(D.box).toEqual([720 + 2 * 22.5, 4 * 22.5, 1440 - 16, 700 - 16]);
+    expect(D.box).toEqual([720 + 2 * D.e, 4 * D.e, 1440 - 16, 700 - 16]);
   });
   it("phone snake box: the band, 12 px from both sides", () => {
     expect(inBox(P, toUnits(P, [200, 700]))).toBe(true);
@@ -221,35 +228,42 @@ describe("field layout", () => {
       expect(shade(0, 0, true, st({ f: 1 }), 0, 1)).toBe(SIGNAL);
       expect(shade(0, 0, true, st({ f: 1 }), 0, 0.3)).toBe(15); // calm: no food ring, only the plain outline
     });
-    it("head solid, fruit ground clear, body dense and tapered, route crumbs", () => {
-      expect(shade(7, 7, false, st({ h: 1 }), 0, 1)).toBe(SIGNAL);
-      expect(shade(1, 1, false, st({ h: 0.5 }), 0, 1)).toBe(SIGNAL);
-      expect(shade(0, 1, false, st({ h: 0.1 }), 0, 1)).toBe(SIGNAL); // solid: every pixel
+    it("head solid, fruit ground clear, every body tile full, route crumbs", () => {
+      // The head fills its whole tile, solid, in the accent (one colour family with the body).
+      expect(shade(7, 7, false, st({ h: 1 }), 0, 1)).toBe(100);
+      expect(shade(1, 1, false, st({ h: 0.5 }), 0, 1)).toBe(100);
+      expect(shade(0, 1, false, st({ h: 0.1 }), 0, 1)).toBe(100); // solid: every pixel
+      expect(shade(0, 1, false, st({ h: 0.1 }), 0, 1)).not.toBe(SIGNAL);
       // The food tile is clear: the fruit sprite (overlay) is drawn there.
       expect(shade(0, 0, false, st({ f: 1 }), 0, 1)).toBe(0);
       expect(shade(1, 1, false, st({ f: 0.61 }), 16 / 64, 1)).toBe(0);
       expect(shade(0, 1, false, st({ b: 1 }), 0, 1)).toBe(100); // 0.758 < 0.85
-      // Taper: the tail tile (b 0.5) is a bead of radius 0.58; the front fills its tile.
-      expect(shade(0, 0, false, st({ b: 0.5 }), 0, 1, false, 0.5)).toBe(100);
-      expect(shade(0, 0, false, st({ b: 0.5 }), 0, 1, false, 0.7)).toBe(0);
-      expect(shade(0, 0, false, st({ b: 1 }), 0, 1, false, 2)).toBe(100);
-      // Route tiles (food 0.3): a crumb at the centre only, a plain outline.
+      // No taper by shape: r (the distance from the centre) does not change a body pixel.
+      for (const r of [0, 0.5, 0.9, 2]) {
+        expect(shade(0, 0, false, st({ b: 0.1 }), 0, 1, false, r)).toBe(100);
+        expect(shade(1, 0, false, st({ b: 0.5 }), 0, 1, false, r)).toBe(100); // 0.508 < 0.6
+      }
+      // Tone only: toward the tail the dither is less dense.
+      expect(shade(0, 1, false, st({ b: 0.5 }), 0, 1)).toBe(0); // 0.758 > 0.6
+      expect(shade(1, 0, false, st({ b: 0.4 }), 0, 1)).toBe(100); // 0.508 < 0.55
+      expect(shade(1, 0, false, st({ b: 0.3 }), 0, 1)).toBe(0); // 0.508 > 0.5
+      // Route tiles (food 0.3): a small diamond at the centre and a bright tile outline.
       expect(shade(0, 0, false, st({ f: 0.3 }), 0, 1, false, 0.2)).toBe(100);
-      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 1, false, 0.3)).toBe(0);
+      expect(shade(0, 0, false, st({ f: 0.3 }), 0, 1, false, 0.22)).toBe(0);
       expect(shade(0, 0, false, st({ f: 0.04 }), 0, 1, false, 0)).toBe(0);
-      expect(shade(0, 1, true, st({ f: 0.3 }), 0, 1)).toBe(50);
-      expect(shade(1, 0, false, st({ b: 0.4 }), 0, 1)).toBe(0); // 0.508 > 0.49
-      expect(shade(1, 0, false, st({ b: 0.5 }), 0, 1)).toBe(100); // 0.508 < 0.55
+      expect(shade(0, 1, true, st({ f: 0.3 }), 0, 1)).toBe(85);
+      expect(shade(0, 1, true, st({ f: 0.04 }), 0, 1)).toBe(50);
     });
     it("the snake dissolves where the zone is calm", () => {
       expect(shade(0, 0, false, st({ h: 1 }), 0, 0.1)).toBe(0);
       expect(shade(0, 0, false, st({ b: 1 }), 0, 0.15)).toBe(0);
       expect(shade(0, 0, false, st({ b: 1 }), 0, 0.6)).toBe(100);
       expect(shade(1, 0, false, st({ h: 1 }), 0, 0.375)).toBe(0); // v = 0.5 < 0.508
-      expect(shade(1, 1, false, st({ h: 1 }), 0, 0.375)).toBe(SIGNAL); // 0.258 < 0.5
-      // Route crumbs only where v > 0.5; the food ring only there too.
+      expect(shade(1, 1, false, st({ h: 1 }), 0, 0.375)).toBe(100); // 0.258 < 0.5
+      // Route crumbs and outlines only where v > 0.5; the food ring only there too.
       expect(shade(0, 0, false, st({ f: 0.3 }), 0, 0.3, false, 0)).toBe(0); // v < 0.5
       expect(shade(0, 0, false, st({ f: 0.3 }), 0, 0.4, false, 0)).toBe(100);
+      expect(shade(0, 0, true, st({ f: 0.3 }), 0, 0.3)).not.toBe(85);
       expect(shade(0, 0, true, st({ f: 1 }), 0, 0.3)).not.toBe(SIGNAL);
     });
     it("glow and quilt fill only in the zone", () => {
@@ -305,14 +319,15 @@ describe("still frame", () => {
 });
 
 describe("card visuals", () => {
-  it.each(KINDS)("%s gives n points inside the plate, the same for the same seed", (k) => {
+  it.each(KINDS)("%s gives n points inside the art window, the same for the same seed", (k) => {
     for (const n of [30, 140, 500]) expect(visualPoints(k, n, 3)).toHaveLength(n);
     const a = visualPoints(k, 500, 3);
     expect(visualPoints(k, 500, 3)).toEqual(a);
     expect(visualPoints(k, 500, 4)).not.toEqual(a);
     for (const [x, y, z, w] of a) {
-      expect(Math.abs(x)).toBeLessThanOrEqual(0.96);
-      expect(Math.abs(y)).toBeLessThanOrEqual(PLATE_H * 0.94 + 1e-9);
+      // Pass 5: inside the window of the card (the frame and the bands stay clear).
+      expect(Math.abs(x)).toBeLessThanOrEqual(WINDOW.hx);
+      expect(Math.abs(y - WINDOW.cy)).toBeLessThanOrEqual(WINDOW.hy + 1e-9);
       expect(z).toBeGreaterThanOrEqual(0);
       expect(z).toBeLessThanOrEqual(0.2);
       expect(w).toBeGreaterThan(0);
@@ -322,45 +337,94 @@ describe("card visuals", () => {
     expect(a.some((p) => p[3] === 1)).toBe(true);
     expect(a.some((p) => p[3] < 0.6)).toBe(true);
   });
+  it("the window is inside the plate, clear of the title band and the footer", () => {
+    expect(WINDOW.hx).toBeLessThan(0.9);
+    expect(WINDOW.cy + WINDOW.hy).toBeLessThan(PLATE_H - 0.05 - 0.17);
+    expect(WINDOW.cy - WINDOW.hy).toBeGreaterThan(-PLATE_H + 0.05 + 0.13);
+    expect(isTone(0.62)).toBe(true);
+    expect(isTone(0.9)).toBe(true);
+    expect(isTone(0.61)).toBe(false);
+    expect(isTone(0.91)).toBe(false);
+    expect(isTone(1)).toBe(false);
+    expect([TONE_LO, TONE_HI]).toEqual([0.62, 0.9]);
+  });
   it("the plate has the ratio of a credit card", () => {
     expect(1 / PLATE_H).toBeCloseTo(1.586, 6);
   });
-  it("network-graph: one prompt on the left lights exactly three skill nodes", () => {
+  const clusters = (pts, d) => {
+    const c = [];
+    for (const p of pts) if (!c.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < d)) c.push(p);
+    return c;
+  };
+  it("Kumodesu (skill routing): a prompt lights three sure modules right of the threshold; two possible ones in the gray zone", () => {
     const pts = visualPoints("network-graph", 1000, 1);
-    const lit = pts.filter((p) => p[3] === 1);
+    const lit = pts.filter((p) => p[3] === 1 && p[2] >= 0.15);
     const prompt = lit.filter((p) => p[0] < -0.6);
-    expect(prompt.length).toBeGreaterThan(60);
-    // Group the lit points on the right into clusters 0.15 apart.
-    const right = lit.filter((p) => p[0] > -0.4);
-    const centers = [];
-    for (const p of right) {
-      if (!centers.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.15)) centers.push(p);
-    }
-    expect(centers).toHaveLength(3);
-    // Most points are quiet nodes.
-    expect(pts.filter((p) => p[3] < 0.3).length).toBeGreaterThan(pts.length * 0.3);
+    expect(prompt.length).toBeGreaterThan(50);
+    const sure = clusters(lit.filter((p) => p[0] > -0.4), 0.1);
+    expect(sure).toHaveLength(3);
+    expect(sure.every((p) => p[0] > 0.46)).toBe(true); // right of the threshold
+    const possible = clusters(pts.filter((p) => p[3] === 0.75 && p[2] >= 0.12), 0.1);
+    expect(possible).toHaveLength(2);
+    expect(possible.every((p) => p[0] > 0.1 && p[0] < 0.46)).toBe(true); // in the gray zone
+    // The threshold: a vertical line of lit points at x = 0.46.
+    expect(pts.filter((p) => p[3] === 1 && Math.abs(p[0] - 0.46) < 1e-9).length).toBeGreaterThan(30);
+    // Most modules are quiet.
+    expect(pts.filter((p) => p[3] < 0.3).length).toBeGreaterThan(pts.length * 0.25);
+  });
+  it("Murmel (task board): three columns, two claimed cards with agents, a queue to one human", () => {
+    const pts = visualPoints("flow-columns", 1000, 1);
+    const filled = pts.filter((p) => p[3] === 1 && Math.abs(p[0] + 0.16) < 0.16 && p[2] < 0.13);
+    expect(clusters(filled, 0.09).length).toBeGreaterThanOrEqual(2); // the claimed cards
+    const agents = clusters(pts.filter((p) => p[3] === 0.8 && p[2] >= 0.18), 0.06);
+    expect(agents).toHaveLength(2);
+    const queue = clusters(pts.filter((p) => p[3] === 0.75 && Math.abs(p[1] + 0.28) < 0.05), 0.1);
+    expect(queue).toHaveLength(4);
+    const human = pts.filter((p) => p[3] === 1 && Math.abs(Math.hypot(p[0] - 0.72, p[1] + 0.28) - 0.055) < 1e-6);
+    expect(human.length).toBeGreaterThan(30);
+    // The review cards use the second colour.
+    expect(pts.filter((p) => isTone(p[3]) && p[0] > 0.1 && p[0] < 0.45 && p[1] > 0).length).toBeGreaterThan(40);
+  });
+  it("saola (dictation): waveform, two stages, keys with three lit, a text line with a caret", () => {
+    const pts = visualPoints("waveform", 1000, 1);
+    expect(pts.filter((p) => p[3] === 1 && p[0] < -0.38).length).toBeGreaterThan(200);
+    const stages = pts.filter((p) => p[3] === 0.75 && p[0] > -0.32 && p[0] < 0.08);
+    expect(stages.length).toBeGreaterThan(60);
+    const keys = clusters(pts.filter((p) => p[3] === 1 && p[2] >= 0.14 && Math.abs(p[1] - 0.16) < 0.04), 0.07);
+    expect(keys).toHaveLength(3);
+    const words = pts.filter((p) => p[3] === 1 && p[0] > 0.16 && p[0] < 0.68 && Math.abs(p[1] + 0.12) < 0.05);
+    expect(words.length).toBeGreaterThan(60);
+    const caret = pts.filter((p) => p[3] === 1 && Math.abs(p[0] - 0.72) < 0.012);
+    expect(caret.length).toBeGreaterThan(15);
+  });
+  it("the small static picture (140 points) keeps every part", () => {
+    const sure = clusters(visualPoints("network-graph", 140, 1).filter((p) => p[3] === 1 && p[0] > 0.46 && p[2] >= 0.15), 0.1);
+    expect(sure).toHaveLength(3);
+    expect(visualPoints("network-graph", 140, 1).some((p) => p[3] === 0.75 && p[2] >= 0.12)).toBe(true);
+    expect(visualPoints("network-graph", 140, 1).some((p) => p[3] === 0.18)).toBe(true); // quiet modules
+    const board = visualPoints("flow-columns", 140, 1);
+    expect(board.some((p) => p[3] === 1 && Math.abs(Math.hypot(p[0] - 0.72, p[1] + 0.28) - 0.055) < 1e-6)).toBe(true);
+    const dict = visualPoints("waveform", 140, 1);
+    expect(dict.some((p) => p[3] === 1 && Math.abs(p[0] - 0.72) < 0.012)).toBe(true); // the caret
+    expect(dict.some((p) => p[3] === 0.3 && p[0] < -0.38)).toBe(true); // the echo
   });
   it("point-cloud: the query and its ten nearest points are lit, all others quiet", () => {
     const pts = visualPoints("point-cloud", 400, 2);
     expect(pts.filter((p) => p[3] === 1)).toHaveLength(11);
     expect(pts.filter((p) => p[3] !== 1).every((p) => p[3] < 0.3)).toBe(true);
   });
-  it("loop-ring: four lit stations; waveform: lit words on the right", () => {
+  it("loop-ring: four lit stations", () => {
     const ring = visualPoints("loop-ring", 600, 1).filter((p) => p[3] === 1 && p[2] >= 0.14);
     expect(ring.length).toBeGreaterThanOrEqual(4 * 36);
-    const wave = visualPoints("waveform", 800, 1);
-    const words = wave.filter((p) => p[0] > 0.3 && p[3] === 1);
-    expect(words.length).toBeGreaterThan(50);
-    expect(words.every((p) => Math.abs(p[1]) < 0.12)).toBe(true);
   });
   it("golden pictures: a change to a picture must be a deliberate update here", () => {
     // The points are the design. Look at the cards (test/e2e card shots) before you change a hash.
     const want = {
-      "network-graph": "dfd822952f0e307c",
-      "flow-columns": "082fa982e28f795e",
-      waveform: "43d32a4343a78a97",
-      "loop-ring": "dea439cb8aca36ac",
-      "point-cloud": "32ced0d7beb838be",
+      "network-graph": "ce3ec01cb7f37c79",
+      "flow-columns": "e2ce841effa3c599",
+      waveform: "11de794c4e8b023c",
+      "loop-ring": "095a0cd4ff72e030",
+      "point-cloud": "ac94fe4fd14e2aba",
     };
     for (const k of KINDS) {
       const s = JSON.stringify(visualPoints(k, 300, 5).map((p) => p.map((v) => Math.round(v * 1e4))));
@@ -392,6 +456,61 @@ describe("head script", () => {
   it("?season= overrides only valid names", () => {
     expect(run(new Date(2026, 0, 1), "?season=summer", null, true).season).toBe("summer");
     expect(run(new Date(2026, 0, 1), "?season=monsoon", null, true).season).toBe("winter");
+  });
+});
+
+describe("season switcher (temporary)", () => {
+  const run = (script, date, search, store) => {
+    const el = { dataset: {} };
+    const RealDate = Date;
+    const fn = new Function("document", "location", "localStorage", "matchMedia", "URLSearchParams", "Date", script);
+    class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [date])); } }
+    fn({ documentElement: el }, { search }, { getItem: (k) => store[k] ?? null }, () => ({ matches: true }), URLSearchParams, FakeDate);
+    return el.dataset;
+  };
+  const jan = new Date(2026, 0, 15, 12);
+  it("cycles auto, spring, summer, autumn, winter, auto", () => {
+    expect(CHOICES).toEqual(["auto", "spring", "summer", "autumn", "winter"]);
+    const seen = ["auto"];
+    for (let i = 0; i < 5; i++) seen.push(nextChoice(seen.at(-1)));
+    expect(seen).toEqual([...CHOICES, "auto"]);
+    expect(nextChoice("monsoon")).toBe("spring");
+  });
+  it("reads only known stored values; auto follows the date", () => {
+    expect(readChoice("summer")).toBe("summer");
+    expect(readChoice("auto")).toBe("auto");
+    expect(readChoice(null)).toBe("auto");
+    expect(readChoice("x")).toBe("auto");
+    for (let m = 0; m < 12; m++) {
+      const d = new Date(2026, m, 15, 12);
+      expect(seasonOf("auto", d)).toBe(seasonFor(d));
+      expect(seasonOf("nope", d)).toBe(seasonFor(d));
+      expect(seasonOf("autumn", d)).toBe("autumn");
+    }
+  });
+  it("labels say the choice and the next one", () => {
+    expect(pickLabel("auto")).toBe("Season: auto (follows the date). Switch to spring");
+    expect(pickLabel("winter")).toBe("Season: winter. Switch to auto");
+  });
+  it("head script: the stored season wins over the date only with the flag", () => {
+    const on = headScript(true);
+    const off = headScript(false);
+    expect(off).toBe(HEAD_SCRIPT);
+    expect(headScript()).toBe(HEAD_SCRIPT); // off unless the flag is passed
+    expect(run(on, jan, "", { season: "summer" }).season).toBe("summer");
+    expect(run(off, jan, "", { season: "summer" }).season).toBe("winter");
+    expect(run(on, jan, "", { season: "auto" }).season).toBe("winter");
+    expect(run(on, jan, "", { season: "monsoon" }).season).toBe("winter");
+    expect(run(on, jan, "", {}).season).toBe("winter");
+    // ?season= still wins (review and tests).
+    expect(run(on, jan, "?season=autumn", { season: "summer" }).season).toBe("autumn");
+    // The mode is not changed by the season.
+    expect(run(on, jan, "", { season: "spring", mode: "light" }).mode).toBe("light");
+  });
+  it("the flag is on in site.json, and the README documents it", () => {
+    expect(site.seasonSwitcher).toBe(true);
+    const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+    expect(readme).toContain('"seasonSwitcher"');
   });
 });
 
@@ -455,9 +574,10 @@ describe("still frame, pixel rules", () => {
         const left = px > 0 ? ids[i - 1] : k;
         const up = py > 0 ? ids[i - L.cw] : k;
         if (edge) edges++;
-        // Fills: quilt 40, body 100. An outline is at most 50 (half the zone) or a food ring.
+        // Fills: quilt 40, body 100. An outline is at most 50 (half the zone), a route
+        // outline (85) or a food ring.
         if (mask[i] === 100) expect(edge).toBe(false);
-        if (edge) expect(mask[i] <= 50 || mask[i] === SIGNAL).toBe(true);
+        if (edge) expect(mask[i] <= 50 || mask[i] === 85 || mask[i] === SIGNAL).toBe(true);
         // A snake tile pixel next to another tile stays dark.
         if ((body[k] > 0.04 || head[k] > 0.04) && (edge || left !== k || up !== k)) expect(mask[i]).toBe(0);
       }

@@ -28,6 +28,6 @@
   ],
   "stack": ["Rust", "Python", "Wayland (virtual keyboard, layer shell)", "Ollama", "Parakeet TDT", "systemd user units"],
   "repo": "https://github.com/tonywonguf/saola",
-  "visual": {"type": "waveform", "note": "A particle waveform settles into a line of text."},
+  "visual": {"type": "waveform", "note": "A waveform passes the phrase rules and a small cleanup model, then virtual keys type it as a line of text. A quiet bypass carries the raw text if the cleanup stops."},
   "roles": ["main", "ai-tooling", "infra"]
 }

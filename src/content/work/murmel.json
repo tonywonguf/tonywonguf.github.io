@@ -28,6 +28,6 @@
   ],
   "stack": ["Rust", "Taskwarrior 3 (taskchampion)", "SQLite", "ratatui", "Claude Code hooks"],
   "repo": "https://github.com/tonywonguf/murmel",
-  "visual": {"type": "flow-columns", "note": "Particles move through backlog, progress and review."},
+  "visual": {"type": "flow-columns", "note": "Task cards in three columns (to do, in progress, review). Agents sit on the cards they claimed, and one queue carries questions to the human."},
   "roles": ["main", "ai-tooling", "backend"]
 }

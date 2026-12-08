@@ -32,7 +32,7 @@ export function fieldLayout(W, H, heroBottom, band, o = {}) {
   const phone = W < 720;
   // Small tiles, so many of them are in view and the route search reads as a search. The
   // smallest size keeps the snake face legible (see overlay()).
-  const e = phone ? 12 : Math.max(18, Math.min(26, W / 64)); // CSS px per edge unit
+  const e = phone ? 8 : Math.max(11, Math.min(16, W / 107)); // CSS px per edge unit
   const cw = Math.ceil(W / CELL);
   const ch = Math.ceil(H / CELL);
   // Screen point (0, 0) at scroll 0 maps to these units.
@@ -163,9 +163,10 @@ export function quilt(k) {
  * The colour code of one pixel.
  * st = { b: body 0..1, h: head 0..1, g: pointer glow 0..1, f: food (1) or planned route (0.3) } of the tile (for an
  * outline pixel: the largest value of the tiles that meet there). q = quilt level, z = zone.
- * gap = the pixel touches another tile on any of its four sides. r = the distance of the pixel
- * from the tile centre, in tile radii (see TILE_R).
- * Returns 0 (off), 1..100 (accent with that alpha in percent) or SIGNAL.
+ * gap = the pixel touches another tile on any of its four sides. r = the L1 distance
+ * (|dx| + |dy|) of the pixel from the tile centre, in tile radii (see TILE_R).
+ * Returns 0 (off), 1..100 (accent with that alpha in percent) or SIGNAL. Every snake tile
+ * fills its whole Spectre tile: there are no round shapes in the snake.
  */
 export function shade(sx, sy, edge, st, q, z, gap = edge, r = 0) {
   const t = threshold(sx, sy);
@@ -176,32 +177,29 @@ export function shade(sx, sy, edge, st, q, z, gap = edge, r = 0) {
   const v = smooth(0.15, 0.6, z);
   if (edge) {
     if (st.f > 0.6 && v > 0.5) return SIGNAL;
+    // A tile on the planned route: a bright outline, so the search path reads tile by tile.
+    if (st.f > 0.04 && v > 0.5) return 85;
     // Where the zone fades, outlines dissolve in Bayer order: no straight seam.
     if (t >= smooth(0.02, 0.5, z)) return 0;
     const a = Math.max(0.5 * z, Math.min(1, st.g * 1.6) * z);
     return a < 0.01 ? 0 : Math.max(1, Math.round(a * 100));
   }
-  if (st.h > 0.04) return t < v ? SIGNAL : 0; // solid, so the eyes read
+  // The head fills its whole tile, solid, in the body colour (a little brighter than the
+  // dithered body), so the eyes read and head and body are one snake.
+  if (st.h > 0.04) return t < v ? 100 : 0;
   if (st.f > 0.6) return 0; // clear ground for the fruit (overlay)
-  if (st.b > 0.04)
-    return r < taperR(st.b) && t < (0.25 + 0.6 * st.b) * v ? 100 : 0;
-  // A tile on the planned route (f 0.04 .. 0.6): a crumb at its centre.
-  if (st.f > 0.04 && r < 0.28 && v > 0.5) return 100;
+  // Each body tile fills its whole tile. Toward the tail the dither is a little less dense
+  // (0.85 next to the head, 0.6 at the tail): a tone step, never a smaller shape.
+  if (st.b > 0.04) return t < (0.35 + 0.5 * st.b) * v ? 100 : 0;
+  // A tile on the planned route (f 0.04 .. 0.6): a small diamond at its centre (r is the
+  // L1 distance from the centre, in tile radii).
+  if (st.f > 0.04 && r < 0.22 && v > 0.5) return 100;
   if (st.g > 0.04 && t < st.g * 0.35 * z) return 70;
   return t < q * z ? 40 : 0;
 }
 
 /** Tile radius in edge units: r = 1 is this far from the tile centre. */
 export const TILE_R = 1.35;
-
-/**
- * The body gets thinner toward the tail. b is 1 at the head and 0.5 at the tail (lower while
- * a left tile fades). Returns the largest r that is still drawn: the first third of the body
- * fills its tile, then the tile shrinks to a small bead.
- */
-export function taperR(b) {
-  return b >= 0.8 ? 9 : 0.3 + ((Math.max(0.3, b) - 0.3) / 0.5) * 0.7;
-}
 
 /**
  * Fruit sprites, 9 x 9, one per season. f fruit (signal), l leaf (accent), k ink, s shine.
@@ -253,13 +251,61 @@ export const FRUITS = {
     "....f....",
   ],
 };
+/** Small fruit sprites, 5 x 5, for small tiles (see fruitRows). Same codes. */
+export const FRUITS_MINI = {
+  spring: [".lll.", "fsfff", "ffkff", ".fff.", "..f.."],
+  summer: ["sffff", "fkfkf", "lfffl", ".lll.", "....."],
+  autumn: ["..k..", ".lll.", "fsfff", "fffff", ".fff."],
+  winter: ["f.f.f", ".fff.", "ffsff", ".fff.", "f.f.f"],
+};
+/** Below this many canvas px per edge unit, the 9 x 9 fruit is wider than most tiles. */
+export const MINI_FRUIT_S = 6.5;
 const FRUIT_CODE = { ".": 0, f: SIGNAL, l: 100, k: INK, s: SHINE };
 
+/**
+ * The fruit sprite for a season and a scale s (canvas px per edge unit), always as 9 rows of
+ * 9 cells: the small sprite sits in the middle of a 9 x 9 grid when the tiles are small.
+ */
+export function fruitRows(season, s = Infinity) {
+  if (s >= MINI_FRUIT_S) return FRUITS[season] ?? FRUITS.winter;
+  const m = FRUITS_MINI[season] ?? FRUITS_MINI.winter;
+  return ["", "", ...m, "", ""].map((r) => (r ? `..${r}..` : "........."));
+}
+
 /** The code of sprite cell (dx, dy), each -4..4 from the centre; 0 outside the sprite. */
-export function fruitCode(season, dx, dy) {
+export function fruitCode(season, dx, dy, s = Infinity) {
   if (Math.abs(dx) > 4 || Math.abs(dy) > 4) return 0;
-  const rows = FRUITS[season] ?? FRUITS.winter;
-  return FRUIT_CODE[rows[dy + 4][dx + 4]];
+  return FRUIT_CODE[fruitRows(season, s)[dy + 4][dx + 4]];
+}
+
+/**
+ * True when food on a tile with its centre at c (canvas px at scroll 0) is drawn whole: every
+ * pixel of the sprite box (half size h) is on the canvas and in the strong part of the zone,
+ * where the overlay is drawn. Food goes only to such tiles, so it is never hidden in the fade.
+ */
+export function foodVisible(L, Z, c, s = Infinity) {
+  const h = s >= MINI_FRUIT_S ? 4 : 2;
+  const x0 = Math.floor(c[0]);
+  const y0 = Math.floor(c[1]) - 1; // the fruit bobs one pixel up
+  for (let dy = -h; dy <= h + 1; dy++)
+    for (let dx = -h; dx <= h; dx++) {
+      const x = x0 + dx;
+      const y = y0 + dy;
+      if (x < 0 || y < 0 || x >= L.cw || y >= L.ch) return false;
+      if (smooth(0.15, 0.6, zoneStrength(Z, x, y)) <= 0.5) return false;
+    }
+  return true;
+}
+
+/**
+ * The spawn weight of food on a tile with its centre at c (CSS px at scroll 0): 0 where the
+ * fruit would not be drawn whole (see foodVisible); else more toward the right of the snake
+ * box, where the field is strongest. The live field and the still frame use this.
+ */
+export function foodWeight(L, Z, c) {
+  const s = L.e / L.cell;
+  if (!foodVisible(L, Z, [c[0] / L.cell, c[1] / L.cell], s)) return 0;
+  return 0.3 + Math.max(0, (c[0] - L.box[0]) / (L.box[2] - L.box[0]));
 }
 
 /**
@@ -267,11 +313,12 @@ export function fruitCode(season, dx, dy) {
  * positions are in the same pixel frame. O = {
  *   face: { c: [x, y] centre, d: [x, y] unit direction, look: [-1..1, -1..1], s: px per edge
  *     unit, blink: 0 or 1, tongue: 0 (in) .. 1 (one flick) } or null,
- *   fruit: { c: [x, y], season } or null,
+ *   fruit: { c: [x, y], season, s: px per edge unit, tile: its tile id (pixels of other
+ *     tiles show no fruit) } or null,
  *   eat: { c: [x, y], age: 0..1 } or null }
- * Returns -1 (no overlay here) or a colour code.
+ * id = the tile of pixel (px, py). Returns -1 (no overlay here) or a colour code.
  */
-export function overlay(px, py, O) {
+export function overlay(px, py, O, id = -1) {
   const t = threshold(px, py);
   const x = px + 0.5;
   const y = py + 0.5;
@@ -313,18 +360,19 @@ export function overlay(px, py, O) {
       const ey = Math.round(cy + dy * Math.min(2, F.s * 0.15) + ny * 2 * side + F.look[1]);
       if (px >= ex - 1 && px <= ex && py >= ey - 1 && py <= ey) {
         if (py === ey) return INK;
-        if (F.blink) return SIGNAL;
+        if (F.blink) return 100;
         return px === ex - 1 ? SHINE : INK;
       }
     }
-    // A round cap, so the head is wide enough for the face on small tiles.
-    if (Math.hypot(x - cx, y - cy) < 5.2) return SIGNAL;
   }
-  if (O.fruit) {
+  // The fruit is clipped to its own tile (id = the tile of this pixel), so no fruit pixel
+  // is ever drawn on a tile the snake does not go to for it.
+  if (O.fruit && (O.fruit.tile === undefined || id === O.fruit.tile)) {
     const code = fruitCode(
       O.fruit.season,
       px - Math.round(O.fruit.c[0] - 0.5),
       py - Math.round(O.fruit.c[1] - 0.5),
+      O.fruit.s,
     );
     if (code) return code;
   }

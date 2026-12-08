@@ -29,6 +29,6 @@
   ],
   "stack": ["Rust", "SQLite", "ONNX Runtime (MiniLM)", "Python (benchmarks)", "Claude Code hooks"],
   "repo": "https://github.com/tonywonguf/kumodesu",
-  "visual": {"type": "network-graph", "note": "A web of skill nodes; one prompt lights two or three of them."},
+  "visual": {"type": "network-graph", "note": "A prompt fans out to skill modules on a confidence axis: two or three sure modules right of the threshold light up, and possible ones wait in the gray zone."},
   "roles": ["main", "ai-tooling", "backend"]
 }
