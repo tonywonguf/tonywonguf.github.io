@@ -67,6 +67,21 @@ describe("checkTokens catches each failure", () => {
     const f = checkTokens({ ...good, [k]: v });
     expect(f.some((x) => x.startsWith(msg))).toBe(true);
   });
+  it("muted is checked on the raised surface too", () => {
+    const raised = mix(good.surface, good.muted, 0.45);
+    const f = checkTokens({ ...good, raised });
+    expect(contrast(good.muted, good.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(f.some((x) => x.startsWith("muted/raised"))).toBe(true);
+  });
+  it("button text needs 4.5:1, not 3:1", () => {
+    let on = good.onAccent;
+    for (let t = 0; t <= 1; t += 0.01) {
+      on = mix(good.onAccent, good.accent, t);
+      if (contrast(on, good.accent) < 4.2) break;
+    }
+    expect(contrast(on, good.accent)).toBeGreaterThan(3);
+    expect(checkTokens({ ...good, onAccent: on }).some((x) => x.startsWith("onAccent/accent"))).toBe(true);
+  });
 });
 
 describe("color math", () => {

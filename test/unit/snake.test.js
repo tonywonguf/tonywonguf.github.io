@@ -243,9 +243,14 @@ describe("snake engine", () => {
     // Two rings: the snake lives on tiles 0..9, the food starts on tile 15 (other ring).
     const adj = Array.from({ length: 20 }, (_, i) => (i < 10 ? [(i + 9) % 10, (i + 1) % 10] : [10 + ((i + 9) % 10), 10 + ((i + 1) % 10)]));
     const s = new Snake(adj, { seed: 2, startLen: 3, weight: (i) => (i < 10 ? 1 : 0) });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [2, 1, 0];
+    s.body.forEach((v) => (s.occ[v] = 1));
     s.food = 15;
     s.sinceEat = 0;
-    for (let i = 0; i <= 3 * 20; i++) s.step();
+    for (let i = 0; i < 3 * 20; i++) s.step();
+    expect(s.food).toBe(15); // still waiting
+    s.step();
     expect(s.food).toBeLessThan(10);
     expect(s.occ[s.food]).toBe(0);
   });

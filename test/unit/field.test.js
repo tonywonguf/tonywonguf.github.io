@@ -287,4 +287,27 @@ describe("still frame, pixel rules", () => {
       }
     expect(edges).toBeGreaterThan(L.cw * L.ch * 0.1);
   });
+  it("the mask equals shade() applied pixel by pixel", () => {
+    const adj = buildGraph(tiles).adj;
+    const { body, sig } = playStill(L, tiles, adj, 40, 9);
+    const mask = stillMask(L, ids, body, sig);
+    const hero = L.heroBottom / L.cell;
+    let diff = 0;
+    let on = 0;
+    for (let py = 0; py < L.ch; py++)
+      for (let px = 0; px < L.cw; px++) {
+        const i = py * L.cw + px;
+        const k = ids[i];
+        let want = 0;
+        if (k >= 0) {
+          const right = px + 1 < L.cw ? ids[i + 1] : k;
+          const below = py + 1 < L.ch ? ids[i + L.cw] : k;
+          want = shade(px, py, right !== k || below !== k, body[k], sig[k], strength(L, px, py, hero));
+        }
+        if (want) on++;
+        if (mask[i] !== want) diff++;
+      }
+    expect(on).toBeGreaterThan(500);
+    expect(diff).toBe(0);
+  });
 });

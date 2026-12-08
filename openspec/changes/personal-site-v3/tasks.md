@@ -27,7 +27,7 @@
 
 ## 5. Verification
 - [x] 5.1 Playwright e2e (G1, G4, G5, G6, G7, G10)
-- [ ] 5.2 Mutation run on engine, tiling, season (T3)
+- [x] 5.2 Mutation run on engine, tiling, season (T3)
 - [x] 5.3 Lighthouse (G9), leak sweep (G11)
 - [x] 5.4 apple-design review, break-ui (G12)
 - [x] 5.5 README: add a variant, add a work item, palettes, daily build

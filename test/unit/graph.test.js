@@ -89,5 +89,16 @@ describe("adjacency graph", () => {
     expect(cut.nodes.length).toBe(2);
     const back = largestComponent([[2], [], [0]]);
     expect(back.nodes).toEqual([0, 2]);
+    // Found in the order 0, 3, 2, 1; returned sorted, with local neighbour lists to match.
+    const ring = largestComponent([[3], [2], [1, 3], [0, 2]]);
+    expect(ring.nodes).toEqual([0, 1, 2, 3]);
+    expect(ring.adj).toEqual([[3], [2], [1, 3], [0, 2]]);
+  });
+
+  it("each edge of the shipped patch is used by one or two tiles", () => {
+    const { edgeUse } = buildGraph(decodeTiles(field.tiles));
+    expect(Math.max(...edgeUse)).toBe(2);
+    expect(Math.min(...edgeUse)).toBe(1);
+    expect(edgeUse.filter((u) => u === 2).length).toBeGreaterThan(edgeUse.length * 0.9);
   });
 });
