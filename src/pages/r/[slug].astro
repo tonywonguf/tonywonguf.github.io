@@ -1,0 +1,10 @@
+---
+// Role variant pages: /r/<slug>/. Hidden: noindex, not in the sitemap, not linked.
+import Page from "../../components/Page.astro";
+import { variants } from "../../lib/load.js";
+export function getStaticPaths() {
+  return variants.filter((v) => v.id !== "main").map((v) => ({ params: { slug: v.slug }, props: { variant: v } }));
+}
+const { variant } = Astro.props;
+---
+<Page variant={variant} />

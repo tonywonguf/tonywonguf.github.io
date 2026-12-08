@@ -1,90 +1,99 @@
 # Personal site
 
-This repository makes the personal website of Tony Wong. The site is one static page with a link to a resume in PDF format. The page has these parts: the first screen, the work, about, what I work on now, and contact. The build also writes `llms.txt`, a plain text copy of the page for AI assistants.
+This repository makes the personal website of Tony Wong. It is a static Astro site on GitHub Pages.
 
-## The work section
+The page has these parts: the first screen, the selected work, more work from GitHub, about (with the koi pond), and contact. Behind the page, an engine plays snake on Spectre tiles (an aperiodic monotile). An 8x8 Bayer dither draws the tiles.
 
-The work section has two parts:
+## Commands
 
-1. The featured projects come from `featured` in `content/site.json`. Kumodesu is first. Each project has a short text, a table of measured numbers, and a link to its source code when the repository is public. The first project also has the router demo.
-2. The list of public repositories comes from the GitHub API.
-
-The router demo is a small copy of the first step of Kumodesu. It uses BM25 to rank 16 skill descriptions while the visitor types. The build ranks one example prompt, so the page shows a result without the script.
-
-## The dither effects
-
-The page has four dithered canvases. A Bayer matrix gives each pixel a fixed threshold.
-
-1. The first screen has a planet with a ring. The light on the planet follows the mouse pointer.
-2. A ramp of dither pixels starts and ends the white work field.
-3. A pixel-art turkey walks, turns, and pecks on the top ramp. A click scatters its pixels. A spring brings them back.
-
-The planet and ramps use 4 CSS pixels per dither pixel. The turkey uses 2 CSS pixels per sprite pixel on phones and 3 on wider screens. `src/art.mjs` defines the turkey shapes and its fixed palette. `src/stage.js` makes and caches the poses in bands of four rows.
-
-The effects start after load in idle jobs of up to 6 ms. Each loop pauses when its canvas leaves the screen or its tab is hidden. With reduced motion, the canvases show still frames and a click leaves the turkey still.
-
-Run `node perf/turkey-compare.mjs` and open the printed file to compare the original ASCII frame with the new turkey. See [the design notes](DESIGN-turkey.md) for the options considered.
-
-## How the site gets the list of repositories
-
-The build script reads the list of repositories from the GitHub API. The endpoint `/users/tonywonguf/repos` gives only public repositories. The script also examines the `private` and `visibility` fields of each repository. If a repository is not public, the script does not list it and writes its name in a warning.
-
-The script does not list forks, archived repositories, or the names in `projects.exclude`. If `projects.include` is set, the script lists only the repositories in it, and only while GitHub reports them as public.
-
-## Files
-
-| File | Content |
+| Command | What it does |
 |---|---|
-| `content/site.json` | All text of the page |
-| `assets/Tony_Wong_Resume.pdf` | The public resume. It has no email address and no phone number. |
-| `src/build.mjs` | Gets the repositories and writes `dist/` |
-| `src/repos.mjs` | The filter for public repositories |
-| `src/render.mjs` | Makes the HTML page and `llms.txt` |
-| `src/router.mjs` | BM25 ranking and the 16 skills of the router demo |
-| `src/demo.js` | The script of the router demo |
-| `src/art.mjs` | The Bayer thresholds, turkey shapes, and palette |
-| `src/stage.js` | The dither effects and the turkey stage |
-| `src/style.css` | The styles. The build puts them inline in the page. |
-| `assets/fonts/` | Schibsted Grotesk, cut to Latin characters (SIL Open Font License) |
-| `perf/` | The speed gate, the end-to-end test and the screenshot tools. The site does not use them. |
+| `npm ci` | Installs the packages. |
+| `npm run dev` | Starts the development server. |
+| `npm test` | Runs the component tests (vitest, `test/unit/`). |
+| `npm run build` | Writes `dist/`. The build gets the public repositories from the GitHub API, then runs the leak sweep. |
+| `npm run build:offline` | Builds with the saved list of repositories (`data/repos.json`). Use it with no network. |
+| `npm run preview` | Serves `dist/` at http://127.0.0.1:4321/. Stop it with `npx astro preview stop`. |
+| `npm run e2e` | Runs the Playwright tests on the preview server. |
+| `npm run resume -- --tex FILE --id ID --role ROLE --date YYYY-MM-DD` | Builds one resume PDF. See "Resumes". |
+| `node scripts/resume-preview.mjs` | Checks the text of each resume PDF and writes the page pictures. See "Resumes". |
 
-## Build the site
+Add `?gl=1` to a page address to make the animated field start on a computer with no GPU. Without it, such a computer shows a still frame.
 
-You must have Node.js 20 or later. The build uses no packages.
+## Layers of the page
 
-1. Run `npm test` to do the tests of the repository filter, the page and the ranking.
-2. Run `npm run build` to get the list of repositories from GitHub and write the site to `dist/`.
-3. If you have no network connection, run `npm run build:offline`. This command uses `data/repos.json` from the last build.
-4. To see the page on your computer, run `npm run preview` and open http://localhost:8000.
+1. Back layer: the snake field (`src/scripts/field.js`). Raw WebGL2 draws the tiles into an id texture. A second pass applies the Bayer dither. The tile geometry is made in a worker (`src/scripts/field-worker.js`) from `public/field.json`. The script `scripts/field-data.mjs` writes this file before each build.
+2. Middle layer: the work cards (`src/scripts/cards.js`). One three.js renderer draws each card. A card has the proportions of a credit card (1.586 to 1). It tilts and lifts toward the pointer, and a sheen moves on its edge and its face with the tilt. On a touch screen, the scroll position tilts the cards a little.
+3. Front layer: the text.
 
-## Change the text
+How the field looks (`src/lib/fieldlayout.js`, mirrored in the shader of `field.js`):
 
-All text is in `content/site.json`. Change the text there and build again. Do not put work for an employer, private repositories, an email address, or a phone number in this file. Each fact on the page must come from the resume or from a public repository.
+- Each tile has a crisp outline, one dither pixel (3 CSS px) wide. The tile edges are only a little curved, so the Spectre shape is easy to see.
+- Empty tiles get one of four quiet fill levels. Each level is a regular Bayer pattern.
+- The snake body is a chain of dense tiles with dark gaps between them. The head is a solid tile in the signal color. The food is a tile with a signal outline and a half fill.
+- Zones keep the text calm. On a desktop, the field is strong only right of the hero text. Below the hero, it shows only in the right margin, at half strength. On a phone, it shows only in a band below the hero buttons. Nothing is drawn behind the top bar or the field note. At the edge of a zone, the outlines dissolve in Bayer order over 60 to 180 px, so there is no straight seam. The end-to-end tests read the canvas and check that no pixel is drawn behind the text. A screenshot test checks that the field is visible on the screen in dark and light mode.
 
-## Change the resume
+With reduced motion, or with software WebGL, the field is one still frame that the CPU makes (`src/lib/stillframe.js`). The cards then show a 2D dot picture (`src/scripts/cards-still.js`).
 
-The resume comes from the LaTeX source of the current resume. Before you copy a new PDF to `assets/`, remove the email address and the phone number from the source, and remove each link to a private repository. Then build the PDF with tectonic. A test makes sure that the page has no email address and no phone number. The PDF does not have this test, so examine the PDF yourself.
+The snake engine is in `src/lib/snake.js`. The snake can never die: before each move, the engine makes sure that the head can still get to the tail. If eating would break this rule, the snake moves on and does not grow. At its maximum length, the snake gets shorter again.
 
-## Speed budget
+## Add a work item
 
-Each change must stay in this budget on a simulated phone (Lighthouse, mobile):
+1. Add one file to `src/content/work/`, for example `src/content/work/NAME.json`. Copy the fields of an existing file: `id`, `title`, `oneLine`, `problem`, `built`, `how` (a list), `proof` (`value`, `label`, `source`), `depth` (a list), `stack`, `repo`, `visual` and `roles`. `visual.type` is one of `network-graph`, `flow-columns`, `waveform`, `loop-ring` or `point-cloud` (`src/lib/visuals.js`). `proof.source` gives the repository, the full commit, the file, the lines and the permalink. The case study shows the permalink as a small source link.
+2. Add the `id` to the `work` list of each variant that must show it.
+3. Run `npm test`. The content tests check the fields.
 
-- Performance, Accessibility, Best Practices and SEO: 98 or more each.
-- Largest Contentful Paint: less than 1.2 s.
-- Cumulative Layout Shift: less than 0.02.
-- Total Blocking Time: 0 ms.
-- First load: less than 100 KB.
+## Add a role variant
 
-`perf/README.md` tells how to measure the budget.
+A role variant is a copy of the page with its own hero line, About text, work order and resume. It is not secret, but it is not linked. Each variant page has `noindex`, and it is not in the sitemap or in `robots.txt`.
 
-These rules keep the page in the budget:
+1. Copy `src/variants/backend.json` to `src/variants/NAME.json`.
+2. Set `id` and `role`. Set `slug` to 6 to 16 random lower-case letters or digits. The page address is `/r/SLUG/`.
+3. Set `resume` to an `id` from `public/resume/manifest.json`, and set `work`, `hero` and `about`.
+4. Run `npm test`, then `npm run build`. The build fails if a variant is not correct or if a hidden address is in the sitemap, in `robots.txt` or on the main page.
 
-- The page has one HTML file with the styles inline. Gzipped, it must stay under 14 KB, so that it fits in the first TCP window. A test makes sure of this.
-- The build puts all scripts in one file, about 9 KB gzipped. The name of the file has a hash of its content (for example `app.b761d79417.js`), so a browser never uses an old cached script with a new page. The page loads it with `defer`, so the script does not stop the first paint.
-- The effects use canvases, not images, so they cannot be the largest paint. CSS gives each canvas its size, so a late draw does not move the layout.
-- The fonts use `font-display: optional`. If a font is late, the browser keeps the system font and the text does not move.
-- The page has no images. The measured numbers are in HTML tables.
+Only one variant has the `id` "main". It has no slug, and it is the page at `/`.
 
-## Publish
+## Resumes
 
-The workflow `.github/workflows/pages.yml` does the tests, builds the site, and publishes `dist/` to GitHub Pages. It operates on each push to `main` and one time each day. The daily build adds new public repositories to the site.
+`scripts/resume.mjs` builds a resume PDF from a LaTeX file with tectonic. It removes phone numbers from the source and stops if one is left. With `--project DIR`, it copies a LaTeX project folder and removes phone numbers from each `.tex` file in the copy. It sets the PDF title, author, subject and keywords (the version). It writes `public/resume/TonyWong_Resume-ID.pdf` and adds the version to `public/resume/manifest.json`.
+
+After a new PDF, run `node scripts/resume-preview.mjs`. It reads the visible text of each PDF with pdf.js and stops if it finds a phone number or a local path. Then it writes one WebP picture of each page (`TonyWong_Resume-ID-p1.webp`) and adds `pages` and `preview` to the manifest. pdf.js runs only here. The site does not ship it.
+
+The main page uses the `ai-tooling` resume. Each role page uses its own. The resume window shows the PDF inline when the browser has a PDF viewer (`navigator.pdfViewerEnabled`). Otherwise it shows the page pictures. It has "Open in new tab" and "Download". The download file name is `TonyWong_Resume.pdf`.
+
+## Seasons and light or dark mode
+
+`src/content/palettes.json` holds 8 color sets: 4 seasons, each in light and dark. The season comes from the local date of the visitor (December to February is winter). The mode comes from the system setting, and the button at the top right changes it. The choice is kept in `localStorage`. Add `?season=summer` to an address to see another season.
+
+The tests check that each set meets WCAG AA. To pick new sets, open the hidden review page `/p/34hqcjwh7s/`. It shows the candidates of `src/content/palette-candidates.json` as small live heroes. Pick one per season and mode, use "Copy picks", and put the result in `palettes.json`.
+
+## Daily build
+
+`.github/workflows/pages.yml` builds and publishes the site after each push to `main`, and each day at 09:17 UTC. The daily build gets the list of public repositories again. "More on GitHub" shows the public repositories with the topic `portfolio`, newest first. It does not show forks, the names in `moreWork.exclude` of `src/content/site.json`, or the repositories that are already work cards. A repository that is not public is never listed.
+
+## Koi pond
+
+The pond comes from the repository `tonywonguf/koi-grain` (see its `docs/pond.md`). Copy these files from it:
+
+- `dist/pond/pond-loader.js` and `dist/pond/koi-pond.js` to `public/pond/`
+- `web/koi/` to `public/pond/koi/` (the sheets, `koi.json` and the license files)
+
+`src/scripts/boot.js` imports the loader and calls `lazyPond` with the page tokens (`palette: "css"`), the mode, and the dither cell of the field (3 px). The pond loads only when the About part comes within 300 px of the view. The mode button calls `pond.set({ mode })`. A `season` event calls `pond.set({})`, so the pond reads the new tokens.
+
+## Analytics
+
+The site counts page views with GoatCounter. Set `analytics.goatcounter` in `src/content/site.json` to the site code. When the value is empty, the page loads no analytics.
+
+- The counter script is a copy of the GoatCounter `count.js` in `public/gc/count.js` (ISC license, in `public/gc/LICENSE.txt`). No third-party script host is used.
+- `src/lib/analytics.js` adds the script after the first paint and idle time, so it does not change LCP or TBT. It sets `data-goatcounter` to the https endpoint.
+- It does not count local visits: localhost, private network addresses and `file:` pages.
+- Each role page counts with its own path (`/r/SLUG/`), so the counts show which role link was opened.
+
+To update `count.js`, download it again from https://gc.zgo.at/count.js, read the change, and run the end-to-end tests.
+
+`public/THIRD-PARTY-NOTICES.txt` lists the third-party parts of the site and their licenses.
+
+## Privacy rules
+
+The build output must not contain a phone number, a street address, EXIF data, a local file path or the plain email address. The page keeps the email address in two reversed parts, and a script joins them. `scripts/sweep.mjs` checks all of `dist/` after each build, PDF text included.

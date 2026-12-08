@@ -1,0 +1,220 @@
+// Snake engine on any graph (the site uses the Spectre adjacency graph).
+//
+// Safety invariant: after every move there is a path from the head to the tail through
+// free tiles. The engine only takes moves that keep it.
+// Why a safe move always exists: when the snake does not grow, the first step of a shortest
+// path from the head to the tail keeps the invariant, because the old tail tile becomes
+// free and it touches the new tail. A move onto food that would break the invariant if the
+// snake grew is taken without growth. So the snake never gets stuck and never dies.
+// Removing tail segments (the shrink phase) also keeps the invariant.
+
+/** Small seeded random generator (mulberry32). Returns numbers in [0, 1). */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Snake {
+  /**
+   * @param {number[][]} adj neighbour lists (local indices)
+   * @param {object} o options: seed, startLen (>= 3), maxLen, growAt (foods at max
+   *   length before the shrink phase), weight(i) (food spawn weight, default 1)
+   */
+  constructor(adj, o = {}) {
+    if (!adj.length) throw new Error("empty graph");
+    this.adj = adj;
+    this.n = adj.length;
+    this.random = rng(o.seed ?? 1);
+    this.startLen = Math.max(3, o.startLen ?? 4);
+    this.maxLen = Math.max(this.startLen, Math.min(o.maxLen ?? 40, this.n - 2));
+    this.growAt = o.growAt ?? 6;
+    this.weight = o.weight ?? (() => 1);
+    this.occ = new Uint8Array(this.n);
+    this.mark = new Int32Array(this.n);
+    this.dist = new Int32Array(this.n);
+    this.queue = new Int32Array(this.n);
+    this.stamp = 0;
+    this.steps = 0;
+    this.eaten = 0;
+    this.fullFoods = 0;
+    this.shrinking = false;
+    this.sinceEat = 0;
+    this.body = this.#startBody();
+    for (const v of this.body) this.occ[v] = 1;
+    this.food = -1;
+    this.spawnFood();
+  }
+
+  // A simple path of startLen tiles, found by a greedy walk from a random tile. The path
+  // must already keep the invariant (the head reaches the tail), or the first move fails.
+  #startBody() {
+    for (let tries = 0; tries < 400; tries++) {
+      const path = [Math.floor(this.random() * this.n)];
+      const used = new Set(path);
+      while (path.length < this.startLen) {
+        const last = path[path.length - 1];
+        const next = this.adj[last].filter((v) => !used.has(v));
+        if (!next.length) break;
+        const v = next[Math.floor(this.random() * next.length)];
+        path.push(v);
+        used.add(v);
+      }
+      if (path.length === this.startLen && this.reachesTail(path)) return path;
+    }
+    throw new Error("graph too small for the snake");
+  }
+
+  get head() {
+    return this.body[0];
+  }
+
+  get tail() {
+    return this.body[this.body.length - 1];
+  }
+
+  /** Put food on a free tile, chosen by weight. Returns the tile or -1. */
+  spawnFood() {
+    let total = 0;
+    for (let i = 0; i < this.n; i++) if (!this.occ[i]) total += this.weight(i);
+    if (total <= 0) {
+      this.food = -1;
+      return -1;
+    }
+    let r = this.random() * total;
+    let pick = -1;
+    for (let i = 0; i < this.n; i++) {
+      if (this.occ[i]) continue;
+      pick = i;
+      r -= this.weight(i);
+      if (r < 0) break;
+    }
+    this.food = pick;
+    this.sinceEat = 0;
+    return pick;
+  }
+
+  // Breadth-first distances from src over free tiles. target (if >= 0) may be occupied.
+  // Returns the distance to target, or -1. this.dist holds distances for tiles with
+  // this.mark === this.stamp.
+  #bfs(src, occ, target = -1) {
+    const st = ++this.stamp;
+    const { mark, dist, queue, adj } = this;
+    let head = 0;
+    let tail = 0;
+    mark[src] = st;
+    dist[src] = 0;
+    queue[tail++] = src;
+    while (head < tail) {
+      const u = queue[head++];
+      if (u === target) return dist[u];
+      for (const v of adj[u]) {
+        if (mark[v] === st) continue;
+        if (occ[v] && v !== target) continue;
+        mark[v] = st;
+        dist[v] = dist[u] + 1;
+        queue[tail++] = v;
+      }
+    }
+    return -1;
+  }
+
+  /** True when the head of body can reach its tail through tiles not in body. */
+  reachesTail(body) {
+    const occ = new Uint8Array(this.n);
+    for (const v of body) occ[v] = 1;
+    const h = body[0];
+    const t = body[body.length - 1];
+    occ[h] = 0;
+    const d = this.#bfs(h, occ, t);
+    return d > 0;
+  }
+
+  /** Distances from food over free tiles (current state), as a function of a tile. */
+  #foodDistance() {
+    if (this.food < 0) return () => Infinity;
+    this.#bfs(this.food, this.occ);
+    const st = this.stamp;
+    const mark = this.mark.slice();
+    const dist = this.dist.slice();
+    return (v) => (mark[v] === st ? dist[v] : Infinity);
+  }
+
+  /** The safe moves: [{ to, grow }]. Exported for tests. */
+  safeMoves() {
+    const out = [];
+    const body = this.body;
+    const tail = this.tail;
+    const canGrow = !this.shrinking && body.length < this.maxLen;
+    for (const c of this.adj[this.head]) {
+      if (this.occ[c] && c !== tail) continue;
+      const eats = c === this.food;
+      if (eats && canGrow && c !== tail) {
+        const grown = [c, ...body];
+        if (this.reachesTail(grown)) {
+          out.push({ to: c, grow: true });
+          continue;
+        }
+      }
+      const moved = [c, ...body.slice(0, -1)];
+      if (this.reachesTail(moved)) out.push({ to: c, grow: false });
+    }
+    return out;
+  }
+
+  /** One move. Returns { to, grow, ate, dropped } where dropped is the freed tile or -1. */
+  step() {
+    const moves = this.safeMoves();
+    if (!moves.length) throw new Error("no safe move: invariant broken");
+    const d = this.#foodDistance();
+    let best = moves[0];
+    let bestScore = Infinity;
+    for (const m of moves) {
+      // Lower is better: distance to food, a bonus for eating, a small random tie break.
+      const score = (m.to === this.food ? -1 : d(m.to)) + this.random() * 0.5;
+      if (score < bestScore) {
+        bestScore = score;
+        best = m;
+      }
+    }
+    const ate = best.to === this.food;
+    let dropped = -1;
+    if (!best.grow) {
+      dropped = this.body.pop();
+      this.occ[dropped] = 0;
+    }
+    this.body.unshift(best.to);
+    this.occ[best.to] = 1;
+    if (this.shrinking && this.body.length > this.startLen) {
+      // Drop one more tail tile per move until the start length.
+      const extra = this.body.pop();
+      this.occ[extra] = 0;
+      if (dropped < 0) dropped = extra;
+      if (this.body.length <= this.startLen) this.shrinking = false;
+    } else if (this.shrinking) {
+      this.shrinking = false;
+    }
+    this.steps++;
+    this.sinceEat++;
+    if (ate) {
+      this.eaten++;
+      if (this.body.length >= this.maxLen) {
+        this.fullFoods++;
+        if (this.fullFoods >= this.growAt) {
+          this.shrinking = true;
+          this.fullFoods = 0;
+        }
+      }
+      this.spawnFood();
+    } else if (this.sinceEat > 3 * this.n) {
+      // Food the snake cannot reach for a long time moves.
+      this.spawnFood();
+    }
+    return { to: best.to, grow: best.grow, ate, dropped };
+  }
+}

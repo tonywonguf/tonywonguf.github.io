@@ -1,0 +1,15 @@
+{
+  "name": "Tony Wong",
+  "role": "Software engineer",
+  "location": "Herndon, Virginia",
+  "siteUrl": "https://tonywonguf.github.io/",
+  "githubUser": "tonywonguf",
+  "links": {
+    "github": "https://github.com/tonywonguf",
+    "linkedin": "https://www.linkedin.com/in/tony-wong-uf"
+  },
+  "email": { "user": "t.wong0902", "domain": "gmail.com" },
+  "moreWork": { "topic": "portfolio", "exclude": ["tonywonguf.github.io"] },
+  "analytics": { "goatcounter": "tonyyywwwong" },
+  "koiCaption": "This koi grows from my GitHub activity, rebuilt daily."
+}

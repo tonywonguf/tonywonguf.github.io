@@ -1,0 +1,16 @@
+{
+  "_doc": "One variant. See README section 'Add a role variant'.",
+  "id": "ai-tooling",
+  "role": "ai-tooling",
+  "slug": "smpbsx5y",
+  "resume": "ai-tooling",
+  "work": [
+    "kumodesu",
+    "murmel",
+    "harness-loop"
+  ],
+  "hero": "Tools that make coding agents load the right context and check their work.",
+  "about": [
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I build tools for coding agents and measure them like experiments. Kumodesu picks the right skills from 162 in 22 ms. Murmel lets parallel agent sessions share one board. harness-loop promotes a fix only on a significant held-out gain."
+  ]
+}

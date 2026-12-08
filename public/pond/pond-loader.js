@@ -1,0 +1,1 @@
+function m(e,r={},t=new URL("./koi-pond.js",import.meta.url)){return new Promise((i,s)=>{const o=new IntersectionObserver(c=>{c.some(n=>n.isIntersecting)&&(o.disconnect(),import(t.toString()).then(n=>n.mountPond(e,r)).then(i,s))},{rootMargin:"300px"});o.observe(e)})}export{m as lazyPond};

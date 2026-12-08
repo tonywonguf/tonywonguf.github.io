@@ -1,0 +1,33 @@
+{
+  "id": "miltoast",
+  "kind": "software",
+  "title": "Miltoast",
+  "oneLine": "A vector search core in C with a Go CLI. It benchmarks exact and HNSW search across all 96 valid feature combinations.",
+  "problem": "Vector search trades recall for speed, and most write-ups show one point on that curve. I measured every combination the same way, with confidence intervals.",
+  "built": "An in-memory core in C11 with no third-party code, a C API, and a Go CLI with a checksummed journal, plus a benchmark on SIFT and BEIR SciFact.",
+  "how": [
+    "Seven switches (HNSW, INT8, SIMD, four-query batches, blocked tiles, partitions, hybrid keyword search) give 96 valid builds.",
+    "Each run is its own process, with the order shuffled in each repeat and 95% confidence intervals.",
+    "Tests run under address and undefined-behavior sanitizers, with allocation-failure checks."
+  ],
+  "proof": {
+    "value": "17.8x",
+    "label": "faster exact search than its own reference scan on SIFT 100k, bit-identical results, one thread, +28% memory",
+    "source": {
+      "repo": "tonywonguf/miltoast",
+      "commit": "298ab1fa16fb69c066312d4ff82ddc2688aab5c2",
+      "file": "docs/reports/feature-combinations.md",
+      "lines": [7, 12, 30],
+      "url": "https://github.com/tonywonguf/miltoast/blob/298ab1fa16fb69c066312d4ff82ddc2688aab5c2/docs/reports/feature-combinations.md#L12"
+    }
+  },
+  "depth": [
+    "Exact INT8+SIMD cuts SIFT 100k p99 from 30.9 ms to 1.76 ms.",
+    "Approximate HNSW+INT8+BATCH4+SIMD: 8,622 QPS and 145 us p99 at 0.985 recall@10 (report:70).",
+    "HNSW builds take 28 to 48 s, against less than 0.15 s for an exact build."
+  ],
+  "stack": ["C11", "Go (cgo)", "SIMD (AVX2, FMA)", "Make"],
+  "repo": "https://github.com/tonywonguf/miltoast",
+  "visual": {"type": "point-cloud", "note": "A query point pulls its 10 nearest neighbours closer."},
+  "roles": ["backend", "infra"]
+}

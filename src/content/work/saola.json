@@ -1,0 +1,33 @@
+{
+  "id": "saola",
+  "kind": "software",
+  "title": "saola",
+  "oneLine": "Local push-to-talk dictation for Linux on Wayland. Speech is turned into text and cleaned on the GPU, then typed into the active window.",
+  "problem": "In 200 of my recordings, an existing dictation app's fuzzy word list inserted custom words 59 times, many of them wrong ('another agent' became 'Anthropic'). Clipboard pasting also breaks terminal apps.",
+  "built": "Four small Rust and Python services around the Handy speech engine: an exact-rule proxy, a cleanup model that stays loaded on the GPU, a virtual-keyboard typist and a review loop that suggests new rules.",
+  "how": [
+    "Parakeet TDT 0.6B turns speech into text on the GPU. A proxy applies exact phrase rules, then a small local model adds punctuation and removes filler words.",
+    "Text goes in as key presses through the Wayland virtual-keyboard protocol. An end-to-end probe found 29 of 246 key codes unsafe in Ghostty, so the typist uses only 48 safe ones.",
+    "If the cleanup model stops or takes more than 8 seconds, the raw text still arrives."
+  ],
+  "proof": {
+    "value": "about 0.2 s",
+    "label": "for the local cleanup model to fix one sentence, kept loaded on the GPU",
+    "source": {
+      "repo": "tonywonguf/saola",
+      "commit": "ba56fc7936c317c5e2afccd2e08d62a51e514fb4",
+      "file": "README.md",
+      "lines": [140],
+      "url": "https://github.com/tonywonguf/saola/blob/ba56fc7936c317c5e2afccd2e08d62a51e514fb4/README.md#L140"
+    }
+  },
+  "depth": [
+    "Live captions: 7.7 ms of CPU time per 40 ms of audio, and a word shows about 0.1 s after it is spoken (components/handy-type/README.md:159).",
+    "Everything listens only on 127.0.0.1, and the logs keep counts and times, not the dictated text.",
+    "It runs daily on one machine (Arch, sway, AMD GPU). The second-machine install is not yet tested."
+  ],
+  "stack": ["Rust", "Python", "Wayland (virtual keyboard, layer shell)", "Ollama", "Parakeet TDT", "systemd user units"],
+  "repo": "https://github.com/tonywonguf/saola",
+  "visual": {"type": "waveform", "note": "A particle waveform settles into a line of text."},
+  "roles": ["main", "ai-tooling", "infra"]
+}

@@ -1,0 +1,16 @@
+{
+  "_doc": "One variant. See README section 'Add a role variant'.",
+  "id": "backend",
+  "role": "backend",
+  "slug": "jh3bfa5e",
+  "resume": "backend",
+  "work": [
+    "miltoast",
+    "murmel",
+    "kumodesu"
+  ],
+  "hero": "Backend systems in Go, C and Rust, benchmarked.",
+  "about": [
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I work in Go, C and Rust. Miltoast, my vector search core in C, measures all 96 feature combinations with confidence intervals. Murmel is a Rust CLI over the Taskwarrior database, with claims tested under parallel processes. I have also implemented Raft in Go."
+  ]
+}

@@ -1,0 +1,25 @@
+koi-grain
+Copyright (c) 2026 Tony Wong. MIT License, see LICENSE.
+
+This project contains a modified copy of git-koi in vendor/git-koi:
+  git-koi, Copyright (c) 2026 Anthony Yalong
+  https://github.com/yalongwastaken/git-koi (commit 3d2661c)
+  MIT License, see LICENSES/git-koi-MIT.txt and vendor/git-koi/LICENSE
+Changes to the copy in vendor/git-koi:
+  - src/motion.rs: new function calculate_free_swim_pose (a tail beat with a
+    stroke level and a turn, for a koi that the page moves).
+  - src/render.rs: render_pose and build_spine have an extra bend parameter.
+    New function render_free_pose draws the koi with the head at the pond center.
+  - src/main.rs: removed. koi-grain does not use the git-koi command.
+The koi frames in web/koi/ are drawn by git-koi. Each copy of those frames, of a
+build that contains git-koi, or of a substantial part of git-koi must include the
+git-koi copyright notice and license text.
+
+The motion model in web/koi-motion.js is written for this project. The research
+that it uses is listed in docs/motion.md.
+
+Visual inspiration:
+  grainrad.com, a free browser tool by Alim.
+  No code, shader, image or other asset of grainrad.com is in this project.
+  The effects use public image-processing methods (ordered dither, halftone,
+  ASCII ramps, film grain), written for this project.

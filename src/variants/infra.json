@@ -1,0 +1,16 @@
+{
+  "_doc": "One variant. See README section 'Add a role variant'.",
+  "id": "infra",
+  "role": "infra",
+  "slug": "getr6qrk",
+  "resume": "infra",
+  "work": [
+    "harness-loop",
+    "saola",
+    "miltoast"
+  ],
+  "hero": "Infrastructure that proves a change before it switches.",
+  "about": [
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I like changes that can be undone. harness-loop runs new versions in shadow mode and rolls back by itself. saola installs with a dry run, backs up each file it changes, and keeps its models checked by SHA-256. All of it runs as systemd user services."
+  ]
+}

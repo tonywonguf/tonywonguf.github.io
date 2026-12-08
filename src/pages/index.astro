@@ -1,0 +1,6 @@
+---
+import Page from "../components/Page.astro";
+import { variants } from "../lib/load.js";
+const main = variants.find((v) => v.id === "main");
+---
+<Page variant={main} />

@@ -1,0 +1,178 @@
+// The only script before the first paint finishes. It wires the controls and starts the
+// heavy parts (field, cards, koi) later. Keep it small.
+import { decodeEmail } from "../lib/email.js";
+import { loadCounter } from "../lib/analytics.js";
+
+const root = document.documentElement;
+root.classList.add("js");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Light and dark. The head script set the start mode.
+const modeBtn = document.querySelector(".mode");
+const label = () => {
+  if (modeBtn) modeBtn.setAttribute("aria-label", root.dataset.mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
+};
+const setMode = (m, store) => {
+  root.dataset.mode = m;
+  if (store) {
+    try {
+      localStorage.setItem("mode", m);
+    } catch {}
+  }
+  label();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", getComputedStyle(root).getPropertyValue("--surface").trim());
+  dispatchEvent(new Event("palette"));
+};
+label();
+setMode(root.dataset.mode, false);
+modeBtn?.addEventListener("click", () => setMode(root.dataset.mode === "dark" ? "light" : "dark", true));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+  let stored = null;
+  try {
+    stored = localStorage.getItem("mode");
+  } catch {}
+  if (!stored) setMode(e.matches ? "dark" : "light", false);
+});
+
+// Email links: the address exists only after this script joins it.
+for (const a of document.querySelectorAll("a[data-u]")) {
+  a.href = "mailto:" + decodeEmail(a.dataset.u, a.dataset.d);
+}
+
+// Dialog commands (invoker commands) for browsers without them.
+if (!("commandForElement" in HTMLButtonElement.prototype)) {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("button[commandfor]");
+    if (!b) return;
+    const d = document.getElementById(b.getAttribute("commandfor"));
+    const c = b.getAttribute("command");
+    if (!(d instanceof HTMLDialogElement)) return;
+    if (c === "show-modal" && !d.open) d.showModal();
+    if (c === "close") d.close();
+  });
+}
+// Click on the backdrop closes a sheet (closedby="any") in browsers without it.
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  for (const d of document.querySelectorAll("dialog.sheet")) {
+    d.addEventListener("click", (e) => {
+      if (e.target === d) d.close();
+    });
+  }
+}
+
+// Resume: the link opens the PDF when scripts are off. With scripts it opens the sheet.
+// With scripts the link acts as a button (it opens a dialog), so Space opens it too.
+const sheet = document.getElementById("resume");
+for (const a of document.querySelectorAll("a[data-resume]")) {
+  if (sheet) a.setAttribute("role", "button");
+  a.addEventListener("keydown", (e) => {
+    // Space opens the dialog, as on a button. Shift+Space still scrolls up.
+    if (e.key === " " && sheet && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      a.click();
+    }
+  });
+  a.addEventListener("click", (e) => {
+    if (!sheet || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    const box = sheet.querySelector(".pdf");
+    if (box && !box.querySelector("iframe") && navigator.pdfViewerEnabled !== false) {
+      const f = document.createElement("iframe");
+      f.src = box.dataset.src;
+      f.title = "Resume PDF";
+      box.prepend(f);
+    }
+    sheet.showModal();
+  });
+}
+
+// Heavy parts start after the first paint, in idle time.
+const idle = (fn, t = 1200) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: t }) : setTimeout(fn, 200));
+const after = (fn) => {
+  const go = () => setTimeout(() => idle(fn), 300);
+  if (document.readyState === "complete") go();
+  else addEventListener("load", go, { once: true });
+};
+const near = (el, fn, margin = "300px") => {
+  if (!el) return;
+  const io = new IntersectionObserver(
+    (es) => {
+      if (es.some((x) => x.isIntersecting)) {
+        io.disconnect();
+        fn();
+      }
+    },
+    { rootMargin: margin },
+  );
+  io.observe(el);
+};
+
+// One cheap check, so a browser without WebGL never downloads the field or three.js.
+// A software rasterizer (SwiftShader, llvmpipe: no GPU, or the GPU is blocked) burns the
+// CPU on every frame. There the field draws one still frame and the cards keep their
+// static dot pictures.
+const detectGpu = () => {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) return "none";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    const soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    // ?gl=1 forces the full motion path (tests and review on machines without a GPU).
+    return soft && !/[?&]gl=1/.test(location.search) ? "soft" : "gpu";
+  } catch {
+    return "none";
+  }
+};
+
+// Page count: after the first paint, so it never adds to LCP or TBT.
+after(() => loadCounter());
+
+after(() => {
+  // Context creation is not free (more so in software), so it waits for idle time too.
+  const gpu = detectGpu();
+  root.dataset.gpu = gpu;
+  if (gpu === "none") return koiLater();
+  const canvas = document.getElementById("field");
+  const still = reduced.matches || gpu === "soft";
+  if (canvas) import("./field.js").then((m) => m.start(canvas, { reduced: still })).catch(() => {});
+  if (gpu === "soft")
+    near(document.querySelector(".cards"), () => {
+      import("./cards-still.js").then((m) => m.start(document.querySelectorAll(".card"))).catch(() => {});
+    });
+  if (gpu === "gpu") near(document.querySelector(".cards"), () => {
+    import("./cards.js").then((m) => m.start(document.querySelectorAll(".card"), { reduced: reduced.matches })).catch(() => {});
+  });
+  koiLater();
+});
+
+function koiLater() {
+  // The koi pond (repo koi-grain, files in public/pond). The loader waits until the slot is
+  // within 300 px of the view, then imports the pond module. The pond uses the same dither
+  // cell (3 px) and reads the five color tokens from CSS.
+  const stage = document.querySelector("[data-koi-slot] .koi-stage");
+  if (!stage) return;
+  import(/* @vite-ignore */ "/pond/pond-loader.js")
+    .then((m) =>
+      m.lazyPond(stage, {
+        base: "/pond/koi",
+        palette: "css",
+        mode: root.dataset.mode,
+        cell: 3,
+        still: reduced.matches,
+        label: "A koi swims in a small stone pond.",
+      }),
+    )
+    .then((pond) => {
+      stage.closest("figure")?.classList.add("has-pond");
+      // The mode can change while the pond module loads.
+      pond.set({ mode: root.dataset.mode });
+      // The mode toggle sends "palette"; a season change sends "season".
+      addEventListener("palette", () => pond.set({ mode: root.dataset.mode }));
+      addEventListener("season", () => pond.set({}));
+    })
+    .catch(() => {});
+}

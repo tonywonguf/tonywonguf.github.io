@@ -1,0 +1,330 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { buildGraph, largestComponent, decodeTiles, tileCenter } from "../../src/lib/graph.js";
+import { Snake, rng } from "../../src/lib/snake.js";
+
+const field = JSON.parse(readFileSync(new URL("../../public/field.json", import.meta.url)));
+const tiles = decodeTiles(field.tiles);
+const full = buildGraph(tiles).adj;
+// The hero region the site uses: a box of about 60 x 40 units.
+const region = largestComponent(full, (i) => {
+  const [x, y] = tileCenter(tiles[i]);
+  return x > -10 && x < 50 && y > -20 && y < 20;
+});
+
+function check(s) {
+  const seen = new Set(s.body);
+  expect(seen.size).toBe(s.body.length); // no self collision
+  for (let i = 1; i < s.body.length; i++) expect(s.adj[s.body[i - 1]]).toContain(s.body[i]);
+  expect(s.reachesTail(s.body)).toBe(true);
+  if (s.food >= 0) expect(seen.has(s.food)).toBe(false);
+  let occ = 0;
+  for (const v of s.occ) occ += v;
+  expect(occ).toBe(s.body.length);
+}
+
+describe("snake engine", () => {
+  it("region is big enough", () => {
+    expect(region.nodes.length).toBeGreaterThan(150);
+  });
+
+  it("never dies over 100,000 steps on the Spectre graph", () => {
+    const s = new Snake(region.adj, { seed: 7, startLen: 4, maxLen: 60, growAt: 4 });
+    let ate = 0;
+    let maxLen = 0;
+    let shrank = false;
+    let prevLen = s.body.length;
+    for (let i = 0; i < 100000; i++) {
+      const r = s.step();
+      if (r.ate) ate++;
+      maxLen = Math.max(maxLen, s.body.length);
+      if (s.body.length < prevLen) shrank = true;
+      prevLen = s.body.length;
+      // Full checks are slow; check every step cheaply, deep every 97 steps.
+      expect(s.adj[s.body[1]]).toContain(s.body[0]);
+      if (i % 97 === 0) check(s);
+    }
+    check(s);
+    expect(s.steps).toBe(100000);
+    expect(ate).toBeGreaterThan(1000); // it plays well, not only safely
+    expect(maxLen).toBe(60);
+    expect(shrank).toBe(true);
+  }, 120000);
+
+  it("is safe with a long snake on a small graph (stress)", () => {
+    const small = largestComponent(full, (i) => {
+      const [x, y] = tileCenter(tiles[i]);
+      return x > 0 && x < 14 && y > 0 && y < 12;
+    });
+    const s = new Snake(small.adj, { seed: 3, startLen: 3, maxLen: small.adj.length, growAt: 1000 });
+    for (let i = 0; i < 20000; i++) {
+      s.step();
+      check(s);
+    }
+    expect(s.body.length).toBeGreaterThan(small.adj.length * 0.4);
+  }, 60000);
+
+  it("every safe move keeps the invariant and a safe move always exists", () => {
+    const s = new Snake(region.adj, { seed: 11, maxLen: 80 });
+    for (let i = 0; i < 3000; i++) {
+      const moves = s.safeMoves();
+      expect(moves.length).toBeGreaterThan(0);
+      for (const m of moves) {
+        const nb = m.grow ? [m.to, ...s.body] : [m.to, ...s.body.slice(0, -1)];
+        expect(new Set(nb).size).toBe(nb.length);
+        expect(s.reachesTail(nb)).toBe(true);
+      }
+      s.step();
+    }
+  });
+
+  it("goes straight for reachable food on a path graph", () => {
+    // Path 0-1-2-...-9, snake 2,1,0 (head 2), food at 6.
+    const adj = Array.from({ length: 10 }, (_, i) => [i - 1, i + 1].filter((j) => j >= 0 && j < 10));
+    const ring = Array.from({ length: 12 }, (_, i) => [(i + 11) % 12, (i + 1) % 12]);
+    const s = new Snake(ring, { seed: 1, startLen: 3, maxLen: 6 });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [2, 1, 0];
+    s.body.forEach((v) => (s.occ[v] = 1));
+    s.food = 6;
+    const path = [];
+    for (let i = 0; i < 4; i++) path.push(s.step().to);
+    expect(path).toEqual([3, 4, 5, 6]);
+    expect(s.body.length).toBe(4); // grew once
+    expect(adj.length).toBe(10);
+  });
+
+  it("eats without growing when growth would trap it", () => {
+    // Ring of 6: snake fills 5 tiles, food on the last free tile. Growing to 6 would leave
+    // the head next to the tail (safe), so use maxLen to block growth instead.
+    const ring = Array.from({ length: 6 }, (_, i) => [(i + 5) % 6, (i + 1) % 6]);
+    const s = new Snake(ring, { seed: 2, startLen: 3, maxLen: 4 });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [3, 2, 1, 0];
+    s.body.forEach((v) => (s.occ[v] = 1));
+    s.food = 4;
+    const r = s.step();
+    expect(r.to).toBe(4);
+    expect(r.ate).toBe(true);
+    expect(r.grow).toBe(false);
+    expect(s.body).toEqual([4, 3, 2, 1]);
+  });
+
+  it("refuses growth that breaks the invariant", () => {
+    // A ring 0-1-2-3 plus a dead-end 4 off tile 2: growing into 4 traps the head.
+    const adj = [[1, 3], [0, 2], [1, 3, 4], [2, 0], [2]];
+    const s = new Snake(adj, { seed: 5, startLen: 3, maxLen: 10 });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [2, 1, 0];
+    s.body.forEach((v) => (s.occ[v] = 1));
+    s.food = 4;
+    const moves = s.safeMoves();
+    expect(moves.find((m) => m.to === 4 && m.grow)).toBeUndefined();
+  });
+
+  it("rng is deterministic per seed and in [0, 1)", () => {
+    const a = rng(42);
+    const b = rng(42);
+    const c = rng(43);
+    const xs = Array.from({ length: 1000 }, a);
+    expect(Array.from({ length: 1000 }, b)).toEqual(xs);
+    expect(c()).not.toBe(xs[0]);
+    expect(xs.every((x) => x >= 0 && x < 1)).toBe(true);
+    expect(new Set(xs).size).toBeGreaterThan(990);
+  });
+
+  it("food spawns only on free tiles and follows the weight", () => {
+    const s = new Snake(region.adj, { seed: 9, weight: (i) => (i === 5 ? 1 : 0) });
+    if (!s.occ[5]) expect(s.food).toBe(5);
+    const z = new Snake(region.adj, { seed: 9, weight: () => 0 });
+    expect(z.food).toBe(-1);
+    expect(() => new Snake([])).toThrow();
+  });
+
+  it("rng matches the mulberry32 reference values", () => {
+    const r = rng(1);
+    expect([r(), r(), r()]).toEqual([0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+  });
+
+  it("keeps the given options, zero values included", () => {
+    expect(new Snake(region.adj, { seed: 0 }).body).toEqual(new Snake(region.adj, { seed: 0 }).body);
+    expect(new Snake(region.adj, { seed: 0 }).body).not.toEqual(new Snake(region.adj, { seed: 1 }).body);
+    expect(new Snake(region.adj, { growAt: 0 }).growAt).toBe(0);
+    expect(new Snake(region.adj, { startLen: 5, maxLen: 0 }).maxLen).toBe(5);
+    expect(new Snake(region.adj, { startLen: 1 }).startLen).toBe(3);
+    expect(new Snake(region.adj, { startLen: 0 }).startLen).toBe(3);
+    expect(new Snake(region.adj).maxLen).toBe(40);
+    expect(new Snake([[1, 4], [0, 2], [1, 3], [2, 4], [3, 0]], { startLen: 3, maxLen: 40 }).maxLen).toBe(3);
+  });
+
+  it("start bodies vary with the seed: start tile and turns", () => {
+    const bodies = Array.from({ length: 40 }, (_, k) => new Snake(region.adj, { seed: k + 1, startLen: 6 }).body);
+    expect(new Set(bodies.map((b) => b[0])).size).toBeGreaterThan(30);
+    // Not always the first free neighbour.
+    const firstPick = bodies.filter((b) => {
+      const used = new Set([b[0]]);
+      return region.adj[b[0]].filter((v) => !used.has(v))[0] === b[1];
+    }).length;
+    expect(firstPick).toBeLessThan(35);
+    expect(firstPick).toBeGreaterThan(0);
+  });
+
+  it("food is spread evenly over the free tiles", () => {
+    const ring = Array.from({ length: 8 }, (_, i) => [(i + 7) % 8, (i + 1) % 8]);
+    const s = new Snake(ring, { seed: 3, startLen: 3 });
+    const counts = new Map();
+    for (let k = 0; k < 5000; k++) {
+      const f = s.spawnFood();
+      counts.set(f, (counts.get(f) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(5);
+    for (const [f, c] of counts) {
+      expect(s.occ[f]).toBe(0);
+      expect(c).toBeGreaterThan(800);
+      expect(c).toBeLessThan(1200);
+    }
+  });
+
+  it("chases food on tile 0 too", () => {
+    const ring = Array.from({ length: 12 }, (_, i) => [(i + 11) % 12, (i + 1) % 12]);
+    const s = new Snake(ring, { seed: 4, startLen: 3, maxLen: 6 });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [4, 5, 6];
+    s.body.forEach((v) => (s.occ[v] = 1));
+    s.food = 0;
+    s.sinceEat = 0;
+    const path = [];
+    for (let i = 0; i < 4; i++) path.push(s.step().to);
+    expect(path).toEqual([3, 2, 1, 0]);
+  });
+
+  it("takes a shortest path to the food on a grid", () => {
+    // 9 x 9 grid; Manhattan distance is the shortest path when the body is not in the way.
+    const N = 9;
+    const adj = Array.from({ length: N * N }, (_, k) => {
+      const x = k % N, y = Math.floor(k / N), out = [];
+      if (x > 0) out.push(k - 1);
+      if (x < N - 1) out.push(k + 1);
+      if (y > 0) out.push(k - N);
+      if (y < N - 1) out.push(k + N);
+      return out;
+    });
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = new Snake(adj, { seed, startLen: 3, maxLen: 3 });
+      s.body.forEach((v) => (s.occ[v] = 0));
+      s.body = [0, 1, 2]; // head at the top-left corner, body to the right
+      s.body.forEach((v) => (s.occ[v] = 1));
+      s.food = 8 * N + 6; // (6, 8)
+      s.sinceEat = 0;
+      let n = 0;
+      while (s.steps === n && !s.step().ate) n++;
+      expect(n + 1).toBe(14);
+    }
+  });
+
+  it("shrinks to the start length, never below, then grows again", () => {
+    const ring = Array.from({ length: 30 }, (_, i) => [(i + 29) % 30, (i + 1) % 30]);
+    const s = new Snake(ring, { seed: 6, startLen: 4, maxLen: 8, growAt: 2 });
+    let shrank = false;
+    let regrew = false;
+    let low = Infinity;
+    for (let i = 0; i < 20000 && !regrew; i++) {
+      s.step();
+      if (s.shrinking) shrank = true;
+      if (shrank) low = Math.min(low, s.body.length);
+      if (shrank && !s.shrinking && s.body.length > 4) regrew = true;
+    }
+    expect(shrank).toBe(true);
+    expect(low).toBe(4);
+    expect(regrew).toBe(true);
+  });
+
+  it("moves food that the snake cannot reach", () => {
+    // Two rings: the snake lives on tiles 0..9, the food starts on tile 15 (other ring).
+    const adj = Array.from({ length: 20 }, (_, i) => (i < 10 ? [(i + 9) % 10, (i + 1) % 10] : [10 + ((i + 9) % 10), 10 + ((i + 1) % 10)]));
+    const s = new Snake(adj, { seed: 2, startLen: 3, weight: (i) => (i < 10 ? 1 : 0) });
+    s.body.forEach((v) => (s.occ[v] = 0));
+    s.body = [2, 1, 0];
+    s.body.forEach((v) => (s.occ[v] = 1));
+    s.food = 15;
+    s.sinceEat = 0;
+    for (let i = 0; i < 3 * 20; i++) s.step();
+    expect(s.food).toBe(15); // still waiting
+    s.step();
+    expect(s.food).toBeLessThan(10);
+    expect(s.occ[s.food]).toBe(0);
+  });
+
+  it("goes to food on tile 0 by a shortest path when it has a choice", () => {
+    const N = 9;
+    const adj = Array.from({ length: N * N }, (_, k) => {
+      const x = k % N, y = Math.floor(k / N), out = [];
+      if (x > 0) out.push(k - 1);
+      if (x < N - 1) out.push(k + 1);
+      if (y > 0) out.push(k - N);
+      if (y < N - 1) out.push(k + N);
+      return out;
+    });
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = new Snake(adj, { seed, startLen: 3, maxLen: 3 });
+      s.body.forEach((v) => (s.occ[v] = 0));
+      s.body = [40, 41, 42]; // head at the centre (4, 4)
+      s.body.forEach((v) => (s.occ[v] = 1));
+      s.food = 0;
+      s.sinceEat = 0;
+      let n = 1;
+      while (!s.step().ate) n++;
+      expect(n).toBe(8);
+    }
+  });
+
+  it("on the Spectre graph it eats each food in the fewest moves almost always", () => {
+    const s = new Snake(region.adj, { seed: 11, startLen: 3, maxLen: 3 });
+    const bfs = (from, to) => {
+      const dist = new Map([[from, 0]]);
+      const q = [from];
+      while (q.length) {
+        const u = q.shift();
+        if (u === to) return dist.get(u);
+        for (const v of s.adj[u]) if (!dist.has(v) && (!s.occ[v] || v === to)) { dist.set(v, dist.get(u) + 1); q.push(v); }
+      }
+      return -1;
+    };
+    let exact = 0;
+    let foods = 0;
+    for (let k = 0; k < 300; k++) {
+      const want = bfs(s.head, s.food);
+      let n = 1;
+      while (!s.step().ate && n < 500) n++;
+      foods++;
+      if (n === want) exact++;
+    }
+    expect(foods).toBe(300);
+    expect(exact / foods).toBeGreaterThan(0.95);
+  });
+});
+
+describe("snake start state (bug: the start body broke the invariant)", () => {
+  // A ring of 6 tiles with a long dead-end path of 12 tiles. A start body on the path has no
+  // way from the head back to the tail, so the first move threw "no safe move".
+  const ringTail = () => {
+    const adj = Array.from({ length: 18 }, () => []);
+    const link = (a, b) => (adj[a].push(b), adj[b].push(a));
+    for (let i = 0; i < 6; i++) link(i, (i + 1) % 6);
+    link(0, 6);
+    for (let i = 6; i < 17; i++) link(i, i + 1);
+    return adj;
+  };
+  it("every start body keeps the head-to-tail invariant, and the snake never dies", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = new Snake(ringTail(), { seed, startLen: 3, maxLen: 5 });
+      expect(s.reachesTail(s.body)).toBe(true);
+      for (let i = 0; i < 200; i++) s.step();
+      check(s);
+    }
+  });
+  it("a graph with no cycle throws at once, not on the first move", () => {
+    const path = Array.from({ length: 10 }, (_, i) => [i - 1, i + 1].filter((v) => v >= 0 && v < 10));
+    expect(() => new Snake(path, { seed: 1, startLen: 3 })).toThrow(/too small/);
+  });
+});

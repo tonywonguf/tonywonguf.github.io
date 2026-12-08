@@ -1,0 +1,41 @@
+---
+import palettes from "../content/palettes.json";
+import site from "../content/site.json";
+import { paletteCss } from "../lib/season.js";
+import { HEAD_SCRIPT } from "../lib/headscript.js";
+import "../styles/site.css";
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+  canonical?: string;
+}
+const { title, description, noindex = false, canonical } = Astro.props;
+const css = paletteCss(palettes);
+const gc = site.analytics.goatcounter;
+---
+<!doctype html>
+<html lang="en" data-season="winter" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical ?? site.siteUrl} />}
+    <meta name="color-scheme" content="dark light" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content={palettes.winter.dark.surface} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/schibsted-grotesk-700.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline set:html={HEAD_SCRIPT} />
+    <style is:inline set:html={css} />
+    {gc && <meta name="gc-endpoint" content={`https://${gc}.goatcounter.com/count`} />}
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

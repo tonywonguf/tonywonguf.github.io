@@ -1,15 +1,95 @@
 [
   {
+    "name": "koi-grain",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/koi-grain",
+    "description": "A git-koi koi in a grain-style pond: a WebGL renderer, a nightly bake, and a looping profile animation",
+    "language": "JavaScript",
+    "pushed_at": "2026-12-08T02:05:55Z",
+    "topics": []
+  },
+  {
+    "name": "miltoast",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/miltoast",
+    "description": "In-memory exact-search vector database core in C, with a local Go CLI",
+    "language": "C",
+    "pushed_at": "2026-12-08T01:44:54Z",
+    "topics": [
+      "portfolio"
+    ]
+  },
+  {
+    "name": "murmel",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/murmel",
+    "description": "Agent task board on Taskwarrior 3: projects, agent claims, one answer queue, terminal board",
+    "language": "Rust",
+    "pushed_at": "2026-12-08T01:44:46Z",
+    "topics": [
+      "portfolio"
+    ]
+  },
+  {
+    "name": "kumodesu",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/kumodesu",
+    "description": "So I'm a skill router, so what? A local hook that gives Claude Code the right skills for each prompt.",
+    "language": "Python",
+    "pushed_at": "2026-12-08T01:44:36Z",
+    "topics": [
+      "portfolio"
+    ]
+  },
+  {
+    "name": "harness-loop",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/harness-loop",
+    "description": "Self-improving agent harness: capture failures, bench fixes, gate by statistics, ship in shadow mode, roll back",
+    "language": "Rust",
+    "pushed_at": "2026-12-08T01:44:17Z",
+    "topics": [
+      "portfolio"
+    ]
+  },
+  {
     "name": "tonywonguf.github.io",
     "private": false,
     "visibility": "public",
     "fork": false,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/tonywonguf.github.io",
-    "homepage": "https://tonywonguf.github.io",
     "description": "Personal website of Tony Wong, built each day from public GitHub repos",
     "language": "JavaScript",
-    "pushed_at": "2026-11-28T00:49:17Z"
+    "pushed_at": "2026-12-08T01:27:22Z",
+    "topics": []
+  },
+  {
+    "name": "tonywonguf",
+    "private": false,
+    "visibility": "public",
+    "fork": false,
+    "archived": false,
+    "html_url": "https://github.com/tonywonguf/tonywonguf",
+    "description": "Profile README of Tony Wong",
+    "language": null,
+    "pushed_at": "2026-12-04T23:58:05Z",
+    "topics": []
   },
   {
     "name": "saola-mac",
@@ -18,10 +98,10 @@
     "fork": false,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/saola-mac",
-    "homepage": null,
     "description": "saola for macOS: local voice dictation with Handy, S1-mini cleanup and handy-guard. brew install tonywonguf/saola/saola",
     "language": "Rust",
-    "pushed_at": "2026-11-23T05:25:10Z"
+    "pushed_at": "2026-11-23T05:25:10Z",
+    "topics": []
   },
   {
     "name": "homebrew-saola",
@@ -30,10 +110,10 @@
     "fork": false,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/homebrew-saola",
-    "homepage": null,
     "description": "Homebrew tap for saola for macOS: brew install tonywonguf/saola/saola",
     "language": "Ruby",
-    "pushed_at": "2026-11-23T05:22:43Z"
+    "pushed_at": "2026-11-23T05:22:43Z",
+    "topics": []
   },
   {
     "name": "saola",
@@ -42,10 +122,12 @@
     "fork": false,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/saola",
-    "homepage": null,
     "description": "Local voice dictation for Linux on Wayland: push a key, speak, clean text types into the focused window. Parakeet + S1-mini, no cloud.",
     "language": "Rust",
-    "pushed_at": "2026-11-23T04:40:42Z"
+    "pushed_at": "2026-11-23T04:40:42Z",
+    "topics": [
+      "portfolio"
+    ]
   },
   {
     "name": "iina-airplay",
@@ -54,10 +136,10 @@
     "fork": true,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/iina-airplay",
-    "homepage": "https://ozykhan.github.io/iina-airplay/",
     "description": "AirPlay for IINA — cast the video you're watching to an Apple TV from macOS. No screen mirroring, no re-encode. Remuxes to HLS on your LAN; IINA stays the remote.",
     "language": null,
-    "pushed_at": "2026-11-14T22:27:10Z"
+    "pushed_at": "2026-11-14T22:27:10Z",
+    "topics": []
   },
   {
     "name": "meetily",
@@ -66,10 +148,10 @@
     "fork": true,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/meetily",
-    "homepage": "https://meetily.ai",
     "description": "Privacy first AI meeting note taker. Download Free and open source granola, otter ai, fireflies alternative. Parakeet / Whisper live transcription, on-device speaker diarization, built on Rust. 100% local processing. Meetily (Meetly Ai - https://meetily.ai) is the #1 Self-hosted, Open-source Ai meeting note taker & Assistant for macOS & Windows",
     "language": null,
-    "pushed_at": "2026-10-29T21:31:31Z"
+    "pushed_at": "2026-10-29T21:31:31Z",
+    "topics": []
   },
   {
     "name": "NihonSub",
@@ -78,10 +160,10 @@
     "fork": true,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/NihonSub",
-    "homepage": "",
     "description": "Japanese Video AI Subtitler & Synchronized Cinema Player",
     "language": "JavaScript",
-    "pushed_at": "2026-10-27T21:39:23Z"
+    "pushed_at": "2026-10-27T21:39:23Z",
+    "topics": []
   },
   {
     "name": "jellyfin-web-tony",
@@ -90,10 +172,10 @@
     "fork": true,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/jellyfin-web-tony",
-    "homepage": "https://jellyfin.org",
     "description": "The Free Software Media System - Official Web Client",
     "language": null,
-    "pushed_at": "2026-10-19T01:25:22Z"
+    "pushed_at": "2026-10-19T01:25:22Z",
+    "topics": []
   },
   {
     "name": "jellyfin-tony",
@@ -102,9 +184,9 @@
     "fork": true,
     "archived": false,
     "html_url": "https://github.com/tonywonguf/jellyfin-tony",
-    "homepage": "https://jellyfin.org",
     "description": "The Free Software Media System - Server Backend & API",
     "language": null,
-    "pushed_at": "2026-10-19T01:25:20Z"
+    "pushed_at": "2026-10-19T01:25:20Z",
+    "topics": []
   }
 ]

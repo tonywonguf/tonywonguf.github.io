@@ -3,12 +3,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node src/build.mjs",
-    "build:offline": "node src/build.mjs --offline",
-    "test": "node --test test/*.test.mjs",
-    "preview": "node src/build.mjs --offline && node src/preview.mjs"
+    "dev": "astro dev",
+    "prebuild": "node scripts/field-data.mjs",
+    "build": "astro build && node scripts/postbuild.mjs",
+    "build:offline": "SITE_OFFLINE=1 npm run build",
+    "preview": "astro preview --port 4321 --host 127.0.0.1",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "resume": "node scripts/resume.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "dependencies": {
+    "astro": "^7.4.14",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/three": "^0.187.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "vitest": "^5.1.2"
   }
 }
