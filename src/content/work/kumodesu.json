@@ -1,27 +1,34 @@
 {
   "id": "kumodesu",
+  "kind": "software",
   "title": "Kumodesu",
-  "summary": "A skill router for Claude Code.",
-  "visual": "bars",
-  "visualData": [
-    57,
-    92
+  "oneLine": "A local skill router for Claude Code. Skills are instruction files; before each prompt, it picks the two or three that fit, out of 162.",
+  "problem": "Claude Code puts every installed skill into every session. With 162 skills, that list costs 20,689 tokens, and Claude Haiku still loaded the right skill in only 52% of test tasks.",
+  "built": "A prompt hook and a warm Rust daemon that search a local SQLite index and pass the agent only the skills that match.",
+  "how": [
+    "Hybrid search: BM25 keywords, MiniLM vectors and example prompts for each skill, fused into one ranking.",
+    "A calibrated confidence puts each hint in a 'sure' or 'possible' tier, so the agent loads few wrong skills.",
+    "Each hint policy is an A/B arm on Claude Code sessions: 979 prompts per arm, plus a second run to measure noise."
   ],
   "proof": {
     "value": "92%",
-    "label": "of needed skills loaded by Claude Haiku, up from 57%",
-    "source": "placeholder (task 1bd9c380)"
+    "label": "of needed skills loaded across 979 prompts (Claude Haiku). The skill list in the first request drops from 20,689 tokens to about 400.",
+    "source": {
+      "repo": "tonywonguf/kumodesu",
+      "commit": "426700ed6c0745d1a0c55db00c54befa2a1fd3c8",
+      "file": "docs/13-eval-fixes.md",
+      "lines": [22, 175, 360],
+      "url": "https://github.com/tonywonguf/kumodesu/blob/426700ed6c0745d1a0c55db00c54befa2a1fd3c8/docs/13-eval-fixes.md#L22"
+    }
   },
-  "stack": [
-    "Rust",
-    "SQLite",
-    "BM25",
-    "MiniLM"
+  "depth": [
+    "22 ms at p50 and 60 ms at p95 from a warm local daemon (README:27).",
+    "On 27 rubric tasks, Haiku with the hook scored 28.4 points more than with the full native list (docs/13:360).",
+    "Against other skill routers running their own code on the same prompts, it kept the highest recall (docs/10).",
+    "A description optimizer keeps a rewritten search text only if that skill gets more correct hints and no other skill gets worse."
   ],
-  "case": {
-    "problem": "With many skills installed, the model often does not load the one it needs, and the list of skills costs tokens in every first request.",
-    "build": "Kumodesu ranks each skill for each prompt and gives the model only the ones that fit. It keeps a SQLite index, scores skills with BM25 and MiniLM vectors, and turns the score into a calibrated confidence. A warm daemon answers in 22 ms (p50).",
-    "proof": "On 979 prompts, Claude Haiku loaded 92% of the needed skills with Kumodesu, against 57% before. Skill tokens in the first request fell from 20,689 to about 400."
-  },
-  "repo": "https://github.com/tonywonguf/kumodesu"
+  "stack": ["Rust", "SQLite", "ONNX Runtime (MiniLM)", "Python (benchmarks)", "Claude Code hooks"],
+  "repo": "https://github.com/tonywonguf/kumodesu",
+  "visual": {"type": "network-graph", "note": "A web of skill nodes; one prompt lights two or three of them."},
+  "roles": ["main", "ai-tooling", "backend"]
 }

@@ -111,8 +111,8 @@ describe("snake engine", () => {
   });
 
   it("refuses growth that breaks the invariant", () => {
-    // A path 0-1-2-3 plus a dead-end 4 off tile 2: growing into 4 traps the head.
-    const adj = [[1], [0, 2], [1, 3, 4], [2], [2]];
+    // A ring 0-1-2-3 plus a dead-end 4 off tile 2: growing into 4 traps the head.
+    const adj = [[1, 3], [0, 2], [1, 3, 4], [2, 0], [2]];
     const s = new Snake(adj, { seed: 5, startLen: 3, maxLen: 10 });
     s.body.forEach((v) => (s.occ[v] = 0));
     s.body = [2, 1, 0];
@@ -154,7 +154,7 @@ describe("snake engine", () => {
     expect(new Snake(region.adj, { startLen: 1 }).startLen).toBe(3);
     expect(new Snake(region.adj, { startLen: 0 }).startLen).toBe(3);
     expect(new Snake(region.adj).maxLen).toBe(40);
-    expect(new Snake([[1], [0, 2], [1, 3], [2, 4], [3]], { startLen: 3, maxLen: 40 }).maxLen).toBe(3);
+    expect(new Snake([[1, 4], [0, 2], [1, 3], [2, 4], [3, 0]], { startLen: 3, maxLen: 40 }).maxLen).toBe(3);
   });
 
   it("start bodies vary with the seed: start tile and turns", () => {
@@ -301,5 +301,30 @@ describe("snake engine", () => {
     }
     expect(foods).toBe(300);
     expect(exact / foods).toBeGreaterThan(0.95);
+  });
+});
+
+describe("snake start state (bug: the start body broke the invariant)", () => {
+  // A ring of 6 tiles with a long dead-end path of 12 tiles. A start body on the path has no
+  // way from the head back to the tail, so the first move threw "no safe move".
+  const ringTail = () => {
+    const adj = Array.from({ length: 18 }, () => []);
+    const link = (a, b) => (adj[a].push(b), adj[b].push(a));
+    for (let i = 0; i < 6; i++) link(i, (i + 1) % 6);
+    link(0, 6);
+    for (let i = 6; i < 17; i++) link(i, i + 1);
+    return adj;
+  };
+  it("every start body keeps the head-to-tail invariant, and the snake never dies", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = new Snake(ringTail(), { seed, startLen: 3, maxLen: 5 });
+      expect(s.reachesTail(s.body)).toBe(true);
+      for (let i = 0; i < 200; i++) s.step();
+      check(s);
+    }
+  });
+  it("a graph with no cycle throws at once, not on the first move", () => {
+    const path = Array.from({ length: 10 }, (_, i) => [i - 1, i + 1].filter((v) => v >= 0 && v < 10));
+    expect(() => new Snake(path, { seed: 1, startLen: 3 })).toThrow(/too small/);
   });
 });

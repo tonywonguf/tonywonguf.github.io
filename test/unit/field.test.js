@@ -1,12 +1,13 @@
+import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { bayer8, threshold } from "../../src/lib/dither.js";
 import { outline, earClip, template, CURVE } from "../../src/lib/template.js";
-import { fieldLayout, toScreen, toUnits, inBox, strength, shade, CELL } from "../../src/lib/fieldlayout.js";
+import { fieldLayout, toScreen, toUnits, inBox, zones, zoneStrength, quilt, shade, smooth, CELL, SIGNAL, MIN_REGION } from "../../src/lib/fieldlayout.js";
 import { tilePolys, idMap, playStill, stillMask } from "../../src/lib/stillframe.js";
 import { decodeTiles, buildGraph } from "../../src/lib/graph.js";
 import { SPECTRE } from "../../src/lib/spectre.js";
-import { visualPoints, PLATE_H } from "../../src/lib/visuals.js";
+import { visualPoints, PLATE_H, KINDS } from "../../src/lib/visuals.js";
 import { HEAD_SCRIPT } from "../../src/lib/headscript.js";
 import { seasonFor, resolveMode } from "../../src/lib/season.js";
 import { stripPhone, PHONE } from "../../src/lib/privacy.js";
@@ -50,7 +51,8 @@ describe("tile template", () => {
     expect(P[0]).toEqual(SPECTRE[0]);
     expect(P[6][0]).toBeCloseTo(SPECTRE[1][0], 12);
     expect(P[3][1]).toBeCloseTo(SPECTRE[0][1], 12); // midpoint of a curved edge is on the chord
-    expect(Math.abs(P[1][1] - 0)).toBeGreaterThan(0.05); // the curve leaves the chord
+    expect(Math.abs(P[1][1] - 0)).toBeGreaterThan(0.03); // the curve leaves the chord
+    expect(Math.abs(P[1][1] - 0)).toBeLessThan(0.06); // but only a little: the edges stay crisp
   });
   it("works with a clockwise polygon and a square", () => {
     const sq = [[0, 0], [0, 1], [1, 1], [1, 0]];
@@ -63,19 +65,20 @@ describe("tile template", () => {
 describe("field layout", () => {
   const D = fieldLayout(1440, 900, 700, 0);
   const P = fieldLayout(390, 844, 1100, 600);
-  it("desktop and phone scales", () => {
+  it("desktop and phone scales: big tiles", () => {
     expect(D.phone).toBe(false);
-    expect(D.e).toBe(18);
-    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(24);
-    expect(fieldLayout(800, 600, 500, 0).e).toBe(14);
+    expect(D.e).toBe(36);
+    expect(fieldLayout(4000, 2000, 900, 0).e).toBe(38);
+    expect(fieldLayout(800, 600, 500, 0).e).toBe(26);
     expect(P.phone).toBe(true);
-    expect(P.e).toBe(13);
+    expect(P.e).toBe(15);
     expect(fieldLayout(719, 600, 500, 0).phone).toBe(true);
     expect(fieldLayout(720, 600, 500, 0).phone).toBe(false);
     expect(D.cw).toBe(480);
     expect(D.ch).toBe(300);
     expect(fieldLayout(391, 845, 0, 0).cw).toBe(131);
     expect(CELL).toBe(3);
+    expect(MIN_REGION).toBe(14);
   });
   it("units and screen round trip; the origin sits right of centre", () => {
     const u = toUnits(D, [300, 200]);
@@ -87,74 +90,170 @@ describe("field layout", () => {
     expect(toScreen(P, [0, 0])[0]).toBeCloseTo(195);
     expect(toScreen(P, [0, 0])[1]).toBeCloseTo(844 * 0.3);
   });
-  it("snake box: right part of the hero on desktop, the band on phones", () => {
-    expect(inBox(D, toUnits(D, [1100, 300]))).toBe(true);
-    expect(inBox(D, toUnits(D, [500, 300]))).toBe(false);
-    expect(inBox(D, toUnits(D, [1100, 60]))).toBe(false);
-    expect(inBox(D, toUnits(D, [1100, 690]))).toBe(false);
-    expect(inBox(D, toUnits(D, [1420, 300]))).toBe(false);
+  it("desktop snake box: right of the text, below the top bar, above the note", () => {
+    const B = fieldLayout(1440, 900, 760, 0, { textRight: 700, navBottom: 80, note: [1040, 630, 1330, 700] });
+    expect(B.box).toEqual([700 + 3 * 36, 80 + 72, 1440 - 32 - 36, 630 - 36 - 30]);
+    expect(inBox(B, toUnits(B, [1100, 300]))).toBe(true);
+    expect(inBox(B, toUnits(B, [790, 300]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1100, 140]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1100, 580]))).toBe(false);
+    expect(inBox(B, toUnits(B, [1380, 300]))).toBe(false);
+    // Defaults: half the width, no top bar, the hero bottom.
+    expect(D.box).toEqual([720 + 3 * 36, 72, 1440 - 32 - 36, 670]);
+  });
+  it("phone snake box: the band, 12 px from both sides", () => {
     expect(inBox(P, toUnits(P, [200, 700]))).toBe(true);
     expect(inBox(P, toUnits(P, [200, 500]))).toBe(false);
     expect(inBox(P, toUnits(P, [200, 1095]))).toBe(false);
     expect(inBox(P, toUnits(P, [5, 700]))).toBe(false);
-  });
-  it("strength: faint left, strong right in the hero, faint below it", () => {
-    const hero = 700 / 3;
-    expect(strength(D, 10, 50, hero)).toBeCloseTo(0.06, 2);
-    expect(strength(D, 470, 50, hero)).toBeCloseTo(0.8, 2);
-    expect(strength(D, 470, 290, hero)).toBeCloseTo(0.08, 2);
-    expect(strength(D, 240, 50, hero)).toBeGreaterThan(0.06);
-    expect(strength(D, 240, 50, hero)).toBeLessThan(0.8);
-    expect(strength(P, 10, 50, 1100 / 3)).toBeCloseTo(0.28, 2);
-  });
-  it("strength follows the smoothstep curve across and down the hero", () => {
-    const hero = 700 / 3;
-    expect(strength(D, 0.64 * D.cw, 50, hero)).toBeCloseTo(0.43, 3); // half way: smoothstep 0.5
-    expect(strength(D, 0.5 * D.cw, 50, hero)).toBeCloseTo(0.06 + 0.74 * 0.135184, 3);
-    // Down the hero edge: half way between 0.72 and 1.06 of the hero bottom.
-    const y = hero * 0.89;
-    expect(strength(D, 470, y, hero)).toBeCloseTo(0.08 + (0.8 - 0.08) * 0.5, 2);
-  });
-  it("phone box keeps 12 px from both sides", () => {
     expect(inBox(P, toUnits(P, [384, 700]))).toBe(false);
     expect(inBox(P, toUnits(P, [372, 700]))).toBe(true);
-  });
-  it("fades out behind the top bar", () => {
-    const N = fieldLayout(1440, 900, 700, 0, { navBottom: 90 });
-    const hero = 700 / 3;
-    expect(strength(N, 470, 10, hero)).toBe(0);
-    expect(strength(N, 470, 19, hero)).toBe(0);
-    expect(strength(N, 470, 26, hero)).toBeGreaterThan(0);
-    expect(strength(N, 470, 26, hero)).toBeLessThan(0.8);
-    expect(strength(N, 470, 34, hero)).toBeCloseTo(0.8, 2);
-    expect(strength(D, 470, 10, hero)).toBeCloseTo(0.8, 2);
-  });
-  it("phone band ends above the field note when bandEnd is given", () => {
     const Q = fieldLayout(390, 844, 1100, 600, { bandEnd: 800 });
     expect(Q.box[3]).toBe(800);
     expect(inBox(Q, toUnits(Q, [200, 900]))).toBe(false);
     expect(inBox(P, toUnits(P, [200, 900]))).toBe(true);
   });
-  it("shade: outline dots only off the snake, signal over accent, nothing when dark", () => {
-    expect(shade(0, 0, true, 0, 0, 1)).toBe(1);
-    expect(shade(0, 0, true, 0.5, 0, 1)).toBe(0);
-    expect(shade(0, 0, true, 0, 0.5, 1)).toBe(0);
-    expect(shade(0, 1, true, 0, 0, 1)).toBe(0); // threshold 0.758 > 0.62
-    expect(shade(7, 7, true, 0, 0, 0.6)).toBe(1); // threshold 0.336 < 0.372
-    expect(shade(0, 0, false, 1, 1, 1)).toBe(3);
-    expect(shade(0, 0, false, 1, 0, 1)).toBe(2);
-    expect(shade(0, 0, false, 0, 0, 1)).toBe(0);
-    expect(shade(1, 0, false, 0.4, 0, 1)).toBe(0); // 0.4 < 0.508
-    expect(shade(1, 0, false, 0.6, 0, 1)).toBe(2);
-    expect(shade(1, 0, false, 0.6, 0, 0.05)).toBe(0); // faint region dims the snake
-    expect(shade(2, 0, false, 1, 0, 0.05)).toBe(0); // threshold 0.133 > boost 0.07
-    expect(shade(0, 0, false, 1, 0, 0.05)).toBe(2); // threshold 0.008 < 0.07
-    expect(shade(2, 0, false, 0, 0.5, 0.05)).toBe(0); // a faint head stays dark
+  it("zones: page px to canvas px at a scroll position", () => {
+    const L = fieldLayout(1440, 900, 760, 0, { textRight: 600, navBottom: 81, colLeft: 112, colRight: 1328, note: [1040, 630, 1330, 700] });
+    const Z = zones(L, 300);
+    expect(Z).toEqual({
+      phone: 0,
+      hero: (760 - 300) / 3,
+      top: (81 - 300) / 3,
+      textR: 628 / 3,
+      colL: 112 / 3,
+      colR: 1328 / 3,
+      band0: -100,
+      band1: (748 - 300) / 3,
+      note: [1030 / 3, 320 / 3, 1340 / 3, 410 / 3],
+    });
+    expect(zones(D).note).toEqual([-9, -9, -8, -8]);
+    expect(zones(P).phone).toBe(1);
+  });
+  describe("zone strength", () => {
+    const L = fieldLayout(1440, 900, 750, 0, { textRight: 572, navBottom: 81, colLeft: 112, colRight: 1328, note: [1040, 630, 1330, 700] });
+    const Z = zones(L, 0);
+    it("hero: zero behind the text, full right of it, a wide fade between", () => {
+      expect(zoneStrength(Z, 150, 150)).toBe(0);
+      expect(zoneStrength(Z, Z.textR, 150)).toBe(0);
+      expect(zoneStrength(Z, Z.textR + 60, 150)).toBe(1);
+      expect(zoneStrength(Z, Z.textR + 30, 150)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, Z.textR + 15, 150)).toBeCloseTo(smooth(0, 60, 15), 6);
+    });
+    it("below the hero: only the right margin, at most 0.5", () => {
+      const y = Z.hero + 40;
+      expect(zoneStrength(Z, 300, y)).toBe(0); // inside the column: calm
+      expect(zoneStrength(Z, 5, y)).toBe(0); // no lone patch at the left
+      expect(zoneStrength(Z, Z.colL - 11, y)).toBe(0);
+      expect(zoneStrength(Z, Z.colR + 6, y)).toBe(0);
+      expect(zoneStrength(Z, Z.colR + 16, y)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, Z.colR + 11, y)).toBeCloseTo(0.25, 6);
+      // The hero edge: 30 cells above to 2 below.
+      expect(zoneStrength(Z, 300, Z.hero - 14)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, 300, Z.hero - 30)).toBe(1);
+      expect(zoneStrength(Z, 400, Z.hero + 2)).toBe(0);
+    });
+    it("calm behind the field note and the top bar", () => {
+      expect(zoneStrength(Z, 300, 200)).toBe(1);
+      expect(zoneStrength(Z, 1100 / 3, 660 / 3)).toBe(0);
+      expect(zoneStrength(Z, 1030 / 3 - 0.5, 200)).toBe(1);
+      expect(zoneStrength(Z, 1340 / 3 + 0.5, 200)).toBeGreaterThan(0.9);
+      expect(zoneStrength(Z, 1100 / 3, 320 / 3 - 0.5)).toBeGreaterThan(0.9);
+      expect(zoneStrength(Z, 1100 / 3, 710 / 3 + 0.5)).toBeGreaterThan(0);
+      expect(zoneStrength(Z, 400, 10)).toBe(0);
+      expect(zoneStrength(Z, 400, Z.top - 4)).toBe(0);
+      expect(zoneStrength(Z, 400, Z.top + 10)).toBeCloseTo(0.5, 6);
+      expect(zoneStrength(Z, 400, Z.top + 24)).toBe(1);
+    });
+    it("phone: only the snake band, at 0.85, with soft edges", () => {
+      const Q = fieldLayout(390, 844, 1100, 600, { bandEnd: 760, textRight: 380 });
+      const Zp = zones(Q, 0);
+      expect(zoneStrength(Zp, 60, 680 / 3)).toBeCloseTo(0.85, 6);
+      expect(zoneStrength(Zp, 60, 100)).toBe(0); // the hero text
+      expect(zoneStrength(Zp, 60, 200 - 2)).toBe(0); // nothing above the band: the links stay calm
+      expect(zoneStrength(Zp, 60, 200 + 7)).toBeCloseTo(0.425, 6);
+      expect(zoneStrength(Zp, 60, 200 + 16)).toBeCloseTo(0.85, 6);
+      expect(zoneStrength(Zp, 60, 760 / 3 + 2)).toBeCloseTo(0.85, 6);
+      expect(zoneStrength(Zp, 60, 760 / 3 + 12)).toBeCloseTo(0.425, 6);
+      expect(zoneStrength(Zp, 60, 760 / 3 + 22)).toBe(0);
+      expect(zoneStrength(Zp, 60, 1200 / 3)).toBe(0); // the field note and the work
+    });
+  });
+  it("quilt: four ordered fill levels, by tile id", () => {
+    expect([0, 1, 2, 3, 4].map(quilt)).toEqual([0, 16 / 64, 4 / 64, 0, 8 / 64]);
+    expect(quilt(5)).toBe(quilt(0));
+    const levels = new Set(Array.from({ length: 50 }, (_, k) => quilt(k)));
+    expect([...levels].sort()).toEqual([0, 4 / 64, 8 / 64, 16 / 64].sort());
+  });
+  describe("shade", () => {
+    const st = (o = {}) => ({ b: 0, h: 0, g: 0, f: 0, ...o });
+    it("outline: crisp line, alpha half the zone, none where calm", () => {
+      expect(shade(0, 1, true, st(), 0, 1)).toBe(50);
+      expect(shade(5, 6, true, st(), 0, 0.5)).toBe(25);
+      expect(shade(0, 0, true, st(), 0, 0)).toBe(0);
+      expect(shade(0, 0, true, st(), 0, 0.01)).toBe(0);
+      // Where the zone fades, the outline dissolves in Bayer order: no straight seam.
+      expect(shade(0, 0, true, st(), 0, 0.1)).toBe(5); // 0.5/64 < 0.074
+      expect(shade(1, 0, true, st(), 0, 0.1)).toBe(0); // 0.508 > 0.074
+      expect(shade(1, 0, true, st(), 0, 0.3)).toBe(15); // 0.508 < 0.62
+      expect(shade(0, 1, true, st(), 0, 0.3)).toBe(0); // 0.758 > 0.62
+      expect(shade(0, 0, true, st({ g: 0.5 }), 0, 1)).toBe(80);
+      expect(shade(0, 0, true, st({ g: 1 }), 0, 0.5)).toBe(50);
+    });
+    it("snake tiles: a dark gap toward each neighbour", () => {
+      expect(shade(0, 0, true, st({ b: 1 }), 0, 1)).toBe(0);
+      expect(shade(0, 0, true, st({ h: 1 }), 0, 1)).toBe(0);
+      expect(shade(0, 0, false, st({ b: 1 }), 0, 1, true)).toBe(0);
+      expect(shade(0, 0, false, st({ b: 1 }), 0, 1, false)).toBe(100);
+      expect(shade(0, 0, true, st({ f: 1 }), 0, 1)).toBe(SIGNAL);
+      expect(shade(0, 0, true, st({ f: 1 }), 0, 0.3)).toBe(15); // calm: no food ring, only the plain outline
+    });
+    it("head solid, food half filled, body dense, all in Bayer order", () => {
+      expect(shade(7, 7, false, st({ h: 1 }), 0, 1)).toBe(SIGNAL);
+      expect(shade(1, 1, false, st({ h: 0.5 }), 0, 1)).toBe(SIGNAL);
+      expect(shade(0, 0, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL);
+      expect(shade(1, 0, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL); // 0.508 < 0.55
+      expect(shade(1, 1, false, st({ f: 1 }), 0, 1)).toBe(SIGNAL); // 16.5/64 < 0.55
+      expect(shade(0, 1, false, st({ f: 1 }), 0, 1)).toBe(0); // 0.758 > 0.55
+      expect(shade(0, 1, false, st({ b: 1 }), 0, 1)).toBe(100); // 0.758 < 0.85
+      expect(shade(1, 0, false, st({ b: 0.4 }), 0, 1)).toBe(0); // 0.508 > 0.49
+      expect(shade(1, 0, false, st({ b: 0.5 }), 0, 1)).toBe(100); // 0.508 < 0.55
+    });
+    it("the snake dissolves where the zone is calm", () => {
+      expect(shade(0, 0, false, st({ h: 1 }), 0, 0.1)).toBe(0);
+      expect(shade(0, 0, false, st({ b: 1 }), 0, 0.15)).toBe(0);
+      expect(shade(0, 0, false, st({ b: 1 }), 0, 0.6)).toBe(100);
+      expect(shade(1, 0, false, st({ h: 1 }), 0, 0.375)).toBe(0); // v = 0.5 < 0.508
+      expect(shade(1, 1, false, st({ h: 1 }), 0, 0.375)).toBe(SIGNAL); // 0.258 < 0.5
+      // Food: (0.25 + 0.3 f) v. At f = 0.5, v = 1 the level is 0.4; at f = 1, v = 0.5 it is 0.275.
+      expect(shade(1, 0, false, st({ f: 0.5 }), 0, 1)).toBe(0); // 0.508 > 0.4
+      expect(shade(1, 1, false, st({ f: 0.5 }), 0, 1)).toBe(SIGNAL); // 0.258 < 0.4
+      expect(shade(1, 0, false, st({ f: 1 }), 0, 0.375)).toBe(0); // 0.508 > 0.275
+      expect(shade(1, 1, false, st({ f: 1 }), 0, 0.375)).toBe(SIGNAL); // 0.258 < 0.275
+    });
+    it("glow and quilt fill only in the zone", () => {
+      expect(shade(0, 0, false, st({ g: 1 }), 0, 1)).toBe(70);
+      expect(shade(0, 0, false, st({ g: 1 }), 0, 0)).toBe(0);
+      expect(shade(2, 0, false, st({ g: 1 }), 0, 1)).toBe(70); // 8.5/64 < 0.35
+      expect(shade(1, 0, false, st({ g: 1 }), 0, 1)).toBe(0);
+      expect(shade(0, 0, false, st(), 16 / 64, 1)).toBe(40);
+      expect(shade(2, 2, false, st(), 16 / 64, 1)).toBe(40); // bayer 4
+      expect(shade(1, 0, false, st(), 16 / 64, 1)).toBe(0);
+      expect(shade(0, 0, false, st(), 16 / 64, 0)).toBe(0);
+      expect(shade(0, 0, false, st(), 0, 1)).toBe(0);
+      // A level of 16/64 lights exactly one pixel in four, on a regular grid.
+      let on = 0;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (shade(x, y, false, st(), 16 / 64, 1)) {
+        on++;
+        expect(x % 2 === 0 && y % 2 === 0).toBe(true);
+      }
+      expect(on).toBe(16);
+    });
   });
 });
 
 describe("still frame", () => {
-  const L = fieldLayout(480, 300, 280, 0);
+  const L = fieldLayout(960, 600, 560, 0, { textRight: 200, navBottom: 40 });
   it("id map matches the tile under each pixel and covers the screen", () => {
     const polys = tilePolys(tiles);
     const ids = idMap(L, polys);
@@ -165,39 +264,86 @@ describe("still frame", () => {
   });
   it("plays in the box and draws all three tones", () => {
     const adj = buildGraph(tiles).adj;
-    const { body, sig, steps } = playStill(L, tiles, adj, 80, 3);
+    const { body, head, food, steps } = playStill(L, tiles, adj, 80, 3);
     expect(steps).toBe(80);
     expect(body.filter((v) => v > 0).length).toBeGreaterThanOrEqual(5);
-    expect(sig.filter((v) => v > 0).length).toBeGreaterThanOrEqual(1);
-    const mask = stillMask(L, idMap(L, tilePolys(tiles)), body, sig);
-    const counts = [0, 0, 0, 0];
-    for (const m of mask) counts[m]++;
-    expect(counts.every((c) => c > 0)).toBe(true);
+    expect(head.filter((v) => v > 0)).toEqual(new Float32Array([1]));
+    expect(food.filter((v) => v > 0)).toEqual(new Float32Array([1]));
+    expect(head.findIndex((v) => v > 0)).not.toBe(food.findIndex((v) => v > 0));
+    const mask = stillMask(L, idMap(L, tilePolys(tiles)), body, head, food);
+    const kinds = new Set(mask);
+    for (const k of [0, SIGNAL, 100, 40]) expect(kinds.has(k)).toBe(true);
+    expect([...kinds].every((k) => k <= SIGNAL)).toBe(true);
     const tiny = fieldLayout(60, 60, 50, 0);
     expect(playStill(tiny, tiles, adj, 10).steps).toBe(0);
   });
 });
 
 describe("card visuals", () => {
-  it.each(["bars", "network", "wave"])("%s gives n points inside the plate, the same for the same seed", (k) => {
-    const a = visualPoints(k, 500, 3, [57, 92]);
-    expect(a).toHaveLength(500);
-    expect(visualPoints(k, 500, 3, [57, 92])).toEqual(a);
-    expect(visualPoints(k, 500, 4, [57, 92])).not.toEqual(a);
-    for (const [x, y, z] of a) {
-      expect(Math.abs(x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(y)).toBeLessThanOrEqual(PLATE_H);
+  it.each(KINDS)("%s gives n points inside the plate, the same for the same seed", (k) => {
+    for (const n of [30, 140, 500]) expect(visualPoints(k, n, 3)).toHaveLength(n);
+    const a = visualPoints(k, 500, 3);
+    expect(visualPoints(k, 500, 3)).toEqual(a);
+    expect(visualPoints(k, 500, 4)).not.toEqual(a);
+    for (const [x, y, z, w] of a) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(0.96);
+      expect(Math.abs(y)).toBeLessThanOrEqual(PLATE_H * 0.94 + 1e-9);
       expect(z).toBeGreaterThanOrEqual(0);
       expect(z).toBeLessThanOrEqual(0.2);
+      expect(w).toBeGreaterThan(0);
+      expect(w).toBeLessThanOrEqual(1);
+    }
+    // Each picture has lit points and quiet points.
+    expect(a.some((p) => p[3] === 1)).toBe(true);
+    expect(a.some((p) => p[3] < 0.6)).toBe(true);
+  });
+  it("the plate has the ratio of a credit card", () => {
+    expect(1 / PLATE_H).toBeCloseTo(1.586, 6);
+  });
+  it("network-graph: one prompt on the left lights exactly three skill nodes", () => {
+    const pts = visualPoints("network-graph", 1000, 1);
+    const lit = pts.filter((p) => p[3] === 1);
+    const prompt = lit.filter((p) => p[0] < -0.6);
+    expect(prompt.length).toBeGreaterThan(60);
+    // Group the lit points on the right into clusters 0.15 apart.
+    const right = lit.filter((p) => p[0] > -0.4);
+    const centers = [];
+    for (const p of right) {
+      if (!centers.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.15)) centers.push(p);
+    }
+    expect(centers).toHaveLength(3);
+    // Most points are quiet nodes.
+    expect(pts.filter((p) => p[3] < 0.3).length).toBeGreaterThan(pts.length * 0.3);
+  });
+  it("point-cloud: the query and its ten nearest points are lit, all others quiet", () => {
+    const pts = visualPoints("point-cloud", 400, 2);
+    expect(pts.filter((p) => p[3] === 1)).toHaveLength(11);
+    expect(pts.filter((p) => p[3] !== 1).every((p) => p[3] < 0.3)).toBe(true);
+  });
+  it("loop-ring: four lit stations; waveform: lit words on the right", () => {
+    const ring = visualPoints("loop-ring", 600, 1).filter((p) => p[3] === 1 && p[2] >= 0.14);
+    expect(ring.length).toBeGreaterThanOrEqual(4 * 36);
+    const wave = visualPoints("waveform", 800, 1);
+    const words = wave.filter((p) => p[0] > 0.3 && p[3] === 1);
+    expect(words.length).toBeGreaterThan(50);
+    expect(words.every((p) => Math.abs(p[1]) < 0.12)).toBe(true);
+  });
+  it("golden pictures: a change to a picture must be a deliberate update here", () => {
+    // The points are the design. Look at the cards (test/e2e card shots) before you change a hash.
+    const want = {
+      "network-graph": "dfd822952f0e307c",
+      "flow-columns": "082fa982e28f795e",
+      waveform: "43d32a4343a78a97",
+      "loop-ring": "dea439cb8aca36ac",
+      "point-cloud": "32ced0d7beb838be",
+    };
+    for (const k of KINDS) {
+      const s = JSON.stringify(visualPoints(k, 300, 5).map((p) => p.map((v) => Math.round(v * 1e4))));
+      expect([k, createHash("sha256").update(s).digest("hex").slice(0, 16)]).toEqual([k, want[k]]);
     }
   });
-  it("bars follow the values: the second bar is taller", () => {
-    const pts = visualPoints("bars", 2000, 1, [30, 90]);
-    const left = pts.filter((p) => p[0] < 0).map((p) => p[1]);
-    const right = pts.filter((p) => p[0] > 0).map((p) => p[1]);
-    expect(Math.max(...right)).toBeGreaterThan(Math.max(...left) + 0.2);
-    expect(visualPoints("bars", 30, 1).length).toBe(30);
-    expect(() => visualPoints("pie", 10)).toThrow();
+  it("an unknown kind throws", () => {
+    expect(() => visualPoints("pie", 10)).toThrow(/unknown visual pie/);
   });
 });
 
@@ -235,7 +381,7 @@ describe("privacy", () => {
 });
 
 describe("still frame, pixel rules", () => {
-  const L = fieldLayout(480, 300, 280, 0);
+  const L = fieldLayout(960, 600, 560, 0, { textRight: 200, navBottom: 40 });
   const polys = tilePolys(tiles);
   const ids = idMap(L, polys);
   const triIn = (t, x, y) => {
@@ -261,14 +407,14 @@ describe("still frame, pixel rules", () => {
       }
     expect(checked).toBeGreaterThan(150);
   });
-  it("outline dots only on tile edges; body tones fade from head to tail", () => {
+  it("outlines only on tile edges; snake tiles have gaps; body tones fade from head to tail", () => {
     const adj = buildGraph(tiles).adj;
-    const { body, sig } = playStill(L, tiles, adj, 60, 5);
-    const lit = [...body].map((v, k) => [v, k]).filter(([v]) => v > 0).map(([v]) => v).sort((a, b) => b - a);
+    const { body, head, food } = playStill(L, tiles, adj, 60, 5);
+    const lit = [...body].filter((v) => v > 0).sort((a, b) => b - a);
     expect(lit[0]).toBe(1);
     expect(lit.at(-1)).toBeGreaterThan(0.5);
     expect(lit.at(-1)).toBeLessThan(1);
-    const mask = stillMask(L, ids, body, sig);
+    const mask = stillMask(L, ids, body, head, food);
     let edges = 0;
     for (let py = 0; py < L.ch; py++)
       for (let px = 0; px < L.cw; px++) {
@@ -281,33 +427,43 @@ describe("still frame, pixel rules", () => {
         const right = px + 1 < L.cw ? ids[i + 1] : k;
         const below = py + 1 < L.ch ? ids[i + L.cw] : k;
         const edge = right !== k || below !== k;
+        const left = px > 0 ? ids[i - 1] : k;
+        const up = py > 0 ? ids[i - L.cw] : k;
         if (edge) edges++;
-        if (mask[i] === 1) expect(edge).toBe(true);
-        if (mask[i] >= 2) expect(edge).toBe(false);
+        // Fills: quilt 40, body 100. An outline is at most 50 (half the zone) or a food ring.
+        if (mask[i] === 100) expect(edge).toBe(false);
+        if (edge) expect(mask[i] <= 50 || mask[i] === SIGNAL).toBe(true);
+        // A snake tile pixel next to another tile stays dark.
+        if ((body[k] > 0.04 || head[k] > 0.04) && (edge || left !== k || up !== k)) expect(mask[i]).toBe(0);
       }
-    expect(edges).toBeGreaterThan(L.cw * L.ch * 0.1);
+    expect(edges).toBeGreaterThan(L.cw * L.ch * 0.05);
   });
   it("the mask equals shade() applied pixel by pixel", () => {
     const adj = buildGraph(tiles).adj;
-    const { body, sig } = playStill(L, tiles, adj, 40, 9);
-    const mask = stillMask(L, ids, body, sig);
-    const hero = L.heroBottom / L.cell;
+    const { body, head, food } = playStill(L, tiles, adj, 40, 9);
+    const mask = stillMask(L, ids, body, head, food);
+    const Z = zones(L, 0);
     let diff = 0;
     let on = 0;
+    const m = (a, k) => (k >= 0 ? a[k] : 0);
     for (let py = 0; py < L.ch; py++)
       for (let px = 0; px < L.cw; px++) {
         const i = py * L.cw + px;
         const k = ids[i];
         let want = 0;
         if (k >= 0) {
-          const right = px + 1 < L.cw ? ids[i + 1] : k;
-          const below = py + 1 < L.ch ? ids[i + L.cw] : k;
-          want = shade(px, py, right !== k || below !== k, body[k], sig[k], strength(L, px, py, hero));
+          const r = px + 1 < L.cw ? ids[i + 1] : k;
+          const d = py + 1 < L.ch ? ids[i + L.cw] : k;
+          const edge = r !== k || d !== k;
+          const gap = edge || (px > 0 && ids[i - 1] !== k) || (py > 0 && ids[i - L.cw] !== k);
+          const pick = (a) => (edge ? Math.max(a[k], m(a, r), m(a, d)) : a[k]);
+          const st = { b: pick(body), h: pick(head), f: pick(food), g: 0 };
+          want = shade(px, py, edge, st, quilt(k), zoneStrength(Z, px, py), gap);
         }
         if (want) on++;
         if (mask[i] !== want) diff++;
       }
-    expect(on).toBeGreaterThan(500);
+    expect(on).toBeGreaterThan(2000);
     expect(diff).toBe(0);
   });
 });

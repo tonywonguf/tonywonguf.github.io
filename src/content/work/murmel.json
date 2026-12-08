@@ -1,22 +1,33 @@
 {
   "id": "murmel",
+  "kind": "software",
   "title": "Murmel",
-  "summary": "A task board where AI agents claim work and ask questions.",
-  "visual": "network",
-  "proof": {
-    "value": "1 board",
-    "label": "for every agent session, task and open question",
-    "source": "placeholder (task 1bd9c380)"
-  },
-  "stack": [
-    "Rust",
-    "Taskwarrior",
-    "SQLite"
+  "oneLine": "A shared task board for parallel Claude Code sessions. Agents claim tasks, ask questions and send finished work to an isolated review.",
+  "problem": "Parallel agent sessions repeat each other's work, lose questions in terminal history, and count work as done before anyone checks it.",
+  "built": "A Rust CLI and terminal UI on the Taskwarrior 3 database: claims, acceptance criteria, a review column, one question queue for the human, and a chat thread for each task.",
+  "how": [
+    "Agents claim tasks by session id. A claim is not a lock, and tests run parallel claims as real processes to check the work-in-progress limit.",
+    "A task cannot reach Review with open criteria. A criterion can carry a shell check, or evidence that Murmel finds in the agent's own transcript.",
+    "At done, a reviewer model reads the change in a separate call that cannot see the worker's session. It ran in shadow mode first, and a missing verdict never blocks."
   ],
-  "case": {
-    "problem": "Many AI agent sessions run at once. Without one place for tasks, claims and questions, work gets lost or done twice, and questions interrupt the person at random times.",
-    "build": "Murmel runs on top of Taskwarrior. Agents claim tasks, write notes, split work into child tasks and queue questions and commands. The person answers when it suits them, and the answer wakes the session that asked.",
-    "proof": "Placeholder: the proof number comes from task 1bd9c380."
+  "proof": {
+    "value": "21 of 24",
+    "label": "graded patches got the correct verdict from an isolated reviewer, with 0 false alarms",
+    "source": {
+      "repo": "tonywonguf/murmel",
+      "commit": "1fdc0c4769f7adc8aa13d2442f791f0c88f94d6d",
+      "file": "openspec/changes/add-done-review/proposal.md",
+      "lines": [3],
+      "url": "https://github.com/tonywonguf/murmel/blob/1fdc0c4769f7adc8aa13d2442f791f0c88f94d6d/openspec/changes/add-done-review/proposal.md#L3"
+    }
   },
-  "repo": "https://github.com/tonywonguf/murmel"
+  "depth": [
+    "Uses the Taskwarrior database through taskchampion, so `task` and taskwarrior-tui keep working.",
+    "split and reduce: child tasks are claimed in parallel, and the parent gets a reduce tag when the last child is done.",
+    "Commands that need the human (sudo, installs, pushes) go to a queue. A reviewer stage reads each one, and only a person at a real terminal can approve it."
+  ],
+  "stack": ["Rust", "Taskwarrior 3 (taskchampion)", "SQLite", "ratatui", "Claude Code hooks"],
+  "repo": "https://github.com/tonywonguf/murmel",
+  "visual": {"type": "flow-columns", "note": "Particles move through backlog, progress and review."},
+  "roles": ["main", "ai-tooling", "backend"]
 }

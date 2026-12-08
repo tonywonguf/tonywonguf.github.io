@@ -51,9 +51,10 @@ export class Snake {
     this.spawnFood();
   }
 
-  // A simple path of startLen tiles, found by a greedy walk from a random tile.
+  // A simple path of startLen tiles, found by a greedy walk from a random tile. The path
+  // must already keep the invariant (the head reaches the tail), or the first move fails.
   #startBody() {
-    for (let tries = 0; tries < 200; tries++) {
+    for (let tries = 0; tries < 400; tries++) {
       const path = [Math.floor(this.random() * this.n)];
       const used = new Set(path);
       while (path.length < this.startLen) {
@@ -64,7 +65,7 @@ export class Snake {
         path.push(v);
         used.add(v);
       }
-      if (path.length === this.startLen) return path;
+      if (path.length === this.startLen && this.reachesTail(path)) return path;
     }
     throw new Error("graph too small for the snake");
   }

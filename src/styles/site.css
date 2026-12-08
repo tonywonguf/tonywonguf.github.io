@@ -3,6 +3,9 @@
 
 /* Tokens. Colors come from src/content/palettes.json (inline in <head>, per season and mode). */
 :root {
+  /* Resume pages are printed paper: white in both modes. */
+  --paper: #fff;
+  --paper-shadow: rgb(0 0 0 / 0.5);
   --font:
     "Schibsted Grotesk", "Schibsted Fallback", ui-sans-serif, system-ui,
     sans-serif;
@@ -48,6 +51,16 @@
   font-weight: 700;
   font-display: swap;
 }
+/* The web font has no minus sign and no arrows. These code points come from one known
+   local sans font, so they do not change font from one browser to the next. The site
+   text does not use them now; an end-to-end test checks each character of each page. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src:
+    local("Arial"), local("Liberation Sans"), local("Helvetica"),
+    local("DejaVu Sans");
+  unicode-range: U+2190-21FF, U+2212;
+}
 /* Metric-matched fallbacks (measured against Arial in Chromium), so the swap to the web
    font does not move the layout. */
 @font-face {
@@ -61,7 +74,9 @@
 }
 @font-face {
   font-family: "Schibsted Fallback";
-  src: local("Arial Bold"), local("Arial"), local("Liberation Sans Bold"), local("Helvetica Bold");
+  src:
+    local("Arial Bold"), local("Arial"), local("Liberation Sans Bold"),
+    local("Helvetica Bold");
   font-weight: 700;
   size-adjust: 102.4%;
   ascent-override: 95.7%;
@@ -76,6 +91,13 @@
 }
 html,
 body {
+  overflow-x: clip;
+}
+/* The still field canvas is a whole number of 3 px cells, so it can be up to 2 px wider
+   than the page. This box cuts it at the page width (only across: clip keeps y visible). */
+.field-clip {
+  position: absolute;
+  inset: 0 0 auto 0;
   overflow-x: clip;
 }
 html {
@@ -166,9 +188,9 @@ ul[role="list"] {
   z-index: 0;
   pointer-events: none;
   image-rendering: pixelated;
-  /* Each dither pixel (3 CSS px) shows as a round dot: the dot-matrix look of D1. */
-  -webkit-mask: radial-gradient(circle at center, #000 0.95px, transparent 1.25px) 0 0 / 3px 3px;
-  mask: radial-gradient(circle at center, #000 0.95px, transparent 1.25px) 0 0 / 3px 3px;
+  /* JS sizes the canvas to a whole number of dither cells, up to 2 px past the screen. */
+  max-width: 100%;
+  /* Each dither pixel is a crisp 3 px square, so the Bayer patterns read as patterns. */
   opacity: 0;
   transition: opacity 900ms var(--ease-out);
 }
@@ -243,7 +265,7 @@ main,
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: clamp(30rem, calc(100svh - 21rem), 44rem);
+  min-height: clamp(30rem, calc(100svh - 22rem), 44rem);
   padding-block: var(--space-4) var(--space-5);
 }
 .hero-text {
@@ -260,7 +282,15 @@ h1 {
   font-size: var(--step-2);
   line-height: 1.25;
   letter-spacing: -0.012em;
-  max-width: 24ch;
+  /* In em, not ch: ch changes when the web font replaces the fallback, and the line
+     must wrap the same way in both fonts (no layout shift). */
+  max-width: 14.5em;
+}
+.sub {
+  margin-top: var(--space-2);
+  max-width: 54ch;
+  color: var(--content);
+  font-size: var(--step-0);
 }
 .role {
   margin-top: var(--space-2);
@@ -326,12 +356,14 @@ h1 {
   max-width: 21rem;
   font-size: var(--step--1);
   color: var(--muted);
-  text-align: right;
+  text-align: right;  text-wrap: balance;
 }
 
 /* Work */
 .work {
   padding-block: var(--space-4) var(--space-6);
+  /* The card canvases reach past the plate for the tilt; keep them inside the page width. */
+  overflow-x: clip;
 }
 h2 {
   font-size: var(--step-3);
@@ -495,7 +527,7 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: var(--space-5);
-  align-items: start;
+  align-items: center;
   padding-block: var(--space-5) var(--space-6);
 }
 .about-text {
@@ -512,10 +544,14 @@ h2 {
   gap: var(--space-2);
 }
 .koi-stage {
-  aspect-ratio: 4 / 3;
-  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
-  background: color-mix(in oklab, var(--raised) 70%, transparent);
-  border: 1px solid var(--line);
+  /* The pond needs its size before it loads, so the page does not shift. */
+  aspect-ratio: 3 / 2;
+  width: 100%;
+}
+.koi-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .koi figcaption {
   font-size: var(--step--1);
@@ -596,7 +632,7 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 0.5rem 0.5rem 0.5rem var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 .sheet-bar h2 {
@@ -642,12 +678,30 @@ h2 {
   width: 100%;
   height: 100%;
   border: 0;
-  background: #fff;
+  background: var(--paper);
 }
 .pdf-fallback {
-  padding: var(--space-4) var(--space-3);
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
   color: var(--muted);
-  max-width: 36rem;
+  font-size: var(--step--1);
+}
+.pdf-fallback img {
+  width: min(100%, 52rem);
+  height: auto;
+  background: var(--paper);
+  box-shadow:
+    0 1px 0 var(--line),
+    0 12px 32px -18px var(--paper-shadow);
+}
+.pdf iframe ~ .pdf-fallback {
+  display: none;
 }
 .sheet.case {
   width: min(44rem, 100% - 2rem);
@@ -671,6 +725,24 @@ h2 {
 .case-body h3 {
   margin-top: var(--space-3);
   font-size: var(--step-0);
+}
+.case-src {
+  margin-top: calc(-1 * var(--space-2));
+  margin-bottom: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.case-src a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+.case-body ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  list-style: square;
+}
+.case-body li + li {
+  margin-top: 0.35rem;
 }
 .case-body h3 + p {
   margin-top: 0.3rem;
@@ -710,7 +782,7 @@ h2 {
   }
   /* The snake plays in this band on phones, below the actions and clear of the text. */
   .hero-text {
-    padding-bottom: 8.5rem;
+    padding-bottom: 10.5rem;
   }
   .card-sum {
     min-height: 0;
@@ -724,9 +796,19 @@ h2 {
   }
 }
 @media (max-width: 30rem) {
-  .sheet-actions .act span,
-  .top nav a:nth-child(2) {
+  .sheet-actions .act span {
     display: none;
+  }
+  .top nav {
+    gap: var(--space-2);
+  }
+  /* The primary action takes its own row; the three links share the next row. */
+  .actions {
+    column-gap: var(--space-2);
+  }
+  .actions .btn {
+    flex-basis: 100%;
+    justify-content: center;
   }
   .sheet {
     width: calc(100% - 1rem);
@@ -762,7 +844,7 @@ h2 {
     --muted: var(--content);
     --line: var(--content);
   }
-  #field {
+  #field.on {
     opacity: 0.4;
   }
   .field-note {

@@ -2,7 +2,7 @@
 
 This repository makes the personal website of Tony Wong. It is a static Astro site on GitHub Pages.
 
-The page has these parts: the first screen, the selected work, more work from GitHub, about (with a slot for the koi pond), and contact. Behind the page, an engine plays snake on Spectre tiles (an aperiodic monotile). An 8x8 Bayer dither draws the tiles.
+The page has these parts: the first screen, the selected work, more work from GitHub, about (with the koi pond), and contact. Behind the page, an engine plays snake on Spectre tiles (an aperiodic monotile). An 8x8 Bayer dither draws the tiles.
 
 ## Commands
 
@@ -16,14 +16,22 @@ The page has these parts: the first screen, the selected work, more work from Gi
 | `npm run preview` | Serves `dist/` at http://127.0.0.1:4321/. Stop it with `npx astro preview stop`. |
 | `npm run e2e` | Runs the Playwright tests on the preview server. |
 | `npm run resume -- --tex FILE --id ID --role ROLE --date YYYY-MM-DD` | Builds one resume PDF. See "Resumes". |
+| `node scripts/resume-preview.mjs` | Checks the text of each resume PDF and writes the page pictures. See "Resumes". |
 
 Add `?gl=1` to a page address to make the animated field start on a computer with no GPU. Without it, such a computer shows a still frame.
 
 ## Layers of the page
 
 1. Back layer: the snake field (`src/scripts/field.js`). Raw WebGL2 draws the tiles into an id texture. A second pass applies the Bayer dither. The tile geometry is made in a worker (`src/scripts/field-worker.js`) from `public/field.json`. The script `scripts/field-data.mjs` writes this file before each build.
-2. Middle layer: the work cards (`src/scripts/cards.js`). One three.js renderer draws each card. The card tilts and lifts toward the pointer. On a phone the cards stay flat.
+2. Middle layer: the work cards (`src/scripts/cards.js`). One three.js renderer draws each card. A card has the proportions of a credit card (1.586 to 1). It tilts and lifts toward the pointer, and a sheen moves on its edge and its face with the tilt. On a touch screen, the scroll position tilts the cards a little.
 3. Front layer: the text.
+
+How the field looks (`src/lib/fieldlayout.js`, mirrored in the shader of `field.js`):
+
+- Each tile has a crisp outline, one dither pixel (3 CSS px) wide. The tile edges are only a little curved, so the Spectre shape is easy to see.
+- Empty tiles get one of four quiet fill levels. Each level is a regular Bayer pattern.
+- The snake body is a chain of dense tiles with dark gaps between them. The head is a solid tile in the signal color. The food is a tile with a signal outline and a half fill.
+- Zones keep the text calm. On a desktop, the field is strong only right of the hero text. Below the hero, it shows only in the right margin, at half strength. On a phone, it shows only in a band below the hero buttons. Nothing is drawn behind the top bar or the field note. At the edge of a zone, the outlines dissolve in Bayer order over 60 to 180 px, so there is no straight seam. The end-to-end tests read the canvas and check that no pixel is drawn behind the text. A screenshot test checks that the field is visible on the screen in dark and light mode.
 
 With reduced motion, or with software WebGL, the field is one still frame that the CPU makes (`src/lib/stillframe.js`). The cards then show a 2D dot picture (`src/scripts/cards-still.js`).
 
@@ -31,7 +39,7 @@ The snake engine is in `src/lib/snake.js`. The snake can never die: before each 
 
 ## Add a work item
 
-1. Add one file to `src/content/work/`, for example `src/content/work/NAME.json`. Copy the fields of an existing file: `id`, `title`, `summary`, `visual` (`bars`, `network` or `wave`), `visualData`, `proof` (`value`, `label`, `source`), `stack`, `case` (`problem`, `build`, `proof`) and `repo`.
+1. Add one file to `src/content/work/`, for example `src/content/work/NAME.json`. Copy the fields of an existing file: `id`, `title`, `oneLine`, `problem`, `built`, `how` (a list), `proof` (`value`, `label`, `source`), `depth` (a list), `stack`, `repo`, `visual` and `roles`. `visual.type` is one of `network-graph`, `flow-columns`, `waveform`, `loop-ring` or `point-cloud` (`src/lib/visuals.js`). `proof.source` gives the repository, the full commit, the file, the lines and the permalink. The case study shows the permalink as a small source link.
 2. Add the `id` to the `work` list of each variant that must show it.
 3. Run `npm test`. The content tests check the fields.
 
@@ -48,7 +56,11 @@ Only one variant has the `id` "main". It has no slug, and it is the page at `/`.
 
 ## Resumes
 
-`scripts/resume.mjs` builds a resume PDF from a LaTeX file with tectonic. It removes phone numbers from the source and stops if one is left. It sets the PDF title, author, subject and keywords. It writes `public/resume/TonyWong_Resume-ID.pdf` and adds the version to `public/resume/manifest.json`. The resume window on the page has "Open in new tab" and "Download". The download file name is `TonyWong_Resume.pdf`.
+`scripts/resume.mjs` builds a resume PDF from a LaTeX file with tectonic. It removes phone numbers from the source and stops if one is left. With `--project DIR`, it copies a LaTeX project folder and removes phone numbers from each `.tex` file in the copy. It sets the PDF title, author, subject and keywords (the version). It writes `public/resume/TonyWong_Resume-ID.pdf` and adds the version to `public/resume/manifest.json`.
+
+After a new PDF, run `node scripts/resume-preview.mjs`. It reads the visible text of each PDF with pdf.js and stops if it finds a phone number or a local path. Then it writes one WebP picture of each page (`TonyWong_Resume-ID-p1.webp`) and adds `pages` and `preview` to the manifest. pdf.js runs only here. The site does not ship it.
+
+The main page uses the `ai-tooling` resume. Each role page uses its own. The resume window shows the PDF inline when the browser has a PDF viewer (`navigator.pdfViewerEnabled`). Otherwise it shows the page pictures. It has "Open in new tab" and "Download". The download file name is `TonyWong_Resume.pdf`.
 
 ## Seasons and light or dark mode
 
@@ -60,13 +72,27 @@ The tests check that each set meets WCAG AA. To pick new sets, open the hidden r
 
 `.github/workflows/pages.yml` builds and publishes the site after each push to `main`, and each day at 09:17 UTC. The daily build gets the list of public repositories again. "More on GitHub" shows the public repositories with the topic `portfolio`, newest first. It does not show forks, the names in `moreWork.exclude` of `src/content/site.json`, or the repositories that are already work cards. A repository that is not public is never listed.
 
-## Koi pond slot
+## Koi pond
 
-The About part has a `figure` with `data-koi-slot`. When the file `public/koi/pond.js` is present at build time, the page imports it when the figure comes near the screen. The module exports `mountPond(element, { palette, mode, season, reducedMotion })`. It can return an object with `update(options)`, which the page calls when the colors change. The pond draws into `.koi-stage`. If the file is not present, the frame stays empty with its caption.
+The pond comes from the repository `tonywonguf/koi-grain` (see its `docs/pond.md`). Copy these files from it:
+
+- `dist/pond/pond-loader.js` and `dist/pond/koi-pond.js` to `public/pond/`
+- `web/koi/` to `public/pond/koi/` (the sheets, `koi.json` and the license files)
+
+`src/scripts/boot.js` imports the loader and calls `lazyPond` with the page tokens (`palette: "css"`), the mode, and the dither cell of the field (3 px). The pond loads only when the About part comes within 300 px of the view. The mode button calls `pond.set({ mode })`. A `season` event calls `pond.set({})`, so the pond reads the new tokens.
 
 ## Analytics
 
-Set `analytics.goatcounter` in `src/content/site.json` to a GoatCounter code to add the counter script. When the value is empty, the page loads no analytics.
+The site counts page views with GoatCounter. Set `analytics.goatcounter` in `src/content/site.json` to the site code. When the value is empty, the page loads no analytics.
+
+- The counter script is a copy of the GoatCounter `count.js` in `public/gc/count.js` (ISC license, in `public/gc/LICENSE.txt`). No third-party script host is used.
+- `src/lib/analytics.js` adds the script after the first paint and idle time, so it does not change LCP or TBT. It sets `data-goatcounter` to the https endpoint.
+- It does not count local visits: localhost, private network addresses and `file:` pages.
+- Each role page counts with its own path (`/r/SLUG/`), so the counts show which role link was opened.
+
+To update `count.js`, download it again from https://gc.zgo.at/count.js, read the change, and run the end-to-end tests.
+
+`public/THIRD-PARTY-NOTICES.txt` lists the third-party parts of the site and their licenses.
 
 ## Privacy rules
 

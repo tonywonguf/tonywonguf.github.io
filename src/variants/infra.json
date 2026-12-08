@@ -3,15 +3,14 @@
   "id": "infra",
   "role": "infra",
   "slug": "getr6qrk",
-  "resume": "main",
+  "resume": "infra",
   "work": [
-    "miltoast",
     "harness-loop",
-    "murmel"
+    "saola",
+    "miltoast"
   ],
-  "hero": "I build infrastructure that keeps services running.",
+  "hero": "Infrastructure that proves a change before it switches.",
   "about": [
-    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026.",
-    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I like changes that can be undone. harness-loop runs new versions in shadow mode and rolls back by itself. saola installs with a dry run, backs up each file it changes, and keeps its models checked by SHA-256. All of it runs as systemd user services."
   ]
 }

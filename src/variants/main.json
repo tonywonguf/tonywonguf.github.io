@@ -3,15 +3,15 @@
   "id": "main",
   "role": "main",
   "slug": null,
-  "resume": "main",
+  "resume": "ai-tooling",
   "work": [
     "kumodesu",
     "murmel",
     "saola"
   ],
-  "hero": "I build systems software and local AI tools.",
+  "hero": "Systems code, agent tools, and the numbers behind them.",
   "about": [
-    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026.",
-    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
-  ]
+    "I studied computer science and statistics at the University of Florida (B.S. 2026, minors in mathematics and electrical engineering). I write systems software and tools for coding agents in Rust, Go and C, and I publish the baselines, failure modes and trade-offs with the code. At UF, I was a teaching assistant for systems courses and automated grading for more than 600 students."
+  ],
+  "subline": "Tony Wong, software engineer. Rust, Go and C. Each project shows its baseline and its trade-offs."
 }

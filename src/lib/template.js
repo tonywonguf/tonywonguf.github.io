@@ -2,7 +2,7 @@
 // so neighbouring tiles still fit, and the tiling is strictly chiral (a true Spectre).
 import { SPECTRE } from "./spectre.js";
 
-export const CURVE = 0.11;
+export const CURVE = 0.05; // small: the 14 edges stay crisp at 3 px per dither pixel
 
 /** Outline points of one tile: 14 edges, S samples per edge, curve height c. */
 export function outline(c = CURVE, S = 6) {

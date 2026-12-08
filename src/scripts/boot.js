@@ -1,6 +1,7 @@
 // The only script before the first paint finishes. It wires the controls and starts the
 // heavy parts (field, cards, koi) later. Keep it small.
 import { decodeEmail } from "../lib/email.js";
+import { loadCounter } from "../lib/analytics.js";
 
 const root = document.documentElement;
 root.classList.add("js");
@@ -61,8 +62,17 @@ if (!("closedBy" in HTMLDialogElement.prototype)) {
 }
 
 // Resume: the link opens the PDF when scripts are off. With scripts it opens the sheet.
+// With scripts the link acts as a button (it opens a dialog), so Space opens it too.
 const sheet = document.getElementById("resume");
 for (const a of document.querySelectorAll("a[data-resume]")) {
+  if (sheet) a.setAttribute("role", "button");
+  a.addEventListener("keydown", (e) => {
+    // Space opens the dialog, as on a button. Shift+Space still scrolls up.
+    if (e.key === " " && sheet && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      a.click();
+    }
+  });
   a.addEventListener("click", (e) => {
     if (!sheet || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -118,6 +128,9 @@ const detectGpu = () => {
   }
 };
 
+// Page count: after the first paint, so it never adds to LCP or TBT.
+after(() => loadCounter());
+
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
   const gpu = detectGpu();
@@ -137,28 +150,29 @@ after(() => {
 });
 
 function koiLater() {
-  // The koi pond is built in another task (add5a5dd, repo koi-grain). The slot imports
-  // /koi/pond.js only if the file exists. Contract: mountPond(element, { palette, mode }).
-  const koi = document.querySelector("[data-koi-slot]");
-  near(koi, () => {
-    const url = koi.dataset.koiSrc;
-    if (!url) return;
-    const tokens = () => {
-      const cs = getComputedStyle(root);
-      const p = {};
-      for (const k of ["surface", "raised", "content", "muted", "line", "accent", "signal"]) p[k] = cs.getPropertyValue(`--${k}`).trim();
-      return p;
-    };
-    import(/* @vite-ignore */ url)
-      .then((m) => {
-        const mount = m?.mountPond ?? m?.mount;
-        if (!mount) return;
-        const stage = koi.querySelector(".koi-stage");
-        const opts = () => ({ palette: tokens(), mode: root.dataset.mode, season: root.dataset.season, reducedMotion: reduced.matches });
-        const pond = mount(stage, opts());
-        koi.classList.add("has-pond");
-        addEventListener("palette", () => pond?.update?.(opts()));
-      })
-      .catch(() => {});
-  });
+  // The koi pond (repo koi-grain, files in public/pond). The loader waits until the slot is
+  // within 300 px of the view, then imports the pond module. The pond uses the same dither
+  // cell (3 px) and reads the five color tokens from CSS.
+  const stage = document.querySelector("[data-koi-slot] .koi-stage");
+  if (!stage) return;
+  import(/* @vite-ignore */ "/pond/pond-loader.js")
+    .then((m) =>
+      m.lazyPond(stage, {
+        base: "/pond/koi",
+        palette: "css",
+        mode: root.dataset.mode,
+        cell: 3,
+        still: reduced.matches,
+        label: "A koi swims in a small stone pond.",
+      }),
+    )
+    .then((pond) => {
+      stage.closest("figure")?.classList.add("has-pond");
+      // The mode can change while the pond module loads.
+      pond.set({ mode: root.dataset.mode });
+      // The mode toggle sends "palette"; a season change sends "season".
+      addEventListener("palette", () => pond.set({ mode: root.dataset.mode }));
+      addEventListener("season", () => pond.set({}));
+    })
+    .catch(() => {});
 }

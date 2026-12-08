@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
+import sharp from "sharp";
 
 const palettes = JSON.parse(readFileSync("src/content/palettes.json", "utf8"));
 const site = JSON.parse(readFileSync("src/content/site.json", "utf8"));
@@ -9,6 +10,8 @@ const work = Object.fromEntries(readdirSync("src/content/work").map((f) => { con
 const main = variants.find((v) => v.id === "main");
 const hidden = variants.filter((v) => v.slug);
 const reviewSlug = readdirSync("src/pages/p")[0].replace(".astro", "");
+const manifest = JSON.parse(readFileSync("public/resume/manifest.json", "utf8"));
+const resumeFile = (id) => manifest.versions.find((v) => v.id === id).file;
 
 function watchErrors(page) {
   const errs = [];
@@ -24,7 +27,9 @@ test.describe("first screen (G1)", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tony Wong");
     await expect(page.locator(".line")).toHaveText(main.hero);
-    for (const name of ["Resume", "GitHub", "LinkedIn", "Email"]) {
+    // With scripts, Resume opens a dialog, so it is a button; the others are links.
+    await expect(page.locator(".hero .actions").getByRole("button", { name: "Resume" })).toBeInViewport();
+    for (const name of ["GitHub", "LinkedIn", "Email"]) {
       const l = page.locator(".hero .actions").getByRole("link", { name });
       await expect(l).toBeInViewport();
     }
@@ -48,7 +53,7 @@ test.describe("first screen (G1)", () => {
     const page = await ctx.newPage();
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Selected work" })).toBeVisible();
-    await expect(page.locator("a[data-resume]")).toHaveAttribute("href", /\/resume\/TonyWong_Resume-main\.pdf$/);
+    await expect(page.locator("a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(main.resume)}`);
     await expect(page.locator(".noscript-hint")).toBeVisible();
     await ctx.close();
   });
@@ -64,7 +69,7 @@ test.describe("resume sheet (G5)", () => {
     await expect(sheet).toHaveCSS("opacity", "1");
     const tab = sheet.getByRole("link", { name: "Open in new tab" });
     await expect(tab).toHaveAttribute("target", "_blank");
-    await expect(tab).toHaveAttribute("href", "/resume/TonyWong_Resume-main.pdf");
+    await expect(tab).toHaveAttribute("href", `/resume/${resumeFile("ai-tooling")}`);
     const dl = sheet.getByRole("link", { name: "Download" });
     await expect(dl).toHaveAttribute("download", "TonyWong_Resume.pdf");
     const [download] = await Promise.all([page.waitForEvent("download"), dl.click()]);
@@ -72,6 +77,19 @@ test.describe("resume sheet (G5)", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden({ timeout: 10000 });
     await expect(btn).toBeFocused();
+  });
+  test("Space and Enter on the Resume button open the sheet", async ({ page }) => {
+    await page.goto("/");
+    const btn = page.locator(".hero a[data-resume]");
+    const sheet = page.locator("dialog#resume");
+    for (const key of ["Space", "Enter"]) {
+      await btn.focus();
+      await page.keyboard.press(key);
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden({ timeout: 10000 });
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
   test("close button and backdrop click close it", async ({ page }) => {
     await page.goto("/");
@@ -85,14 +103,43 @@ test.describe("resume sheet (G5)", () => {
     await page.mouse.click(5, 5);
     await expect(page.locator("dialog#resume")).toBeHidden({ timeout: 10000 });
   });
-  test("manifest lists the version and the PDF carries it", async ({ request }) => {
+  test("manifest lists the role versions and each PDF carries its version", async ({ request }) => {
     const m = await (await request.get("/resume/manifest.json")).json();
-    expect(m.versions[0]).toMatchObject({ id: "main", file: "TonyWong_Resume-main.pdf" });
-    const pdf = await (await request.get(`/resume/${m.versions[0].file}`)).body();
-    const txt = pdf.toString("latin1");
-    const hex = (s) => "FEFF" + [...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()).join("");
-    expect(txt.includes(hex("main")) || txt.includes("(main")).toBe(true);
-    expect(txt.includes(hex("Tony Wong")) || txt.includes("(Tony Wong)")).toBe(true);
+    expect(m.versions.map((v) => v.id)).toEqual(["ai-tooling", "backend", "infra"]);
+    for (const v of m.versions) {
+      const pdf = await (await request.get(`/resume/${v.file}`)).body();
+      const txt = pdf.toString("latin1");
+      const hex = (s) => "FEFF" + [...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()).join("");
+      expect(txt.includes(hex(v.version)) || txt.includes(`(${v.version}`)).toBe(true);
+      expect(txt.includes(hex("Tony Wong")) || txt.includes("(Tony Wong")).toBe(true);
+      const img = await request.get(`/resume/${v.preview[0]}`);
+      expect(img.headers()["content-type"]).toContain("image/webp");
+    }
+  });
+  test("a browser with no PDF viewer shows the page pictures in the sheet", async ({ browser }) => {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript(() => Object.defineProperty(navigator, "pdfViewerEnabled", { get: () => false }));
+    const page = await ctx.newPage();
+    await page.goto("/");
+    await page.locator(".hero a[data-resume]").click();
+    const sheet = page.locator("dialog#resume");
+    await expect(sheet.locator("iframe")).toHaveCount(0);
+    const img = sheet.locator(".pdf-fallback img").first();
+    await expect(img).toBeVisible();
+    await expect(img).toHaveAttribute("alt", /resume of Tony Wong/);
+    expect(await img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(1000);
+    await ctx.close();
+  });
+  test("a browser with a PDF viewer gets the PDF inline, over the pictures", async ({ browser }) => {
+    const ctx = await browser.newContext();
+    await ctx.addInitScript(() => Object.defineProperty(navigator, "pdfViewerEnabled", { get: () => true }));
+    const page = await ctx.newPage();
+    await page.goto("/");
+    await page.locator(".hero a[data-resume]").click();
+    const f = page.locator("dialog#resume iframe");
+    await expect(f).toHaveAttribute("src", `/resume/${resumeFile("ai-tooling")}#view=FitH&toolbar=0&navpanes=0`);
+    await expect(page.locator("dialog#resume .pdf-fallback")).toBeHidden();
+    await ctx.close();
   });
 });
 
@@ -106,8 +153,13 @@ test.describe("work cards and case studies (G4)", () => {
       await expect(d).toBeVisible();
       await expect(d).toHaveCSS("opacity", "1");
       await expect(d.getByRole("heading", { level: 2 })).toHaveText(work[id].title);
-      for (const h of ["Problem", "What I built", "Proof"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
+      for (const h of ["Problem", "What I built", "How it works"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
       await expect(d.locator(".case-proof .proof-v")).toHaveText(work[id].proof.value);
+      const src = d.locator(".case-src a");
+      await expect(src).toHaveAttribute("href", work[id].proof.source.url);
+      await expect(src).toContainText(work[id].proof.source.file);
+      await expect(src).toContainText(work[id].proof.source.commit.slice(0, 7));
+      await expect(d.locator("ul").first().locator("li")).toHaveCount(work[id].how.length);
       if (work[id].repo) await expect(d.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", work[id].repo);
       await page.keyboard.press("Escape");
       await expect(d).toBeHidden({ timeout: 10000 });
@@ -199,6 +251,8 @@ test.describe("variants (G6)", () => {
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
       await expect(page.locator(".line")).toHaveText(v.hero);
+      await expect(page.locator(".hero a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(v.resume)}`);
+      await expect(page.locator(".about-text p").first()).toHaveText(v.about[0]);
       const titles = await page.locator(".card h3").allTextContents();
       expect(titles.map((t) => t.trim())).toEqual(v.work.map((id) => work[id].title));
     });
@@ -234,6 +288,79 @@ test.describe("field (G2, G9)", () => {
     expect(r.steps).toBeGreaterThan(3);
     expect(r.tiles).toBeGreaterThan(1000);
     console.log(`field frame (software GL, CPU): ${r.ms.toFixed(2)} ms at 1920x1080`);
+  });
+  // Reads the live field canvas and counts the drawn pixels inside a page box.
+  const drawnIn = (page, sel) =>
+    page.evaluate((sel) => {
+      const c = document.getElementById("field");
+      const f = c.__field;
+      const gl = c.getContext("webgl2");
+      f.draw();
+      const px = new Uint8Array(c.width * c.height * 4);
+      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let on = 0;
+      let all = 0;
+      // The box of the text itself (a block can be wider than its text).
+      const boxes = [...document.querySelectorAll(sel)].map((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect();
+      });
+      for (const r of boxes)
+        for (let y = Math.max(0, Math.floor(r.top / 3)); y < Math.min(c.height, Math.ceil(r.bottom / 3)); y++)
+          for (let x = Math.max(0, Math.floor(r.left / 3)); x < Math.min(c.width, Math.ceil(r.right / 3)); x++) {
+            all++;
+            if (px[((c.height - 1 - y) * c.width + x) * 4 + 3] > 0) on++;
+          }
+      let total = 0;
+      for (let i = 3; i < px.length; i += 4) if (px[i] > 0) total++;
+      return { on, all, total };
+    }, sel);
+  test("calm zones: no texture behind the hero text, the work text or the field note", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/?gl=1");
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+    await page.waitForTimeout(800);
+    const hero = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note");
+    expect(hero.all).toBeGreaterThan(5000);
+    expect(hero.on).toBe(0);
+    expect(hero.total).toBeGreaterThan(5000); // the field is on the right
+    await page.locator("#work").evaluate((e) => e.scrollIntoView());
+    await page.waitForTimeout(400);
+    const work = await drawnIn(page, ".work h2, .card h3, .card-sum, .proof, .more");
+    expect(work.all).toBeGreaterThan(5000);
+    expect(work.on).toBe(0);
+  });
+  for (const [scheme, motion] of [["dark", "no-preference"], ["light", "no-preference"], ["light", "reduce"]]) {
+    test(`the field is on the screen, not only in the canvas (${scheme}, motion ${motion})`, async ({ browser }) => {
+      // readPixels sees the canvas buffer even when CSS clips the canvas away; a screenshot does not.
+      // Reduced motion uses the still canvas, which has its own position.
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, reducedMotion: motion });
+      const page = await ctx.newPage();
+      await page.goto("/?gl=1");
+      await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+      await page.waitForTimeout(1200);
+      const png = await page.screenshot({ clip: { x: 820, y: 140, width: 480, height: 400 } });
+      const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const bg = [data[0], data[1], data[2]]; // the top left corner is plain surface
+      let off = 0;
+      for (let i = 0; i < data.length; i += 3)
+        if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) off++;
+      expect(off / (data.length / 3)).toBeGreaterThan(0.05);
+      await ctx.close();
+    });
+  }
+  test("phone: the field stays in the band below the actions", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+    await page.waitForTimeout(800);
+    const text = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note");
+    expect(text.on).toBe(0);
+    expect(text.total).toBeGreaterThan(500);
+    expect(await page.evaluate(() => document.getElementById("field").__field.snake)).not.toBeNull();
+    await ctx.close();
   });
   test("reduced motion: one still frame, the snake does not move", async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: "reduce" });
@@ -295,15 +422,131 @@ test.describe("phones (G9)", () => {
   });
 });
 
-test.describe("about and koi slot (G8)", () => {
-  test("slot has the caption and stays quiet while no pond module exists", async ({ page }) => {
+test.describe("about and koi pond (G8)", () => {
+  test("the pond loads near the view, uses the page tokens and follows the mode toggle", async ({ page }) => {
     const errs = watchErrors(page);
-    await page.goto("/");
+    const urls = [];
+    page.on("request", (r) => urls.push(new URL(r.url()).pathname));
+    await page.goto("/?gl=1");
     const fig = page.locator("figure[data-koi-slot]");
     await expect(fig.locator("figcaption")).toHaveText("This koi grows from my GitHub activity, rebuilt daily.");
+    // Not loaded while far from the view.
+    await page.waitForTimeout(1500);
+    expect(urls.some((u) => u.startsWith("/pond/koi-pond"))).toBe(false);
     await fig.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    const canvas = fig.locator(".koi-stage canvas");
+    await expect(canvas).toHaveCount(1, { timeout: 15000 });
+    await expect(fig).toHaveClass(/has-pond/);
+    await expect(canvas).toHaveAttribute("role", "img");
+    // The stage keeps its size: no layout shift.
+    const box = await fig.locator(".koi-stage").boundingBox();
+    expect(box.width / box.height).toBeCloseTo(1.5, 1);
+    // The caption contrast: muted token on the surface, 4.5:1 or more.
+    const ratio = await page.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const lum = (hex) => {
+        const n = parseInt(hex.trim().slice(1), 16);
+        const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      const a = lum(cs.getPropertyValue("--muted"));
+      const b = lum(cs.getPropertyValue("--surface"));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+    const before = await canvas.evaluate((c) => c.toDataURL());
+    await page.locator(".mode").click();
+    await page.waitForTimeout(600);
+    const after = await canvas.evaluate((c) => c.toDataURL());
+    expect(after).not.toBe(before);
     expect(errs).toEqual([]);
+  });
+});
+
+test.describe("page counts (GoatCounter)", () => {
+  test("no counter on a local preview, and the page names the endpoint", async ({ page }) => {
+    const urls = [];
+    page.on("request", (r) => urls.push(r.url()));
+    await page.goto("/");
+    await expect(page.locator('meta[name="gc-endpoint"]')).toHaveAttribute("content", "https://tonyyywwwong.goatcounter.com/count");
+    await page.waitForTimeout(2500);
+    expect(urls.some((u) => /goatcounter|gc\.zgo|\/gc\/count\.js/.test(u))).toBe(false);
+    await expect(page.locator("script[data-goatcounter]")).toHaveCount(0);
+  });
+  test("on the public host it loads the self-hosted script after load and counts the variant path", async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const hits = [];
+    // Serve the site as the public host; catch the count request (nothing leaves the machine).
+    await ctx.route("https://tonywonguf.github.io/**", async (route) => {
+      const u = new URL(route.request().url());
+      const r = await ctx.request.get(`http://127.0.0.1:4321${u.pathname}`);
+      await route.fulfill({ response: r });
+    });
+    await ctx.route("https://tonyyywwwong.goatcounter.com/**", (route) => {
+      hits.push(route.request().url());
+      route.fulfill({ status: 200, body: "" });
+    });
+    await ctx.route("https://gc.zgo.at/**", (route) => {
+      hits.push("third-party:" + route.request().url());
+      route.abort();
+    });
+    const page = await ctx.newPage();
+    const v = hidden[0];
+    await page.goto(`https://tonywonguf.github.io/r/${v.slug}/`);
+    await expect(page.locator("script[data-goatcounter]")).toHaveAttribute("src", "/gc/count.js", { timeout: 10000 });
+    await expect(page.locator("script[data-goatcounter]")).toHaveAttribute("data-goatcounter", "https://tonyyywwwong.goatcounter.com/count");
+    // count.js skips headless browsers (navigator.webdriver); call the count URL builder to check the path.
+    const url = await page.evaluate(() => window.goatcounter.url());
+    expect(new URL(url).origin + new URL(url).pathname).toBe("https://tonyyywwwong.goatcounter.com/count");
+    expect(new URL(url).searchParams.get("p")).toBe(`/r/${v.slug}/`);
+    expect(hits.filter((h) => h.startsWith("third-party"))).toEqual([]);
+    await ctx.close();
+  });
+});
+
+test.describe("fonts", () => {
+  test("the first screen does not move when the web font replaces the fallback", async ({ browser }) => {
+    for (const width of [1350, 1024, 390]) {
+      for (const path of ["/", ...hidden.map((v) => `/r/${v.slug}/`)]) {
+        const tops = [];
+        for (const block of [true, false]) {
+          const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+          const page = await ctx.newPage();
+          if (block) await page.route("**/fonts/*.woff2", (r) => r.abort());
+          await page.goto(path);
+          await page.evaluate(() => document.fonts.ready);
+          tops.push(await page.evaluate(() => [".hero .actions", "#work"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))));
+          await ctx.close();
+        }
+        expect(tops[0], `${path} at ${width}`).toEqual(tops[1]);
+      }
+    }
+  });
+  test("every character on every page is in the web font", async ({ page }) => {
+    for (const path of ["/", ...hidden.map((v) => `/r/${v.slug}/`)]) {
+      await page.goto(path);
+      const missing = await page.evaluate(async () => {
+        const out = new Set();
+        for (const [w, url] of [[400, "/fonts/schibsted-grotesk-400.woff2"], [700, "/fonts/schibsted-grotesk-700.woff2"]]) {
+          const f = new FontFace(`SGT${w}`, `url(${url})`);
+          await f.load();
+          document.fonts.add(f);
+          const ctx = document.createElement("canvas").getContext("2d");
+          const text = document.body.textContent + [...document.querySelectorAll("[aria-label],[alt],[title]")].map((e) => e.getAttribute("aria-label") || e.getAttribute("alt") || e.title).join("");
+          for (const ch of new Set(text.replace(/\s/g, ""))) {
+            ctx.font = `40px SGT${w}, monospace`;
+            const a = ctx.measureText(ch).width;
+            ctx.font = `40px SGT${w}, serif`;
+            if (Math.abs(a - ctx.measureText(ch).width) > 0.01) out.add(ch);
+          }
+        }
+        return [...out].join("");
+      });
+      expect(missing, path).toBe("");
+    }
   });
 });
 

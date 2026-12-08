@@ -5,6 +5,9 @@ import { inflateSync } from "node:zlib";
 
 import { PHONE } from "../src/lib/privacy.js";
 const PATHS = /\/home\/[a-z]|\/Users\/[A-Za-z]|[A-Z]:\\Users\\|\.treehouse|\/tmp\//;
+// In raw PDF streams, number arrays (font widths) look like loose phone numbers, so the PDF
+// check needs the usual separators. scripts/resume-preview.mjs checks the extracted text.
+export const PDF_PHONE = /\\?\(\d{3}\\?\)\s?\d{3}[-.\s]\d{4}\b|\b\d{3}[-.]\d{3}[-.]\d{4}\b/;
 const STREET = /\b\d{2,5}\s+[A-Z][a-z]+\s+(Street|St\.|Avenue|Ave\.|Road|Rd\.|Drive|Dr\.|Lane|Court|Blvd)\b/;
 
 export function files(dir) {
@@ -52,7 +55,7 @@ export function sweep(dir, o) {
     if (ext === ".pdf") {
       const t = pdfText(buf);
       if (PATHS.test(t)) bad.push(`${rel}: local path in PDF`);
-      if (PHONE.test(t)) bad.push(`${rel}: phone number in PDF`);
+      if (PDF_PHONE.test(t)) bad.push(`${rel}: phone number in PDF`);
       continue;
     }
     if (![".html", ".js", ".json", ".txt", ".xml", ".css", ".svg"].includes(ext)) continue;
@@ -72,6 +75,31 @@ export function sweep(dir, o) {
       continue;
     }
     for (const s of [...(o.slugs ?? []), o.reviewSlug].filter(Boolean)) if (t.includes(s)) bad.push(`${name}: names hidden path ${s}`);
+  }
+  return bad;
+}
+
+/** The visible text of a PDF, as a reader sees it (pdf.js, authoring and build time only). */
+export async function pdfVisibleText(buf) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), verbosity: 0 }).promise;
+  let text = "";
+  for (let p = 1; p <= doc.numPages; p++) {
+    const c = await (await doc.getPage(p)).getTextContent();
+    text += c.items.map((i) => i.str).join(" ") + "\n";
+  }
+  await doc.destroy();
+  return text;
+}
+
+/** Problems in the visible text of every PDF in dir: phone numbers and local paths. */
+export async function sweepPdfText(dir) {
+  const bad = [];
+  for (const f of files(dir).filter((f) => extname(f).toLowerCase() === ".pdf")) {
+    const t = await pdfVisibleText(readFileSync(f));
+    const rel = f.slice(dir.length + 1);
+    if (PHONE.test(t)) bad.push(`${rel}: phone number in PDF text`);
+    if (PATHS.test(t)) bad.push(`${rel}: local path in PDF text`);
   }
   return bad;
 }

@@ -3,6 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { checkVariant, checkVariants, orderWork, variantPath } from "../../src/lib/variants.js";
 import { encodeEmail, decodeEmail } from "../../src/lib/email.js";
 import { moreWork, isPublic } from "../../src/lib/repos.js";
+import { KINDS } from "../../src/lib/visuals.js";
+import { sourceLabel } from "../../src/lib/source.js";
+import { isLocalHost, countEndpoint, loadCounter } from "../../src/lib/analytics.js";
 
 const dir = (p) => new URL(`../../src/${p}/`, import.meta.url);
 const load = (p) => readdirSync(dir(p)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(new URL(f, dir(p)))));
@@ -15,10 +18,21 @@ const workIds = work.map((w) => w.id);
 describe("work items", () => {
   it.each(work.map((w) => [w.id, w]))("%s has the general fields", (_, w) => {
     expect(w.title).toBeTruthy();
-    expect(["bars", "network", "wave"]).toContain(w.visual);
+    expect(KINDS).toContain(w.visual.type);
     expect(w.proof.value && w.proof.label).toBeTruthy();
-    for (const k of ["problem", "build", "proof"]) expect(w.case[k]).toBeTruthy();
-    if (w.repo !== null) expect(w.repo).toMatch(/^https:\/\/github\.com\//);
+    for (const k of ["oneLine", "problem", "built"]) expect(typeof w[k] === "string" && w[k].length > 20).toBe(true);
+    expect(Array.isArray(w.how) && w.how.length > 0).toBe(true);
+    expect(Array.isArray(w.stack) && w.stack.length > 0).toBe(true);
+    if (w.repo !== null) expect(w.repo).toMatch(/^https:\/\/github\.com\/tonywonguf\//);
+  });
+  it.each(work.map((w) => [w.id, w]))("%s proof source is a permalink at a full commit", (_, w) => {
+    const s = w.proof.source;
+    expect(s.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(s.url.startsWith(`https://github.com/${s.repo}/blob/${s.commit}/${s.file}`)).toBe(true);
+    const m = s.url.match(/#L(\d+)(?:-L(\d+))?$/);
+    expect(m).not.toBeNull();
+    expect(s.lines).toContain(Number(m[1]));
+    expect(sourceLabel(s)).toBe(`${s.file}, line ${m[1]}${m[2] ? ` to ${m[2]}` : ""} (${s.commit.slice(0, 7)})`);
   });
 });
 
@@ -79,5 +93,59 @@ describe("more work", () => {
     expect(isPublic({ private: false, visibility: "internal" })).toBe(false);
     expect(isPublic({ private: true, visibility: "public" })).toBe(false);
     expect(isPublic(null)).toBe(false);
+  });
+});
+
+describe("resume manifest", () => {
+  it("each version has a preview picture per page and a dated version id", () => {
+    for (const v of manifest.versions) {
+      expect(v.file).toBe(`TonyWong_Resume-${v.id}.pdf`);
+      expect(v.version).toBe(`${v.date}-${v.id}`);
+      expect(v.preview).toHaveLength(v.pages);
+    }
+    expect(resumeIds).toEqual(["ai-tooling", "backend", "infra"]);
+  });
+  it("the main page uses the ai-tooling resume and each role its own", () => {
+    const by = Object.fromEntries(variants.map((v) => [v.id, v.resume]));
+    expect(by).toEqual({ main: "ai-tooling", "ai-tooling": "ai-tooling", backend: "backend", infra: "infra" });
+  });
+});
+
+describe("page counts (GoatCounter)", () => {
+  const ep = "https://tonyyywwwong.goatcounter.com/count";
+  it.each([
+    ["localhost", "http:"], ["127.0.0.1", "http:"], ["0.0.0.0", "http:"], ["[::1]", "http:"],
+    ["192.168.1.20", "http:"], ["10.0.0.5", "http:"], ["172.16.4.1", "http:"], ["172.31.0.1", "http:"],
+    ["169.254.1.1", "http:"], ["site.localhost", "http:"], ["", "file:"], ["tonywonguf.github.io", "file:"],
+  ])("%s %s is local", (h, p) => expect(isLocalHost(h, p)).toBe(true));
+  it.each([["tonywonguf.github.io"], ["172.15.0.1"], ["172.32.0.1"], ["11.0.0.1"], ["127x.example"]])("%s is not local", (h) =>
+    expect(isLocalHost(h, "https:")).toBe(false));
+  it("counts only with a GoatCounter https endpoint and a public host", () => {
+    const pub = { hostname: "tonywonguf.github.io", protocol: "https:" };
+    expect(countEndpoint(ep, pub)).toBe(ep);
+    expect(countEndpoint(ep, { hostname: "localhost", protocol: "http:" })).toBeNull();
+    expect(countEndpoint("", pub)).toBeNull();
+    expect(countEndpoint("//gc.zgo.at/count", pub)).toBeNull();
+    expect(countEndpoint("http://tonyyywwwong.goatcounter.com/count", pub)).toBeNull();
+    expect(countEndpoint("https://evil.example/count", pub)).toBeNull();
+    expect(countEndpoint("https://x.goatcounter.com/count?x", pub)).toBeNull();
+  });
+  it("adds one self-hosted script with the endpoint, or nothing", () => {
+    const made = [];
+    const doc = (content) => ({
+      querySelector: () => (content === undefined ? null : { content }),
+      createElement: () => ({ dataset: {} }),
+      head: { appendChild: (s) => made.push(s) },
+    });
+    const s = loadCounter(doc(ep), { hostname: "tonywonguf.github.io", protocol: "https:" });
+    expect(s).toMatchObject({ async: true, src: "/gc/count.js", dataset: { goatcounter: ep } });
+    expect(made).toHaveLength(1);
+    expect(loadCounter(doc(ep), { hostname: "localhost", protocol: "http:" })).toBeNull();
+    expect(loadCounter(doc(undefined), { hostname: "tonywonguf.github.io", protocol: "https:" })).toBeNull();
+    expect(made).toHaveLength(1);
+  });
+  it("the site config has the site code", () => {
+    const site = JSON.parse(readFileSync(new URL("../../src/content/site.json", import.meta.url)));
+    expect(site.analytics.goatcounter).toBe("tonyyywwwong");
   });
 });

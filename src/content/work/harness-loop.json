@@ -1,25 +1,32 @@
 {
   "id": "harness-loop",
+  "kind": "software",
   "title": "harness-loop",
-  "summary": "A test harness that runs agent loops against fixed tasks.",
-  "visual": "bars",
-  "visualData": [
-    40,
-    70,
-    85
+  "oneLine": "A nightly loop that mines my coding-agent sessions for repeated failures. It promotes a fix only after the fix wins on a locked, held-out bench.",
+  "problem": "Agents repeat the same mistakes. A fix that wins on the cases it was tuned on often fails on new ones, and a self-tuning loop that can edit its own bench will game it.",
+  "built": "A Rust CLI with five stages: read-only capture into a hash-chained ledger, a fast lane for deterministic fixes, a preregistered gate, and a ship stage with shadow mode and automatic rollback.",
+  "how": [
+    "Capture only reads. It redacts 12 secret patterns and refuses to append to a ledger whose hash chain does not verify.",
+    "Held-out cases are split by hash and frozen with sha256 pins before the first cycle. Patches that touch the bench, gate, ledger, settings or hooks are refused (14 rules).",
+    "To ship, the old and new versions get the same live inputs, the switch comes after exactly 200 pairs, and a rise in failures at 100, 300 or 1,000 events runs the logged undo."
   ],
   "proof": {
-    "value": "Placeholder",
-    "label": "proof number comes from task 1bd9c380",
-    "source": "placeholder (task 1bd9c380)"
+    "value": "p < 0.05",
+    "label": "held-out gain needed before any fix is promoted (sign-flip test, Holm-corrected, bench frozen and sha256-pinned)",
+    "source": {
+      "repo": "tonywonguf/harness-loop",
+      "commit": "7c6840cccfdce06b3f5b747977ce6622f7b9c7e9",
+      "file": "README.md",
+      "lines": [124, 134],
+      "url": "https://github.com/tonywonguf/harness-loop/blob/7c6840cccfdce06b3f5b747977ce6622f7b9c7e9/README.md#L124-L134"
+    }
   },
-  "stack": [
-    "Rust"
+  "depth": [
+    "No network crate is in the build, and a test reads Cargo.lock to prove it.",
+    "On the real ledger, most failure classes had fewer than 6 held-out cases, so the gate rejected them. The fix was 192 generated runnable cases, not a lower bar (README:154-177)."
   ],
-  "case": {
-    "problem": "Placeholder: the problem text comes from task 1bd9c380.",
-    "build": "Placeholder: the build text comes from task 1bd9c380.",
-    "proof": "Placeholder."
-  },
-  "repo": "https://github.com/tonywonguf/harness-loop"
+  "stack": ["Rust", "Python (case generation)", "systemd user timer"],
+  "repo": "https://github.com/tonywonguf/harness-loop",
+  "visual": {"type": "loop-ring", "note": "A ring through capture, bench, gate and ship; few points pass the gate."},
+  "roles": ["ai-tooling", "infra"]
 }

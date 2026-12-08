@@ -6,10 +6,9 @@ import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
 import { visualPoints, PLATE_H } from "../lib/visuals.js";
+import { sourceLabel } from "../lib/source.js";
 import { moreWork } from "../lib/repos.js";
 import { fetchRepos } from "../lib/fetch-repos.js";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 
 interface Props { variant: any }
 const { variant } = Astro.props;
@@ -25,17 +24,20 @@ const more = moreWork(repos, { topic: site.moreWork.topic, exclude: site.moreWor
 // The static dot picture of each card: the first paint and the no-script view.
 // The three.js card replaces it after load.
 const svgDots = (w: any, i: number) =>
-  visualPoints(w.visual, 110, i + 1, w.visualData)
-    .map(([x, y]) => `<circle cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="1.15"/>`)
+  visualPoints(w.visual.type, 140, i + 1)
+    .map(
+      ([x, y, , k]) =>
+        `<circle cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="${(0.7 + 0.9 * k).toFixed(2)}" fill-opacity="${(0.3 + 0.7 * k).toFixed(2)}"/>`,
+    )
     .join("");
 const vbH = (PLATE_H * 100).toFixed(1);
-// The koi module ships only when the pond task has delivered public/koi/pond.js.
-const koiSrc = existsSync(join(process.cwd(), "public/koi/pond.js")) ? "/koi/pond.js" : undefined;
+// The main page shows a short subline under the hero line (the name is already the h1).
+const subline = variant.subline?.replace(/^Tony Wong, software engineer\.\s*/, "");
 const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role} (${variant.role})`;
 ---
 <Base title={title} description={variant.hero} noindex={!isMain}>
   <a class="skip" href="#work">Skip to work</a>
-  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="field-clip"><canvas id="field" aria-hidden="true"></canvas></div>
   <header class="top wrap">
     <nav aria-label="Main">
       <a href="#work">Work</a>
@@ -53,6 +55,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       <div class="hero-text">
         <h1 id="name">{site.name}</h1>
         <p class="line">{variant.hero}</p>
+        {subline && <p class="sub">{subline}</p>}
         <p class="role">{site.role} in {site.location}</p>
         <div class="actions">
           <a class="btn" href={resumeUrl} data-resume aria-haspopup="dialog">
@@ -72,7 +75,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       <h2 id="work-h">Selected work</h2>
       <ul class="cards" role="list">
         {items.map((w: any, i: number) => (
-          <li class="card" data-kind={w.visual} data-seed={i + 1} data-values={(w.visualData ?? []).join(",")}>
+          <li class="card" data-kind={w.visual.type} data-seed={i + 1}>
             <div class="plate" aria-hidden="true">
               <svg class="dots" viewBox={`-100 -${vbH} 200 ${(PLATE_H * 200).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" set:html={svgDots(w, i)} />
               <canvas class="plate-gl"></canvas>
@@ -83,7 +86,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
                   {w.title}
                 </button>
               </h3>
-              <p class="card-sum" id={`sum-${w.id}`}>{w.summary}</p>
+              <p class="card-sum" id={`sum-${w.id}`}>{w.oneLine}</p>
               <p class="proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
             </div>
           </li>
@@ -110,11 +113,9 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         <h2 id="about-h">About</h2>
         {variant.about.map((p: string) => <p>{p}</p>)}
       </div>
-      <!-- KOI POND SLOT (task add5a5dd). The page imports /koi/pond.js when this figure comes
-           near the screen. The module exports mountPond(element, { palette, mode, season, reducedMotion }), may return { update(opts) }, and draws into
-           .koi-stage. If the file is missing, the frame stays as it is. -->
-      <figure class="koi" data-koi-slot data-koi-src={koiSrc}>
-        <div class="koi-stage" aria-hidden="true"></div>
+      <!-- Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. -->
+      <figure class="koi" data-koi-slot>
+        <div class="koi-stage"></div>
         <figcaption>{site.koiCaption}</figcaption>
       </figure>
     </section>
@@ -131,7 +132,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
   </main>
 
   <footer class="foot wrap">
-    <p>Built with Astro and three.js. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023).</p>
+    <p>Built with Astro and three.js. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023). <a href="/THIRD-PARTY-NOTICES.txt">Third-party notices</a></p>
   </footer>
 
   <dialog id="resume" class="sheet resume" closedby="any" aria-labelledby="resume-h">
@@ -144,7 +145,12 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       </div>
     </div>
     <div class="pdf" data-src={`${resumeUrl}#view=FitH&toolbar=0&navpanes=0`}>
-      <p class="pdf-fallback">This browser cannot show the PDF here. Use Open in new tab or Download.</p>
+      <div class="pdf-fallback" tabindex="0" role="region" aria-label="Resume pages">
+        {(resume.preview ?? []).map((src: string, n: number) => (
+          <img src={`/resume/${src}`} alt={n === 0 ? `Page ${n + 1} of the resume of ${site.name}. Open in new tab or Download gives the PDF with the text.` : `Page ${n + 1} of the resume`} width="1224" height="1584" loading="lazy" decoding="async" />
+        ))}
+        <p>This browser shows a picture of the resume. Use Open in new tab or Download for the PDF.</p>
+      </div>
     </div>
   </dialog>
 
@@ -155,14 +161,21 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         <button type="button" class="x" commandfor={`case-${w.id}`} command="close" aria-label={`Close ${w.title}`}><Icon name="close" /></button>
       </div>
       <div class="case-body">
-        <p class="case-sum">{w.summary}</p>
+        <p class="case-sum">{w.oneLine}</p>
         <p class="case-proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
+        {w.proof.source?.url && (
+          <p class="case-src">Source: <a href={w.proof.source.url}>{sourceLabel(w.proof.source)}</a></p>
+        )}
         <h3>Problem</h3>
-        <p>{w.case.problem}</p>
+        <p>{w.problem}</p>
         <h3>What I built</h3>
-        <p>{w.case.build}</p>
-        <h3>Proof</h3>
-        <p>{w.case.proof}</p>
+        <p>{w.built}</p>
+        <h3>How it works</h3>
+        <ul>{w.how.map((t: string) => <li>{t}</li>)}</ul>
+        {w.depth?.length > 0 && (<>
+          <h3>Details</h3>
+          <ul>{w.depth.map((t: string) => <li>{t}</li>)}</ul>
+        </>)}
         <p class="stack">{w.stack.join(", ")}</p>
         {w.repo ? (
           <a class="btn" href={w.repo}><Icon name="github" />Source on GitHub</a>

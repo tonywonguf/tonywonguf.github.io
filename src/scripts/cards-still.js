@@ -15,9 +15,14 @@ export function start(cardEls) {
       ctx.fillStyle = color;
       const pw = c.width / 1.16 / 2;
       const ph = c.height / 1.2 / 2 / PLATE_H;
-      const pts = visualPoints(el.dataset.kind, 900, Number(el.dataset.seed) || 1, (el.dataset.values || "").split(",").filter(Boolean).map(Number));
-      const s = 1.1 * dpr;
-      for (const [x, y] of pts) ctx.fillRect(c.width / 2 + x * pw - s / 2, c.height / 2 - y * ph - s / 2, s, s);
+      const pts = visualPoints(el.dataset.kind, 900, Number(el.dataset.seed) || 1);
+      // Lit points (w = 1) are bigger and solid; quiet points small and faint.
+      for (const [x, y, , w] of pts) {
+        const s = (0.7 + 0.8 * w) * dpr;
+        ctx.globalAlpha = 0.3 + 0.7 * w;
+        ctx.fillRect(c.width / 2 + x * pw - s / 2, c.height / 2 - y * ph - s / 2, s, s);
+      }
+      ctx.globalAlpha = 1;
       el.classList.add("drawn");
     }
   };

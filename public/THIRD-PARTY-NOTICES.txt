@@ -1,0 +1,18 @@
+Third-party parts of this site
+
+three.js 0.187.0
+  MIT License, Copyright (c) 2010-2026 three.js authors.
+  Bundled in the card script. https://github.com/mrdoob/three.js
+
+Schibsted Grotesk (font, subset)
+  SIL Open Font License 1.1, Copyright 2023 The Schibsted-Grotesk Project Authors.
+  License text: /fonts/OFL.txt
+
+GoatCounter count.js
+  ISC License, Copyright (c) Martin Tournoij and GoatCounter contributors.
+  A copy that this site serves itself: /gc/count.js. License text: /gc/LICENSE.txt
+
+koi-grain (the koi pond)
+  MIT License, Copyright (c) 2026 Tony Wong. https://github.com/tonywonguf/koi-grain
+  It contains a changed copy of git-koi, MIT License, Copyright (c) 2026 Anthony Yalong.
+  Notice: /pond/koi/NOTICE.txt. License text: /pond/koi/git-koi-LICENSE.txt

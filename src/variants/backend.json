@@ -3,15 +3,14 @@
   "id": "backend",
   "role": "backend",
   "slug": "jh3bfa5e",
-  "resume": "main",
+  "resume": "backend",
   "work": [
     "miltoast",
     "murmel",
     "kumodesu"
   ],
-  "hero": "I build backend systems that stay fast and correct.",
+  "hero": "Backend systems in Go, C and Rust, benchmarked.",
   "about": [
-    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026.",
-    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I work in Go, C and Rust. Miltoast, my vector search core in C, measures all 96 feature combinations with confidence intervals. Murmel is a Rust CLI over the Taskwarrior database, with claims tested under parallel processes. I have also implemented Raft in Go."
   ]
 }

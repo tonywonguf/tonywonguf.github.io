@@ -3,15 +3,14 @@
   "id": "ai-tooling",
   "role": "ai-tooling",
   "slug": "smpbsx5y",
-  "resume": "main",
+  "resume": "ai-tooling",
   "work": [
     "kumodesu",
-    "harness-loop",
-    "saola"
+    "murmel",
+    "harness-loop"
   ],
-  "hero": "I build tools that make AI agents more reliable.",
+  "hero": "Tools that make coding agents load the right context and check their work.",
   "about": [
-    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026.",
-    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
+    "I studied computer science and statistics at the University of Florida (B.S. 2026). I build tools for coding agents and measure them like experiments. Kumodesu picks the right skills from 162 in 22 ms. Murmel lets parallel agent sessions share one board. harness-loop promotes a fix only on a significant held-out gain."
   ]
 }
