@@ -12,6 +12,10 @@ import {
   quilt,
   shade,
   MIN_REGION,
+  toScreen,
+  overlay,
+  smooth,
+  TILE_R,
 } from "./fieldlayout.js";
 
 const GRID = 4; // edge units per grid cell
@@ -93,7 +97,9 @@ export function playStill(L, tiles, adj, steps = 140, seed = 7) {
   const body = new Float32Array(N);
   const head = new Float32Array(N);
   const food = new Float32Array(N);
-  if (region.nodes.length < MIN_REGION) return { body, head, food, steps: 0 };
+  const glow = new Float32Array(N);
+  const none = { body, head, food, glow, steps: 0, headTile: -1, neckTile: -1, foodTile: -1 };
+  if (region.nodes.length < MIN_REGION) return none;
   let s;
   try {
     s = new Snake(region.adj, {
@@ -103,21 +109,53 @@ export function playStill(L, tiles, adj, steps = 140, seed = 7) {
       growAt: 5,
     });
   } catch {
-    return { body, head, food, steps: 0 }; // no room for a safe start
+    return none; // no room for a safe start
   }
   for (let i = 0; i < steps; i++) s.step();
   const len = s.body.length;
   s.body.forEach((l, i) => (body[region.nodes[l]] = 1 - (0.5 * i) / len));
   head[region.nodes[s.head]] = 1;
   if (s.food >= 0) food[region.nodes[s.food]] = 1;
-  return { body, head, food, steps: s.steps };
+  // The planned route to the food, lit as in the live field.
+  for (const l of s.path()) if (l !== s.food) food[region.nodes[l]] = 0.3;
+  return {
+    body,
+    head,
+    food,
+    glow,
+    steps: s.steps,
+    headTile: region.nodes[s.head],
+    neckTile: region.nodes[s.body[1]],
+    foodTile: s.food >= 0 ? region.nodes[s.food] : -1,
+  };
 }
 
-/** The mask: one shade() code per canvas pixel (0 off, 1..100 accent alpha, 101 signal). */
-export function stillMask(L, ids, body, head, food) {
+/**
+ * The mask: one code per canvas pixel (0 off, 1..100 accent alpha, SIGNAL, INK, SHINE).
+ * o (optional): { centers: tile centres in units, glow: per tile, season, headTile,
+ * neckTile, foodTile } adds the thinner tail, the planned route, the face and the fruit.
+ */
+export function stillMask(L, ids, body, head, food, o = {}) {
   const mask = new Uint8Array(L.cw * L.ch);
   const Z = zones(L, 0);
   const st = { b: 0, h: 0, g: 0, f: 0 };
+  const s = L.e / L.cell; // canvas px per edge unit
+  const px2 = (k) => toScreen(L, o.centers[k]).map((v) => v / L.cell);
+  const O = { face: null, fruit: null, eat: null };
+  if (o.centers && o.headTile >= 0) {
+    const c = px2(o.headTile);
+    const n = px2(o.neckTile);
+    const dl = Math.hypot(c[0] - n[0], c[1] - n[1]) || 1;
+    let look = [0, 0];
+    if (o.foodTile >= 0) {
+      const f = px2(o.foodTile);
+      const ll = Math.hypot(f[0] - c[0], f[1] - c[1]) || 1;
+      look = [((f[0] - c[0]) / ll) * 0.9, ((f[1] - c[1]) / ll) * 0.9];
+      O.fruit = { c: f, season: o.season };
+    }
+    O.face = { c, d: [(c[0] - n[0]) / dl, (c[1] - n[1]) / dl], look, s, blink: 0, tongue: 0 };
+  }
+  const glow = o.glow ?? new Float32Array(body.length);
   for (let py = 0; py < L.ch; py++)
     for (let px = 0; px < L.cw; px++) {
       const i = py * L.cw + px;
@@ -128,9 +166,18 @@ export function stillMask(L, ids, body, head, food) {
       const edge = right !== k || below !== k;
       const gap =
         edge || (px > 0 && ids[i - 1] !== k) || (py > 0 && ids[i - L.cw] !== k);
+      const z = zoneStrength(Z, px, py);
+      if (smooth(0.15, 0.6, z) > 0.5) {
+        const ov = overlay(px, py, O);
+        if (ov >= 0) {
+          mask[i] = ov;
+          continue;
+        }
+      }
       st.b = body[k];
       st.h = head[k];
       st.f = food[k];
+      st.g = glow[k];
       // An outline pixel belongs to every tile that meets there.
       if (edge)
         for (const n of [right, below])
@@ -138,8 +185,14 @@ export function stillMask(L, ids, body, head, food) {
             st.b = Math.max(st.b, body[n]);
             st.h = Math.max(st.h, head[n]);
             st.f = Math.max(st.f, food[n]);
+            st.g = Math.max(st.g, glow[n]);
           }
-      mask[i] = shade(px, py, edge, st, quilt(k), zoneStrength(Z, px, py), gap);
+      let r = 0;
+      if (o.centers && (body[k] > 0.04 || food[k] > 0.04)) {
+        const [cx, cy] = px2(k);
+        r = Math.hypot(px + 0.5 - cx, py + 0.5 - cy) / (TILE_R * s);
+      }
+      mask[i] = shade(px, py, edge, st, quilt(k), z, gap, r);
     }
   return mask;
 }

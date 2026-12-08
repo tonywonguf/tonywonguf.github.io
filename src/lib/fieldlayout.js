@@ -5,14 +5,18 @@
 // The look: each Spectre tile has a crisp outline, one dither pixel wide. The fills use the
 // 8x8 Bayer matrix, so each fill level is a regular, ordered pattern. Empty tiles in the
 // strong zone get one of four quiet fill levels (a quilt). The snake body is a chain of
-// dense tiles with dark gaps between them, the head is a solid signal tile, and the food is a signal
-// outline with a half fill. No pattern is drawn behind text: the zones keep it calm.
+// dense tiles with dark gaps between them that get thinner toward the tail. The head is a
+// signal tile with a round cap, two eyes that blink and a tongue that flicks. The food is a
+// small seasonal fruit in pixel art inside a signal outline. The planned route from the head
+// to the food is lit faintly. No pattern is drawn behind text: the zones keep it calm.
 
 import { threshold } from "./dither.js";
 
 export const CELL = 3; // CSS px per dither pixel
 export const MIN_REGION = 14; // fewest tiles in the snake region for a game
 export const SIGNAL = 101; // shade() code for a signal pixel; 1..100 = accent alpha in percent
+export const INK = 102; // the darker of surface and content (eyes, seeds)
+export const SHINE = 103; // the lighter of surface and content (eye shine, fruit shine)
 
 /**
  * @param W, H viewport size in CSS px
@@ -26,8 +30,9 @@ export const SIGNAL = 101; // shade() code for a signal pixel; 1..100 = accent a
  */
 export function fieldLayout(W, H, heroBottom, band, o = {}) {
   const phone = W < 720;
-  // Big tiles, so each Spectre silhouette reads at a glance.
-  const e = phone ? 15 : Math.max(26, Math.min(38, W / 40)); // CSS px per edge unit
+  // Small tiles, so many of them are in view and the route search reads as a search. The
+  // smallest size keeps the snake face legible (see overlay()).
+  const e = phone ? 12 : Math.max(18, Math.min(26, W / 64)); // CSS px per edge unit
   const cw = Math.ceil(W / CELL);
   const ch = Math.ceil(H / CELL);
   // Screen point (0, 0) at scroll 0 maps to these units.
@@ -40,10 +45,10 @@ export function fieldLayout(W, H, heroBottom, band, o = {}) {
   const box = phone
     ? [12, band, W - 12, o.bandEnd ?? heroBottom - 12]
     : [
-        Math.max(W * 0.5, textRight + 3 * e),
-        (o.navBottom ?? 0) + 2 * e,
-        W - 32 - e,
-        Math.min(heroBottom, H, o.note ? o.note[1] - e : Infinity) - 30,
+        Math.max(W * 0.44, textRight + 2 * e),
+        (o.navBottom ?? 0) + 4 * e, // below the top fade, so the fruit is never cut
+        W - 16,
+        Math.min(heroBottom, H, o.note ? o.note[1] - e : Infinity) - 16,
       ];
   return {
     W,
@@ -100,7 +105,7 @@ export function zones(L, scroll = 0) {
     phone: L.phone ? 1 : 0,
     hero: (L.heroBottom - scroll) / c,
     top: (L.navBottom - scroll) / c,
-    textR: (L.textRight + 28) / c,
+    textR: (L.textRight + 20) / c,
     colL: L.colLeft / c,
     colR: L.colRight / c,
     band0: (L.band - scroll) / c,
@@ -132,14 +137,20 @@ export function zoneStrength(Z, sx, sy) {
       (1 - smooth(Z.band1 + 2, Z.band1 + 22, sy)) *
       0.85;
   } else {
-    const hero = (1 - below) * smooth(Z.textR, Z.textR + 60, sx);
+    const hero = (1 - below) * smooth(Z.textR, Z.textR + 45, sx);
     // Only the right margin: it continues the hero field. A left patch would stand alone.
     const side = smooth(Z.colR + 6, Z.colR + 16, sx);
     z = Math.max(hero, below * side * 0.5);
   }
-  const inNote =
-    sx > Z.note[0] && sx < Z.note[2] && sy > Z.note[1] && sy < Z.note[3];
-  return inNote ? 0 : z * smooth(Z.top - 4, Z.top + 24, sy);
+  // Zero inside the note box; outside it, the field comes back over 8 px, so the box has no
+  // hard straight edge (the outlines dissolve in Bayer order).
+  const [n0, n1, n2, n3] = Z.note;
+  const note =
+    smooth(n0 - 8, n0, sx) *
+    (1 - smooth(n2, n2 + 8, sx)) *
+    smooth(n1 - 8, n1, sy) *
+    (1 - smooth(n3, n3 + 8, sy));
+  return z * (1 - note) * smooth(Z.top - 4, Z.top + 24, sy);
 }
 
 /** The quiet fill level of an empty tile: one of four ordered patterns (or none). */
@@ -150,12 +161,13 @@ export function quilt(k) {
 
 /**
  * The colour code of one pixel.
- * st = { b: body 0..1, h: head 0..1, g: pointer glow 0..1, f: food 0..1 } of the tile (for an
+ * st = { b: body 0..1, h: head 0..1, g: pointer glow 0..1, f: food (1) or planned route (0.3) } of the tile (for an
  * outline pixel: the largest value of the tiles that meet there). q = quilt level, z = zone.
- * gap = the pixel touches another tile on any of its four sides.
+ * gap = the pixel touches another tile on any of its four sides. r = the distance of the pixel
+ * from the tile centre, in tile radii (see TILE_R).
  * Returns 0 (off), 1..100 (accent with that alpha in percent) or SIGNAL.
  */
-export function shade(sx, sy, edge, st, q, z, gap = edge) {
+export function shade(sx, sy, edge, st, q, z, gap = edge, r = 0) {
   const t = threshold(sx, sy);
   // A snake tile clears the pixels toward each neighbour: a dark gap of two dither pixels
   // between the tiles, so the body reads as a chain of separate tiles.
@@ -163,15 +175,158 @@ export function shade(sx, sy, edge, st, q, z, gap = edge) {
   // The snake dissolves in Bayer order where the zone is calm (behind text, below the hero).
   const v = smooth(0.15, 0.6, z);
   if (edge) {
-    if (st.f > 0.04 && v > 0.5) return SIGNAL;
+    if (st.f > 0.6 && v > 0.5) return SIGNAL;
     // Where the zone fades, outlines dissolve in Bayer order: no straight seam.
     if (t >= smooth(0.02, 0.5, z)) return 0;
     const a = Math.max(0.5 * z, Math.min(1, st.g * 1.6) * z);
     return a < 0.01 ? 0 : Math.max(1, Math.round(a * 100));
   }
-  if (st.h > 0.04) return t < v ? SIGNAL : 0;
-  if (st.f > 0.04) return t < (0.25 + 0.3 * st.f) * v ? SIGNAL : 0;
-  if (st.b > 0.04) return t < (0.25 + 0.6 * st.b) * v ? 100 : 0;
+  if (st.h > 0.04) return t < v ? SIGNAL : 0; // solid, so the eyes read
+  if (st.f > 0.6) return 0; // clear ground for the fruit (overlay)
+  if (st.b > 0.04)
+    return r < taperR(st.b) && t < (0.25 + 0.6 * st.b) * v ? 100 : 0;
+  // A tile on the planned route (f 0.04 .. 0.6): a crumb at its centre.
+  if (st.f > 0.04 && r < 0.28 && v > 0.5) return 100;
   if (st.g > 0.04 && t < st.g * 0.35 * z) return 70;
   return t < q * z ? 40 : 0;
+}
+
+/** Tile radius in edge units: r = 1 is this far from the tile centre. */
+export const TILE_R = 1.35;
+
+/**
+ * The body gets thinner toward the tail. b is 1 at the head and 0.5 at the tail (lower while
+ * a left tile fades). Returns the largest r that is still drawn: the first third of the body
+ * fills its tile, then the tile shrinks to a small bead.
+ */
+export function taperR(b) {
+  return b >= 0.8 ? 9 : 0.3 + ((Math.max(0.3, b) - 0.3) / 0.5) * 0.7;
+}
+
+/**
+ * Fruit sprites, 9 x 9, one per season. f fruit (signal), l leaf (accent), k ink, s shine.
+ * Spring strawberry, summer watermelon slice, autumn persimmon, winter snowflake.
+ */
+export const FRUITS = {
+  spring: [
+    "...l.l...",
+    "..lllll..",
+    ".fffffff.",
+    ".fsfkfff.",
+    ".fffffkf.",
+    "..fkffff.",
+    "..ffffk..",
+    "...fff...",
+    "....f....",
+  ],
+  summer: [
+    ".........",
+    ".........",
+    "sffffffff",
+    "lfkfffkfl",
+    ".lfffkfl.",
+    "..lfffl..",
+    "...lll...",
+    ".........",
+    ".........",
+  ],
+  autumn: [
+    "....k....",
+    "..lllll..",
+    ".fffffff.",
+    "fsfffffff",
+    "fsfffffff",
+    "fffffffff",
+    ".fffffff.",
+    "..fffff..",
+    ".........",
+  ],
+  winter: [
+    "....f....",
+    ".f..f..f.",
+    "..f.f.f..",
+    "...fff...",
+    "ffffsffff",
+    "...fff...",
+    "..f.f.f..",
+    ".f..f..f.",
+    "....f....",
+  ],
+};
+const FRUIT_CODE = { ".": 0, f: SIGNAL, l: 100, k: INK, s: SHINE };
+
+/** The code of sprite cell (dx, dy), each -4..4 from the centre; 0 outside the sprite. */
+export function fruitCode(season, dx, dy) {
+  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) return 0;
+  const rows = FRUITS[season] ?? FRUITS.winter;
+  return FRUIT_CODE[rows[dy + 4][dx + 4]];
+}
+
+/**
+ * The snake head, the fruit and the eat sparkle, drawn over the tiles. Pixel (px, py) and all
+ * positions are in the same pixel frame. O = {
+ *   face: { c: [x, y] centre, d: [x, y] unit direction, look: [-1..1, -1..1], s: px per edge
+ *     unit, blink: 0 or 1, tongue: 0 (in) .. 1 (one flick) } or null,
+ *   fruit: { c: [x, y], season } or null,
+ *   eat: { c: [x, y], age: 0..1 } or null }
+ * Returns -1 (no overlay here) or a colour code.
+ */
+export function overlay(px, py, O) {
+  const t = threshold(px, py);
+  const x = px + 0.5;
+  const y = py + 0.5;
+  if (O.eat && O.eat.age < 1) {
+    // Eight short rays that move out and dissolve in Bayer order.
+    // The centre snaps to a pixel centre, so the axis rays are one pixel wide.
+    const qx = x - (Math.floor(O.eat.c[0]) + 0.5);
+    const qy = y - (Math.floor(O.eat.c[1]) + 0.5);
+    const rr = 3 + 7 * O.eat.age;
+    const ax = Math.abs(qx);
+    const ay = Math.abs(qy);
+    const onRay = ax < 0.5 || ay < 0.5 || Math.abs(ax - ay) < 0.6;
+    if (onRay && Math.abs(Math.hypot(qx, qy) - rr) < 0.75 && t < 1 - O.eat.age)
+      return ax < 0.5 || ay < 0.5 ? SIGNAL : 100;
+  }
+  const F = O.face;
+  if (F) {
+    const [dx, dy] = F.d;
+    const nx = -dy;
+    const ny = dx;
+    // Snap the centre to a pixel centre, so a line along an axis is one pixel wide.
+    const cx = Math.floor(F.c[0]) + 0.5;
+    const cy = Math.floor(F.c[1]) + 0.5;
+    // Tongue: a short line from the front of the head, with a fork when it is out far.
+    if (F.tongue > 0) {
+      const len = Math.round(1 + 3 * Math.sin(Math.PI * Math.min(1, F.tongue)));
+      const sx0 = cx + dx * F.s * 1.05;
+      const sy0 = cy + dy * F.s * 1.05;
+      const a = (x - sx0) * dx + (y - sy0) * dy;
+      const c = (x - sx0) * nx + (y - sy0) * ny;
+      if (a >= 0 && a <= len && Math.abs(c) < 0.5) return SIGNAL;
+      if (len >= 3 && a > len && a <= len + 1.5 && Math.abs(Math.abs(c) - (a - len)) < 0.6)
+        return SIGNAL;
+    }
+    // Eyes: two 2 x 2 blocks, up to 2 px ahead of the centre, 2 px to each side; they look at
+    // the food. A blink keeps only the lower row.
+    for (const side of [-1, 1]) {
+      const ex = Math.round(cx + dx * Math.min(2, F.s * 0.15) + nx * 2 * side + F.look[0]);
+      const ey = Math.round(cy + dy * Math.min(2, F.s * 0.15) + ny * 2 * side + F.look[1]);
+      if (px >= ex - 1 && px <= ex && py >= ey - 1 && py <= ey) {
+        if (py === ey) return INK;
+        if (F.blink) return SIGNAL;
+        return px === ex - 1 ? SHINE : INK;
+      }
+    }
+    // A round cap, so the head is wide enough for the face on small tiles.
+    if (Math.hypot(x - cx, y - cy) < 5.2) return SIGNAL;
+  }
+  if (O.fruit) {
+    const code = fruitCode(
+      O.fruit.season,
+      px - Math.round(O.fruit.c[0] - 0.5),
+      py - Math.round(O.fruit.c[1] - 0.5),
+    );
+    if (code) return code;
+  }
+  return -1;
 }

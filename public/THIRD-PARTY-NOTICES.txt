@@ -16,3 +16,9 @@ koi-grain (the koi pond)
   MIT License, Copyright (c) 2026 Tony Wong. https://github.com/tonywonguf/koi-grain
   It contains a changed copy of git-koi, MIT License, Copyright (c) 2026 Anthony Yalong.
   Notice: /pond/koi/NOTICE.txt. License text: /pond/koi/git-koi-LICENSE.txt
+
+Seasonal pixel effects and card foil (method only, no code copied)
+  The seasonal particles (petals, fireflies, leaves, snow) and the cosmos foil on the work
+  cards are our own code. Their method follows pixelfx and the pixel art effects of
+  Sprite Fusion. pixelfx: MIT License, Copyright (c) 2026 Patch, Copyright (c) 2026
+  Hugo Duprez.

@@ -14,7 +14,7 @@ const lists = SEASONS.map((s) => ({
   modes: MODES.map((m) => ({
     mode: m,
     items: [
-      { id: `NOW-${s}-${m}`, source: "current temporary set", tokens: current[s][m], fixes: [], fails: checkTokens(current[s][m]), palette: [] },
+      { id: `NOW-${s}-${m}`, source: "chosen set (live)", tokens: current[s][m], fixes: [], fails: checkTokens(current[s][m]), palette: [] },
       ...(cands[s]?.[m] ?? []).map((c: any) => {
         const { tokens, fixes } = repairCandidate(c.tokens);
         return { id: c.id, source: c.source, palette: c.palette, tokens, fixes, fails: checkTokens(tokens) };
@@ -35,6 +35,24 @@ const fmt = (n: number) => n.toFixed(1);
       <span id="count" class="muted" aria-live="polite">0 of 8 picked</span>
     </div>
     <textarea id="out" class="pr-out" rows="4" aria-label="Picks as JSON" readonly></textarea>
+    <section class="pr-season" aria-labelledby="h-live">
+      <h2 id="h-live">Chosen sets with seasonal effects</h2>
+      <p class="pr-lead">The 8 sets that the site uses now, each with its seasonal effect: spring petals, summer fireflies, autumn leaves, winter snow. The effects are still when your system asks for reduced motion.</p>
+      <ul class="pr-grid" role="list">
+        {SEASONS.flatMap((s) => MODES.map((m) => (
+          <li class="pr-card pr-live" data-tokens={JSON.stringify(current[s][m])} data-season={s} data-mode={m}>
+            <span class="pr-mini" style={style(current[s][m])}>
+              <canvas class="pr-field" width="96" height="56" aria-hidden="true"></canvas>
+              <canvas class="pr-fx" width="96" height="56" aria-hidden="true"></canvas>
+              <span class="pr-name">Tony Wong</span>
+              <span class="pr-line">I build systems software.</span>
+              <span class="pr-btn">Resume</span>
+            </span>
+            <span class="pr-meta"><b>{s} {m}</b></span>
+          </li>
+        )))}
+      </ul>
+    </section>
     {lists.map((s) => (
       <section class="pr-season" aria-labelledby={`h-${s.season}`}>
         <h2 id={`h-${s.season}`}>{s.season[0].toUpperCase() + s.season.slice(1)}</h2>
@@ -84,6 +102,7 @@ const fmt = (n: number) => n.toFixed(1);
     .pr-pick input:checked + .pr-mini { outline: 3px solid var(--content); outline-offset: 2px; }
     .pr-pick input:focus-visible + .pr-mini { outline: 2px solid var(--accent); outline-offset: 2px; }
     .pr-field { position: absolute; right: 0; top: 0; width: 60%; height: 100%; image-rendering: pixelated; }
+    .pr-fx { position: absolute; right: 0; top: 0; width: 60%; height: 100%; image-rendering: pixelated; }
     .pr-name { position: relative; font-weight: 700; font-size: 1.35rem; line-height: 1; color: var(--content); letter-spacing: -0.03em; }
     .pr-line { position: relative; font-size: 0.75rem; color: var(--content); }
     .pr-muted { position: relative; font-size: 0.7rem; color: var(--muted); }

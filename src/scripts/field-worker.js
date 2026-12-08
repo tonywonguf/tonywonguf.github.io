@@ -15,8 +15,13 @@ self.onmessage = async (e) => {
       // Still frame: play, then rasterize on the CPU. No WebGL at all.
       const { W, H, heroBottom, band } = e.data.still;
       const L = fieldLayout(W, H, heroBottom, band, e.data.still);
-      const { body, head, food, steps } = playStill(L, tiles, adj);
-      const mask = stillMask(L, idMap(L, tilePolys(tiles)), body, head, food);
+      const g = playStill(L, tiles, adj);
+      const mask = stillMask(L, idMap(L, tilePolys(tiles)), g.body, g.head, g.food, {
+        ...g,
+        centers: tiles.map(tileCenter),
+        season: e.data.still.season,
+      });
+      const steps = g.steps;
       self.postMessage({ mask, cw: L.cw, ch: L.ch, cell: L.cell, steps }, [mask.buffer]);
       return;
     }

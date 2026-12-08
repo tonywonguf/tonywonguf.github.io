@@ -179,6 +179,35 @@ test.describe("work cards and case studies (G4)", () => {
     await page.locator("#work").scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
   });
+  test("cosmos foil: coloured pixel shapes on the plate that change with the tilt", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/?gl=1");
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    // Coloured pixels (a channel spread above 40) inside the middle of the first plate.
+    const colours = () =>
+      page.evaluate(() => {
+        const c = document.querySelector(".card .plate-gl");
+        const d = c.getContext("2d").getImageData(Math.round(c.width * 0.15), Math.round(c.height * 0.15), Math.round(c.width * 0.7), Math.round(c.height * 0.7)).data;
+        const keys = [];
+        for (let i = 0; i < d.length; i += 4) {
+          const spread = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+          keys.push(spread > 40 ? 1 : 0);
+        }
+        return keys;
+      });
+    const plate = await page.locator(".card .plate").first().boundingBox();
+    await page.mouse.move(plate.x + plate.width * 0.1, plate.y + plate.height * 0.1, { steps: 4 });
+    await page.waitForTimeout(1200);
+    const a = await colours();
+    await page.mouse.move(plate.x + plate.width * 0.9, plate.y + plate.height * 0.9, { steps: 4 });
+    await page.waitForTimeout(1200);
+    const b = await colours();
+    const on = a.reduce((s, v) => s + v, 0) / a.length;
+    expect(on).toBeGreaterThan(0.002);
+    expect(on).toBeLessThan(0.2); // minimal: the plate stays mostly plain
+    expect(a.some((v, i) => v !== b[i])).toBe(true);
+  });
 });
 
 test.describe("keyboard (G10)", () => {
@@ -286,7 +315,8 @@ test.describe("field (G2, G9)", () => {
     const r = await page.evaluate(async () => {
       const f = document.getElementById("field").__field;
       const s0 = f.snake.steps;
-      await new Promise((res) => setTimeout(res, 1200));
+      // About 4 steps per second, and a short stop after each meal.
+      await new Promise((res) => setTimeout(res, 2500));
       const gl = document.getElementById("field").getContext("webgl2");
       const px = new Uint8Array(4);
       const t0 = performance.now();
@@ -358,6 +388,100 @@ test.describe("field (G2, G9)", () => {
       await ctx.close();
     });
   }
+  test("the snake has a face and a planned route; the route reaches the food", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/?gl=1");
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+    // The route shows after its reveal.
+    await expect.poll(() => page.evaluate(() => document.getElementById("field").__field.route), { timeout: 10000 }).toBeGreaterThan(0);
+    // The face shows only where the zone is strong; near the hero text the whole snake
+    // dissolves. So read frames until the head is in the strong zone (a few seconds at most).
+    const read = () => page.evaluate(() => {
+      const c = document.getElementById("field");
+      const f = c.__field;
+      const gl = c.getContext("webgl2");
+      f.draw();
+      const px = new Uint8Array(c.width * c.height * 4);
+      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const [hx, hy] = f.head;
+      const ink = f.colors.ink.map((v) => Math.round(v * 255));
+      const sig = f.colors.signal.map((v) => Math.round(v * 255));
+      let eyes = 0;
+      let cap = 0;
+      for (let y = Math.floor(hy) - 9; y <= hy + 9; y++)
+        for (let x = Math.floor(hx) - 9; x <= hx + 9; x++) {
+          if (x < 0 || y < 0 || x >= c.width || y >= c.height) continue;
+          const i = ((c.height - 1 - y) * c.width + x) * 4;
+          if (px[i + 3] < 250) continue;
+          const d = (q) => Math.abs(px[i] - q[0]) + Math.abs(px[i + 1] - q[1]) + Math.abs(px[i + 2] - q[2]);
+          if (d(ink) < 12) eyes++;
+          if (d(sig) < 12) cap++;
+        }
+      return { eyes, cap, route: f.route };
+    });
+    // Two eyes of 2 x 2 (at least 3 ink pixels: a blink or the glide can hide some) in a head cap.
+    let r;
+    await expect.poll(async () => {
+      r = await read();
+      return r.eyes >= 3 && r.cap > 40;
+    }, { timeout: 20000, intervals: [300] }).toBe(true);
+    expect(r.route).toBeGreaterThan(0);
+  });
+  // The seasonal layer and the snake in every season and mode: no errors, the field shows,
+  // and no effect pixel lies on text. The screenshots are kept with the test results.
+  for (const season of ["spring", "summer", "autumn", "winter"])
+    for (const mode of ["dark", "light"])
+      test(`seasonal effect and snake: ${season} ${mode}`, async ({ browser }, info) => {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: mode });
+        const page = await ctx.newPage();
+        const errs = watchErrors(page);
+        await page.goto(`/?gl=1&season=${season}`);
+        await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+        await expect(page.locator("html")).toHaveAttribute("data-season", season);
+        await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+        await expect(page.locator("#fx.on")).toHaveCount(1);
+        await page.waitForTimeout(1500);
+        const r = await page.evaluate(() => {
+          const c = document.getElementById("fx");
+          const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let total = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i]) total++;
+          const boxes = [...document.querySelectorAll(".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .field-note, header.top a")].map((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            return r.getBoundingClientRect();
+          });
+          let on = 0;
+          for (const b of boxes)
+            for (let y = Math.max(0, Math.floor(b.top / 3)); y < Math.min(c.height, Math.ceil(b.bottom / 3)); y++)
+              for (let x = Math.max(0, Math.floor(b.left / 3)); x < Math.min(c.width, Math.ceil(b.right / 3)); x++)
+                if (d[(y * c.width + x) * 4 + 3]) on++;
+          return { total, on, share: total / (c.width * c.height) };
+        });
+        expect(r.on).toBe(0);
+        expect(r.total).toBeGreaterThan(0);
+        // Sparse: a few dozen pixels, far below one per cent of the canvas.
+        expect(r.share).toBeLessThan(0.005);
+        const png = await page.screenshot({ clip: { x: 640, y: 80, width: 800, height: 620 } });
+        await info.attach(`p4-${season}-${mode}`, { body: png, contentType: "image/png" });
+        const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const bg = [data[0], data[1], data[2]];
+        let off = 0;
+        for (let i = 0; i < data.length; i += 3)
+          if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) off++;
+        expect(off / (data.length / 3)).toBeGreaterThan(0.03);
+        expect(errs).toEqual([]);
+        await ctx.close();
+      });
+  test("reduced motion: no seasonal effect layer", async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
+    await page.waitForTimeout(500);
+    await expect(page.locator("#fx")).toHaveCount(0);
+    await ctx.close();
+  });
   test("phone: the field stays in the band below the actions", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
@@ -573,5 +697,26 @@ test.describe("palette review page (G7)", () => {
     await page.locator('input[name="winter-dark"]').nth(1).check({ force: true });
     await expect(page.locator("#count")).toHaveText("1 of 8 picked");
     expect(JSON.parse(await page.locator("#out").inputValue()).winter.dark.surface).toMatch(/^#/);
+  });
+  test("shows the 8 chosen sets, each with its seasonal effect", async ({ page }) => {
+    await page.goto(`/p/${reviewSlug}/`);
+    const live = page.locator(".pr-live");
+    await expect(live).toHaveCount(8);
+    await live.first().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    const drawn = await page.evaluate(() =>
+      [...document.querySelectorAll(".pr-live")].slice(0, 2).map((li) => {
+        const c = li.querySelector(".pr-fx");
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+        return { season: li.dataset.season, mode: li.dataset.mode, n };
+      }),
+    );
+    expect(drawn.map((d) => `${d.season}-${d.mode}`)).toEqual(["winter-light", "winter-dark"]);
+    for (const d of drawn) expect(d.n).toBeGreaterThan(0);
+    // The tokens on each card are the live set.
+    const t = JSON.parse(await live.first().getAttribute("data-tokens"));
+    expect(t).toEqual(palettes.winter.light);
   });
 });

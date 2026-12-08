@@ -93,3 +93,35 @@ export function oklchFit([L, C, h]) {
   }
   return oklchToHex([L, 0, h]) ?? "#808080";
 }
+
+/**
+ * The signal colour for the field: Tony's signal, moved in OKLCH lightness (same hue and
+ * chroma) away from the accent when the two are too close to tell apart in a few dither
+ * pixels. It keeps 3:1 against the surface. Returns the signal unchanged when it is far
+ * enough.
+ */
+export function fieldSignal(accent, signal, surface, minD = 0.16) {
+  if (distance(accent, signal) >= minD) return signal;
+  const [L, C, h] = oklch(signal);
+  const La = oklab(accent)[0];
+  // First away from the accent lightness (or away from the surface on a tie), then the
+  // other way if the first way runs out of contrast before it is far enough.
+  const first = L === La ? (oklab(surface)[0] < 0.5 ? 1 : -1) : Math.sign(L - La);
+  let best = signal;
+  for (const dir of [first, -first]) {
+    for (let k = 1; k <= 40; k++) {
+      const hex = oklchFit([L + dir * 0.01 * k, C, h]);
+      if (contrast(hex, surface) < 3) break;
+      if (distance(accent, hex) > distance(accent, best)) best = hex;
+      if (distance(accent, hex) >= minD) return hex;
+    }
+  }
+  return best;
+}
+
+/** Ink and shine for small marks: the darker and the lighter of surface and content. */
+export function inkShine(surface, content) {
+  return luminance(surface) < luminance(content)
+    ? { ink: surface, shine: content }
+    : { ink: content, shine: surface };
+}
