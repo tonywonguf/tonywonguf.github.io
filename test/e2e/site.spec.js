@@ -12,6 +12,10 @@ const hidden = variants.filter((v) => v.slug);
 const reviewSlug = readdirSync("src/pages/p")[0].replace(".astro", "");
 const manifest = JSON.parse(readFileSync("public/resume/manifest.json", "utf8"));
 const resumeFile = (id) => manifest.versions.find((v) => v.id === id).file;
+// A dialog has finished its fade-in. Poll the number, not the exact string "1": a slow CI
+// runner reads 0.29, 0.80, 0.99 while the transition runs.
+const opaque = (loc) =>
+  expect.poll(() => loc.evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 15000 }).toBeGreaterThanOrEqual(0.99);
 
 function watchErrors(page) {
   const errs = [];
@@ -66,7 +70,7 @@ test.describe("resume sheet (G5)", () => {
     await btn.click();
     const sheet = page.locator("dialog#resume");
     await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveCSS("opacity", "1");
+    await opaque(sheet);
     const tab = sheet.getByRole("link", { name: "Open in new tab" });
     await expect(tab).toHaveAttribute("target", "_blank");
     await expect(tab).toHaveAttribute("href", `/resume/${resumeFile("ai-tooling")}`);
@@ -95,13 +99,17 @@ test.describe("resume sheet (G5)", () => {
     await page.goto("/");
     const sheet = page.locator("dialog#resume");
     await page.locator(".hero a[data-resume]").click();
-    await expect(sheet).toHaveCSS("opacity", "1");
+    await opaque(sheet);
     await page.getByRole("button", { name: "Close resume" }).click();
     await expect(sheet).toBeHidden({ timeout: 10000 });
     await page.locator(".hero a[data-resume]").click();
-    await expect(sheet).toHaveCSS("opacity", "1");
-    await page.mouse.click(5, 5);
-    await expect(page.locator("dialog#resume")).toBeHidden({ timeout: 10000 });
+    await opaque(sheet);
+    // Light dismiss: on a starved runner the first click can land before the page handles
+    // pointer events again; a person would click once more, so the test does too.
+    await expect(async () => {
+      await page.mouse.click(5, 5);
+      await expect(sheet).toBeHidden({ timeout: 3000 });
+    }).toPass({ timeout: 20000 });
   });
   test("manifest lists the role versions and each PDF carries its version", async ({ request }) => {
     const m = await (await request.get("/resume/manifest.json")).json();
@@ -151,7 +159,7 @@ test.describe("work cards and case studies (G4)", () => {
       await btn.click();
       const d = page.locator(`dialog#case-${id}`);
       await expect(d).toBeVisible();
-      await expect(d).toHaveCSS("opacity", "1");
+      await opaque(d);
       await expect(d.getByRole("heading", { level: 2 })).toHaveText(work[id].title);
       for (const h of ["Problem", "What I built", "How it works"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
       await expect(d.locator(".case-proof .proof-v")).toHaveText(work[id].proof.value);
@@ -482,8 +490,13 @@ test.describe("page counts (GoatCounter)", () => {
     // Serve the site as the public host; catch the count request (nothing leaves the machine).
     await ctx.route("https://tonywonguf.github.io/**", async (route) => {
       const u = new URL(route.request().url());
-      const r = await ctx.request.get(`http://127.0.0.1:4321${u.pathname}`);
-      await route.fulfill({ response: r });
+      // Read the body before fulfilling: a response object can be disposed while the route
+      // waits. A route that runs after the test ends is ignored.
+      try {
+        const r = await ctx.request.get(`http://127.0.0.1:4321${u.pathname}`);
+        const body = await r.body();
+        await route.fulfill({ status: r.status(), headers: r.headers(), body });
+      } catch {}
     });
     await ctx.route("https://tonyyywwwong.goatcounter.com/**", (route) => {
       hits.push(route.request().url());
@@ -503,6 +516,7 @@ test.describe("page counts (GoatCounter)", () => {
     expect(new URL(url).origin + new URL(url).pathname).toBe("https://tonyyywwwong.goatcounter.com/count");
     expect(new URL(url).searchParams.get("p")).toBe(`/r/${v.slug}/`);
     expect(hits.filter((h) => h.startsWith("third-party"))).toEqual([]);
+    await ctx.unrouteAll({ behavior: "ignoreErrors" });
     await ctx.close();
   });
 });
