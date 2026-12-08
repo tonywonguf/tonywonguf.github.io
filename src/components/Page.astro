@@ -1,0 +1,179 @@
+---
+// One full page for one variant. The main page and every role variant use it.
+import Base from "../layouts/Base.astro";
+import Icon from "./Icon.astro";
+import site from "../content/site.json";
+import { variantData } from "../lib/load.js";
+import { encodeEmail } from "../lib/email.js";
+import { visualPoints, PLATE_H } from "../lib/visuals.js";
+import { moreWork } from "../lib/repos.js";
+import { fetchRepos } from "../lib/fetch-repos.js";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+interface Props { variant: any }
+const { variant } = Astro.props;
+const { items, resume } = variantData(variant);
+const isMain = variant.id === "main";
+const email = encodeEmail(site.email.user, site.email.domain);
+const resumeUrl = `/resume/${resume.file}`;
+
+const repos = await fetchRepos(site.githubUser);
+const leadNames = items.map((w: any) => w.repo?.split("/").pop()).filter(Boolean);
+const more = moreWork(repos, { topic: site.moreWork.topic, exclude: site.moreWork.exclude, lead: leadNames }).list.slice(0, 8);
+
+// The static dot picture of each card: the first paint and the no-script view.
+// The three.js card replaces it after load.
+const svgDots = (w: any, i: number) =>
+  visualPoints(w.visual, 110, i + 1, w.visualData)
+    .map(([x, y]) => `<circle cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="1.15"/>`)
+    .join("");
+const vbH = (PLATE_H * 100).toFixed(1);
+// The koi module ships only when the pond task has delivered public/koi/pond.js.
+const koiSrc = existsSync(join(process.cwd(), "public/koi/pond.js")) ? "/koi/pond.js" : undefined;
+const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role} (${variant.role})`;
+---
+<Base title={title} description={variant.hero} noindex={!isMain}>
+  <a class="skip" href="#work">Skip to work</a>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <header class="top wrap">
+    <nav aria-label="Main">
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <button class="mode" type="button" aria-label="Switch to light mode" title="Switch light and dark">
+      <span class="mode-sun"><Icon name="sun" /></span>
+      <span class="mode-moon"><Icon name="moon" /></span>
+    </button>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="name">
+      <div class="hero-text">
+        <h1 id="name">{site.name}</h1>
+        <p class="line">{variant.hero}</p>
+        <p class="role">{site.role} in {site.location}</p>
+        <div class="actions">
+          <a class="btn" href={resumeUrl} data-resume aria-haspopup="dialog">
+            <Icon name="file" />Resume
+          </a>
+          <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
+          <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
+          <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
+        </div>
+      </div>
+      <p class="field-note">
+        Behind this page, an engine plays snake on Spectre tiles, an aperiodic monotile. It never dies.
+      </p>
+    </section>
+
+    <section id="work" class="work wrap" aria-labelledby="work-h">
+      <h2 id="work-h">Selected work</h2>
+      <ul class="cards" role="list">
+        {items.map((w: any, i: number) => (
+          <li class="card" data-kind={w.visual} data-seed={i + 1} data-values={(w.visualData ?? []).join(",")}>
+            <div class="plate" aria-hidden="true">
+              <svg class="dots" viewBox={`-100 -${vbH} 200 ${(PLATE_H * 200).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" set:html={svgDots(w, i)} />
+              <canvas class="plate-gl"></canvas>
+            </div>
+            <div class="card-text">
+              <h3>
+                <button type="button" class="card-hit" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog" aria-describedby={`sum-${w.id}`}>
+                  {w.title}
+                </button>
+              </h3>
+              <p class="card-sum" id={`sum-${w.id}`}>{w.summary}</p>
+              <p class="proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {more.length > 0 && (
+        <div class="more">
+          <h3>More on GitHub</h3>
+          <ul role="list">
+            {more.map((r: any) => (
+              <li>
+                <a href={r.url}>{r.name}</a>
+                <span>{r.description}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+
+    <section id="about" class="about wrap" aria-labelledby="about-h">
+      <div class="about-text">
+        <h2 id="about-h">About</h2>
+        {variant.about.map((p: string) => <p>{p}</p>)}
+      </div>
+      <!-- KOI POND SLOT (task add5a5dd). The page imports /koi/pond.js when this figure comes
+           near the screen. The module exports mountPond(element, { palette, mode, season, reducedMotion }), may return { update(opts) }, and draws into
+           .koi-stage. If the file is missing, the frame stays as it is. -->
+      <figure class="koi" data-koi-slot data-koi-src={koiSrc}>
+        <div class="koi-stage" aria-hidden="true"></div>
+        <figcaption>{site.koiCaption}</figcaption>
+      </figure>
+    </section>
+
+    <section id="contact" class="contact wrap" aria-labelledby="contact-h">
+      <h2 id="contact-h">Contact</h2>
+      <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
+      <div class="actions">
+        <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
+        <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
+        <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <p>Built with Astro and three.js. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023).</p>
+  </footer>
+
+  <dialog id="resume" class="sheet resume" closedby="any" aria-labelledby="resume-h">
+    <div class="sheet-bar">
+      <h2 id="resume-h">Resume <span class="ver">{resume.date}</span></h2>
+      <div class="sheet-actions">
+        <a class="act" href={resumeUrl} target="_blank" rel="noopener"><Icon name="external" />Open in new tab</a>
+        <a class="act" href={resumeUrl} download="TonyWong_Resume.pdf"><Icon name="download" />Download</a>
+        <button type="button" class="x" commandfor="resume" command="close" aria-label="Close resume"><Icon name="close" /></button>
+      </div>
+    </div>
+    <div class="pdf" data-src={`${resumeUrl}#view=FitH&toolbar=0&navpanes=0`}>
+      <p class="pdf-fallback">This browser cannot show the PDF here. Use Open in new tab or Download.</p>
+    </div>
+  </dialog>
+
+  {items.map((w: any) => (
+    <dialog id={`case-${w.id}`} class="sheet case" closedby="any" aria-labelledby={`case-h-${w.id}`}>
+      <div class="sheet-bar">
+        <h2 id={`case-h-${w.id}`}>{w.title}</h2>
+        <button type="button" class="x" commandfor={`case-${w.id}`} command="close" aria-label={`Close ${w.title}`}><Icon name="close" /></button>
+      </div>
+      <div class="case-body">
+        <p class="case-sum">{w.summary}</p>
+        <p class="case-proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
+        <h3>Problem</h3>
+        <p>{w.case.problem}</p>
+        <h3>What I built</h3>
+        <p>{w.case.build}</p>
+        <h3>Proof</h3>
+        <p>{w.case.proof}</p>
+        <p class="stack">{w.stack.join(", ")}</p>
+        {w.repo ? (
+          <a class="btn" href={w.repo}><Icon name="github" />Source on GitHub</a>
+        ) : (
+          <p class="muted">The source code is not public yet.</p>
+        )}
+      </div>
+    </dialog>
+  ))}
+
+  <script>
+    import "../scripts/boot.js";
+  </script>
+</Base>

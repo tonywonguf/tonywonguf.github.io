@@ -1,0 +1,22 @@
+{
+  "id": "murmel",
+  "title": "Murmel",
+  "summary": "A task board where AI agents claim work and ask questions.",
+  "visual": "network",
+  "proof": {
+    "value": "1 board",
+    "label": "for every agent session, task and open question",
+    "source": "placeholder (task 1bd9c380)"
+  },
+  "stack": [
+    "Rust",
+    "Taskwarrior",
+    "SQLite"
+  ],
+  "case": {
+    "problem": "Many AI agent sessions run at once. Without one place for tasks, claims and questions, work gets lost or done twice, and questions interrupt the person at random times.",
+    "build": "Murmel runs on top of Taskwarrior. Agents claim tasks, write notes, split work into child tasks and queue questions and commands. The person answers when it suits them, and the answer wakes the session that asked.",
+    "proof": "Placeholder: the proof number comes from task 1bd9c380."
+  },
+  "repo": "https://github.com/tonywonguf/murmel"
+}

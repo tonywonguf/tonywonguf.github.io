@@ -1,0 +1,98 @@
+---
+// Hidden palette review page (G7, task 2cfbeb1d). noindex, not in the sitemap, not linked.
+// Every candidate from the palette dataset is repaired (repairCandidate) and shown as a live
+// mini hero with a still dithered Spectre snake. Tony picks one light and one dark set per
+// season; "Copy picks" gives the JSON for src/content/palettes.json.
+import Base from "../../layouts/Base.astro";
+import cands from "../../content/palette-candidates.json";
+import current from "../../content/palettes.json";
+import { repairCandidate, checkTokens, SEASONS, MODES } from "../../lib/season.js";
+import { contrast } from "../../lib/color.js";
+
+const lists = SEASONS.map((s) => ({
+  season: s,
+  modes: MODES.map((m) => ({
+    mode: m,
+    items: [
+      { id: `NOW-${s}-${m}`, source: "current temporary set", tokens: current[s][m], fixes: [], fails: checkTokens(current[s][m]), palette: [] },
+      ...(cands[s]?.[m] ?? []).map((c: any) => {
+        const { tokens, fixes } = repairCandidate(c.tokens);
+        return { id: c.id, source: c.source, palette: c.palette, tokens, fixes, fails: checkTokens(tokens) };
+      }),
+    ],
+  })),
+}));
+const style = (t: any) =>
+  `--surface:${t.surface};--raised:${t.raised};--content:${t.content};--muted:${t.muted};--line:${t.line};--accent:${t.accent};--on-accent:${t.onAccent};--signal:${t.signal}`;
+const fmt = (n: number) => n.toFixed(1);
+---
+<Base title="Palette review" description="Seasonal palette review" noindex>
+  <main class="review wrap pr">
+    <h1 class="pr-h">Seasonal palettes</h1>
+    <p class="pr-lead">Pick one light and one dark set per season (8 in all). Each card is a small copy of the hero with a still frame of the snake. Repairs from task 2cfbeb1d are listed on the card. Then use Copy picks and send the text to Claude, or paste it into src/content/palettes.json.</p>
+    <div class="pr-bar">
+      <button type="button" class="btn" id="copy">Copy picks</button>
+      <span id="count" class="muted" aria-live="polite">0 of 8 picked</span>
+    </div>
+    <textarea id="out" class="pr-out" rows="4" aria-label="Picks as JSON" readonly></textarea>
+    {lists.map((s) => (
+      <section class="pr-season" aria-labelledby={`h-${s.season}`}>
+        <h2 id={`h-${s.season}`}>{s.season[0].toUpperCase() + s.season.slice(1)}</h2>
+        {s.modes.map((m) => (
+          <div class="pr-mode">
+            <h3>{m.mode === "light" ? "Light" : "Dark"} ({m.items.length})</h3>
+            <ul class="pr-grid" role="list">
+              {m.items.map((c: any) => (
+                <li class="pr-card" data-tokens={JSON.stringify(c.tokens)}>
+                  <label class="pr-pick">
+                    <input type="radio" name={`${s.season}-${m.mode}`} value={c.id} />
+                    <span class="pr-mini" style={style(c.tokens)}>
+                      <canvas class="pr-field" width="96" height="56" aria-hidden="true"></canvas>
+                      <span class="pr-name">Tony Wong</span>
+                      <span class="pr-line">I build systems software.</span>
+                      <span class="pr-btn">Resume</span>
+                      <span class="pr-muted">Software engineer</span>
+                    </span>
+                  </label>
+                  <span class="pr-meta">
+                    <b>{c.id}</b> {c.source}<br />
+                    text {fmt(contrast(c.tokens.content, c.tokens.surface))}, muted {fmt(contrast(c.tokens.muted, c.tokens.surface))}, accent {fmt(contrast(c.tokens.accent, c.tokens.surface))}
+                    {c.fixes.length > 0 && <><br /><span class="pr-fix">Fixed: {c.fixes.join("; ")}</span></>}
+                    {c.fails.length > 0 && <><br /><span class="pr-fail">Fails: {c.fails.join("; ")}</span></>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    ))}
+  </main>
+  <style>
+    .pr { position: relative; z-index: 1; }
+    .pr-h { font-size: var(--step-3); }
+    .pr-lead { margin-top: var(--space-2); max-width: 46rem; color: var(--muted); }
+    .pr-bar { display: flex; gap: var(--space-3); align-items: center; margin-top: var(--space-3); position: sticky; top: 0; z-index: 2; padding-block: var(--space-1); background: var(--surface); }
+    .pr-out { width: 100%; margin-top: var(--space-1); font: inherit; font-size: var(--step--1); background: var(--raised); color: var(--content); border: 1px solid var(--line); border-radius: var(--r-control); }
+    .pr-season { margin-top: var(--space-5); }
+    .pr-mode h3 { margin-top: var(--space-3); font-size: var(--step-0); }
+    .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+    .pr-card { display: grid; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
+    .pr-pick { display: block; cursor: pointer; }
+    .pr-pick input { position: absolute; opacity: 0; }
+    .pr-mini { position: relative; display: grid; gap: 0.15rem; padding: 0.8rem; aspect-ratio: 16 / 9; align-content: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .pr-pick input:checked + .pr-mini { outline: 3px solid var(--content); outline-offset: 2px; }
+    .pr-pick input:focus-visible + .pr-mini { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .pr-field { position: absolute; right: 0; top: 0; width: 60%; height: 100%; image-rendering: pixelated; }
+    .pr-name { position: relative; font-weight: 700; font-size: 1.35rem; line-height: 1; color: var(--content); letter-spacing: -0.03em; }
+    .pr-line { position: relative; font-size: 0.75rem; color: var(--content); }
+    .pr-muted { position: relative; font-size: 0.7rem; color: var(--muted); }
+    .pr-btn { position: relative; justify-self: start; margin-block: 0.2rem; padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 0.7rem; font-weight: 700; }
+    .pr-fix { color: var(--content); }
+    .pr-fail { color: var(--content); font-weight: 700; }
+  </style>
+  <script>
+    import { review } from "../../scripts/review.js";
+    review();
+  </script>
+</Base>

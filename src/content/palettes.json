@@ -1,0 +1,91 @@
+{
+  "_note": "Temporary palette set (Signal look, one accent hue per season). Replace each set with Tony's picks; keep the keys. Tests check WCAG AA for every set.",
+  "winter": {
+    "light": {
+      "surface": "#eef8fc",
+      "content": "#101d21",
+      "muted": "#495b62",
+      "accent": "#0a6e88",
+      "signal": "#af5362",
+      "raised": "#e6f0f4",
+      "line": "#cdd7db",
+      "onAccent": "#eef8fc"
+    },
+    "dark": {
+      "surface": "#0d1417",
+      "content": "#e2f2f7",
+      "muted": "#a1b5bd",
+      "accent": "#9be4fe",
+      "signal": "#f3afb6",
+      "raised": "#181f22",
+      "line": "#313a3d",
+      "onAccent": "#0d1417"
+    }
+  },
+  "spring": {
+    "light": {
+      "surface": "#f3f7ef",
+      "content": "#181c12",
+      "muted": "#545b4c",
+      "accent": "#4f6f15",
+      "signal": "#a56217",
+      "raised": "#ebefe7",
+      "line": "#d2d6ce",
+      "onAccent": "#f3f7ef"
+    },
+    "dark": {
+      "surface": "#11140e",
+      "content": "#ebf1e4",
+      "muted": "#acb4a4",
+      "accent": "#c2e697",
+      "signal": "#eab98f",
+      "raised": "#1c1f19",
+      "line": "#363a32",
+      "onAccent": "#11140e"
+    }
+  },
+  "summer": {
+    "light": {
+      "surface": "#f8f6ed",
+      "content": "#1d1b10",
+      "muted": "#5c5849",
+      "accent": "#73630a",
+      "signal": "#04848f",
+      "raised": "#f0eee5",
+      "line": "#d7d5cc",
+      "onAccent": "#f8f6ed"
+    },
+    "dark": {
+      "surface": "#14130d",
+      "content": "#f1efe1",
+      "muted": "#b5b2a0",
+      "accent": "#ebd981",
+      "signal": "#83d4dd",
+      "raised": "#1f1e18",
+      "line": "#3a3831",
+      "onAccent": "#14130d"
+    }
+  },
+  "autumn": {
+    "light": {
+      "surface": "#fcf4ee",
+      "content": "#211911",
+      "muted": "#63554a",
+      "accent": "#905100",
+      "signal": "#36884d",
+      "raised": "#f4ece6",
+      "line": "#dbd3cd",
+      "onAccent": "#fcf4ee"
+    },
+    "dark": {
+      "surface": "#17120d",
+      "content": "#f8ece3",
+      "muted": "#bdaea1",
+      "accent": "#ffcca1",
+      "signal": "#9fd3a9",
+      "raised": "#221d18",
+      "line": "#3d3731",
+      "onAccent": "#17120d"
+    }
+  }
+}

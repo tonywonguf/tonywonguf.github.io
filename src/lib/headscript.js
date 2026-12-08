@@ -1,0 +1,5 @@
+// The blocking script in <head>. It sets data-season and data-mode before the first paint,
+// so the page never flashes the wrong palette. Keep it tiny. It must agree with
+// seasonFor and resolveMode in season.js (a test checks this).
+// ?season=NAME overrides the date (review and tests).
+export const HEAD_SCRIPT = `(function(){var d=document.documentElement,s,m;try{s=new URLSearchParams(location.search).get("season")}catch(e){}if(!/^(winter|spring|summer|autumn)$/.test(s||"")){var n=new Date().getMonth();s=n==11||n<2?"winter":n<5?"spring":n<8?"summer":"autumn"}try{m=localStorage.getItem("mode")}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.season=s;d.dataset.mode=m})()`;

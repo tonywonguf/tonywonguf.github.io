@@ -1,0 +1,17 @@
+{
+  "_doc": "One variant. See README section 'Add a role variant'.",
+  "id": "ai-tooling",
+  "role": "ai-tooling",
+  "slug": "smpbsx5y",
+  "resume": "main",
+  "work": [
+    "kumodesu",
+    "harness-loop",
+    "saola"
+  ],
+  "hero": "I build tools that make AI agents more reliable.",
+  "about": [
+    "I studied Computer Science and Statistics at the University of Florida, with minors in Mathematics and Electrical Engineering. I graduated in May 2026.",
+    "Now I work as a software engineer. My strongest areas are distributed systems and cloud work on AWS and GCP. In my own time I build tools that run on my own computer."
+  ]
+}

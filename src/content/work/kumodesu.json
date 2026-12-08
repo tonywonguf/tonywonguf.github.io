@@ -1,0 +1,27 @@
+{
+  "id": "kumodesu",
+  "title": "Kumodesu",
+  "summary": "A skill router for Claude Code.",
+  "visual": "bars",
+  "visualData": [
+    57,
+    92
+  ],
+  "proof": {
+    "value": "92%",
+    "label": "of needed skills loaded by Claude Haiku, up from 57%",
+    "source": "placeholder (task 1bd9c380)"
+  },
+  "stack": [
+    "Rust",
+    "SQLite",
+    "BM25",
+    "MiniLM"
+  ],
+  "case": {
+    "problem": "With many skills installed, the model often does not load the one it needs, and the list of skills costs tokens in every first request.",
+    "build": "Kumodesu ranks each skill for each prompt and gives the model only the ones that fit. It keeps a SQLite index, scores skills with BM25 and MiniLM vectors, and turns the score into a calibrated confidence. A warm daemon answers in 22 ms (p50).",
+    "proof": "On 979 prompts, Claude Haiku loaded 92% of the needed skills with Kumodesu, against 57% before. Skill tokens in the first request fell from 20,689 to about 400."
+  },
+  "repo": "https://github.com/tonywonguf/kumodesu"
+}

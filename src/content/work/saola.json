@@ -1,0 +1,22 @@
+{
+  "id": "saola",
+  "title": "saola",
+  "summary": "Local voice dictation for Linux and macOS.",
+  "visual": "wave",
+  "proof": {
+    "value": "0 bytes",
+    "label": "of audio or text sent to a cloud service",
+    "source": "placeholder (task 1bd9c380)"
+  },
+  "stack": [
+    "Rust",
+    "Parakeet",
+    "Wayland"
+  ],
+  "case": {
+    "problem": "Dictation tools send your voice to a cloud service, and most do not work well on Linux with Wayland.",
+    "build": "Push one key, speak, and clean text types into the window that has focus. Parakeet turns speech into text on the GPU. A small local model adds punctuation and removes filler words. If that step takes more than 8 seconds, you get the raw text, so a dictation never stops.",
+    "proof": "All audio and text stay on the computer. The macOS version installs with Homebrew."
+  },
+  "repo": "https://github.com/tonywonguf/saola"
+}

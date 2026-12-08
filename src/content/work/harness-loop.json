@@ -1,0 +1,25 @@
+{
+  "id": "harness-loop",
+  "title": "harness-loop",
+  "summary": "A test harness that runs agent loops against fixed tasks.",
+  "visual": "bars",
+  "visualData": [
+    40,
+    70,
+    85
+  ],
+  "proof": {
+    "value": "Placeholder",
+    "label": "proof number comes from task 1bd9c380",
+    "source": "placeholder (task 1bd9c380)"
+  },
+  "stack": [
+    "Rust"
+  ],
+  "case": {
+    "problem": "Placeholder: the problem text comes from task 1bd9c380.",
+    "build": "Placeholder: the build text comes from task 1bd9c380.",
+    "proof": "Placeholder."
+  },
+  "repo": "https://github.com/tonywonguf/harness-loop"
+}
