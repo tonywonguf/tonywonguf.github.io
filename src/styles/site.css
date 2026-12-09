@@ -207,8 +207,12 @@ ul[role="list"] {
 #fx.on {
   opacity: 1;
 }
-/* The still frame belongs to the hero: it scrolls away with it. */
-#field.still {
+/* The still frame belongs to the hero: it scrolls away with it. On a phone the moving
+   field does the same (paged): the compositor scrolls it with the page, so a fast fling
+   cannot make it lag (hotfix 2026-12-09). */
+#field.still,
+#field.paged,
+#fx.paged {
   position: absolute;
 }
 .top,

@@ -517,6 +517,7 @@ export async function start(canvas, { reduced = false } = {}) {
   let pathFood = -1;
   let heroVisible = true;
   let width = 0;
+  let paged = false; // the canvas scrolls with the page (phone), see layout()
 
   function layout() {
     const W = innerWidth;
@@ -539,6 +540,13 @@ export async function start(canvas, { reduced = false } = {}) {
     // Exact multiples of the cell, so the dot mask lines up with the pixels.
     canvas.style.width = `${cw * cell}px`;
     canvas.style.height = `${ch * cell}px`;
+    // Hotfix (fast fling on a phone): on a phone the field shows only in the snake band
+    // of the hero. The canvas then sits in the page and scrolls with it on the compositor,
+    // and nothing in the draw reads the scroll position. A fixed canvas that the main
+    // thread redraws for each scroll position lags the page in a fast fling (jitter).
+    paged = phone;
+    canvas.classList.toggle("paged", paged);
+    fx?.c.classList.toggle("paged", paged);
     L = {
       W,
       H,
@@ -689,7 +697,7 @@ export async function start(canvas, { reduced = false } = {}) {
         L.origin[0] + (pointer.x / L.cell + L.margin + pointer.sx) / L.scale;
       const uy =
         L.origin[1] +
-        ((pointer.y + scrollY * SCROLL_K) / L.cell + L.margin + pointer.sy) /
+        ((pointer.y + scrollY * (paged ? 1 : SCROLL_K)) / L.cell + L.margin + pointer.sy) /
           L.scale;
       const R = 4.2;
       for (let i = 0; i < N; i++) {
@@ -730,7 +738,7 @@ export async function start(canvas, { reduced = false } = {}) {
     const oy =
       L.margin +
       Math.round(pointer.sy) +
-      Math.round((scrollY * SCROLL_K) / L.cell);
+      (paged ? 0 : Math.round((scrollY * SCROLL_K) / L.cell));
     gl.viewport(0, 0, L.cw, L.ch);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -744,7 +752,7 @@ export async function start(canvas, { reduced = false } = {}) {
     // Clamp both ways: overscroll (scrollY < 0) must not read above row 0.
     gl.uniform2i(u.off, ox, Math.max(1, Math.min(oy, L.fh - L.ch - 1)));
     gl.uniform2f(u.canvas, L.cw, L.ch);
-    const Z = zones(L.FL, scrollY);
+    const Z = zones(L.FL, paged ? 0 : scrollY);
     gl.uniform1f(u.hero, Z.hero);
     gl.uniform1f(u.phone, Z.phone);
     gl.uniform1f(u.top, Z.top);
@@ -827,6 +835,7 @@ export async function start(canvas, { reduced = false } = {}) {
     canvas.after(c);
     fx = { c, ctx: c.getContext("2d") };
     c.classList.add("on");
+    c.classList.toggle("paged", paged);
   }
   function drawFx(now) {
     const { c, ctx } = fx;
@@ -840,7 +849,7 @@ export async function start(canvas, { reduced = false } = {}) {
     const de = document.documentElement.dataset;
     const season = de.season || "winter";
     const mode = de.mode || "dark";
-    const Z = zones(L.FL, scrollY);
+    const Z = zones(L.FL, paged ? 0 : scrollY);
     // The colour strings change only when the palette changes.
     if (fxFrom !== colors) {
       const css = (v) => `rgb(${v.map((x) => Math.round(x * 255)).join(",")})`;
@@ -926,7 +935,9 @@ export async function start(canvas, { reduced = false } = {}) {
   addEventListener("resize", () => {
     clearTimeout(t);
     t = setTimeout(() => {
-      // A height-only change (phone address bar) keeps the game.
+      // A height-only change (phone address bar) keeps the game. A canvas in the page
+      // (phone) keeps its size too: the address bar must not move or redraw the field.
+      if (innerWidth === width && paged) return;
       if (innerWidth !== width) {
         width = innerWidth;
         layout();

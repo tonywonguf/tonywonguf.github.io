@@ -968,3 +968,72 @@ test.describe("palette review page (G7)", () => {
     expect(t).toEqual(palettes.winter.light);
   });
 });
+
+// Hotfix 2026-12-09: a fast touch fling on a phone must not make the snake field jitter.
+// Each frame (rAF) compares where the field draws its page content with where the page
+// is. A fixed canvas that the main thread redraws for each scroll position lags the page
+// in a fling; on a phone the canvas now scrolls with the page. Gate: band error at most
+// 1 device px, the field never moves against the scroll. Chromium only (CDP gestures);
+// the iPhone profile is the iPhone size and touch in Chromium.
+test.describe("field: fast fling on a phone (hotfix)", () => {
+  const profiles = {
+    android: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+    iphone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+  };
+  const pages = ["/", ...hidden.map((v) => `/r/${v.slug}/`)];
+  for (const [name, profile] of Object.entries(profiles))
+    for (const path of pages)
+      test(`${name} ${path}: the field stays in step with the page`, async ({ browser, browserName }) => {
+        test.skip(browserName !== "chromium", "CDP scroll gestures");
+        const ctx = await browser.newContext(profile);
+        await ctx.addInitScript(() => {
+          const rec = (window.__rec = { frames: [], drawScroll: null, off: null, on: false });
+          const P = WebGL2RenderingContext.prototype;
+          const u2 = P.uniform2i;
+          P.uniform2i = function (loc, x, y) { if (this.canvas.id === "field") rec.off = y; return u2.call(this, loc, x, y); };
+          const da = P.drawArrays;
+          P.drawArrays = function (...a) { if (this.canvas.id === "field") rec.drawScroll = scrollY; return da.apply(this, a); };
+          const loop = () => {
+            const c = document.getElementById("field");
+            if (c && rec.on) {
+              const r = c.getBoundingClientRect();
+              rec.frames.push({ sy: scrollY, top: r.top, off: rec.off, ds: rec.drawScroll, paged: c.classList.contains("paged"), cell: parseFloat(c.style.width) / c.width });
+            }
+            requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        });
+        const page = await ctx.newPage();
+        await page.goto(`${path}?gl=1`);
+        await page.waitForFunction(() => document.getElementById("field")?.classList.contains("on"), null, { timeout: 20000 });
+        await page.waitForTimeout(800);
+        const cdp = await ctx.newCDPSession(page);
+        const fling = (dy, speed) => cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 600, yDistance: dy, speed, gestureSourceType: "default", preventFling: false });
+        await page.evaluate(() => (window.__rec.on = true));
+        await fling(-500, 3000);
+        await fling(-1400, 6000);
+        await fling(1400, 5000); // a reverse fling
+        const mid = fling(-1200, 4500);
+        await page.waitForTimeout(100);
+        await page.setViewportSize({ width: profile.viewport.width, height: profile.viewport.height - 55 }); // the URL bar collapses
+        await mid;
+        await page.waitForTimeout(300);
+        const frames = await page.evaluate(() => window.__rec.frames);
+        await ctx.close();
+        const H = profile.viewport.height;
+        let maxErr = 0, flips = 0, moving = 0, prev = null;
+        for (const f of frames.filter((f) => f.sy < H)) {
+          const err = f.paged ? f.top + f.sy : f.sy - (f.ds ?? f.sy);
+          maxErr = Math.max(maxErr, Math.abs(err) * profile.deviceScaleFactor);
+          const pos = f.paged ? f.top : -(f.off ?? 0) * f.cell;
+          if (prev && Math.abs(f.sy - prev.sy) > 0.5) {
+            moving++;
+            if ((pos - prev.pos) * (f.sy - prev.sy) > 0) flips++;
+          }
+          prev = { ...f, pos };
+        }
+        expect(moving, "frames with scroll in the hero").toBeGreaterThan(1);
+        expect(maxErr, "band error in device px").toBeLessThanOrEqual(1);
+        expect(flips, "the field moves against the scroll").toBe(0);
+      });
+});
