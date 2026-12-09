@@ -124,6 +124,16 @@ for (const a of document.querySelectorAll("a[data-resume]")) {
   });
 }
 
+// The first scroll, pointer move, touch or key (listened for from the start).
+const firstInput = new Promise((res) => {
+  const evs = ["scroll", "pointermove", "pointerdown", "keydown", "touchstart", "wheel"];
+  const go = () => {
+    for (const e of evs) removeEventListener(e, go, true);
+    res();
+  };
+  for (const e of evs) addEventListener(e, go, { capture: true, passive: true });
+});
+
 // Heavy parts start after the first paint, in idle time.
 const idle = (fn, t = 1200) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: t }) : setTimeout(fn, 200));
 const after = (fn) => {
@@ -176,10 +186,15 @@ after(() => {
   const canvas = document.getElementById("field");
   const still = reduced.matches || gpu === "soft";
   if (canvas) import("./field.js").then((m) => m.start(canvas, { reduced: still })).catch(() => {});
+  // Pass 9: on a software GPU the still worlds wait for the first input (a scroll, the
+  // pointer, a key): compiling the world shader takes the software GPU about a second, and
+  // a page that nobody uses yet must not pay for it. The dot pictures show until then.
   if (gpu === "soft")
-    near(document.querySelector(".cards"), () => {
-      import("./cards-still.js").then((m) => m.start(document.querySelectorAll(".card"))).catch(() => {});
-    });
+    firstInput.then(() =>
+      near(document.querySelector(".cards"), () => {
+        import("./cards-still.js").then((m) => m.start(document.querySelectorAll(".card"))).catch(() => {});
+      }),
+    );
   if (gpu === "gpu") near(document.querySelector(".cards"), () => {
     import("./cards.js").then((m) => m.start(document.querySelectorAll(".card"), { reduced: reduced.matches })).catch(() => {});
   });

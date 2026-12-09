@@ -26,6 +26,7 @@ vec3 fogc(float k){ return mix(uWin, uSub, k); }
 // The sky: the face, a dithered haze of the accent at the top, a sun and slow clouds.
 float YH;  // the horizon row of this scene (set in world())
 float PAN; // the far layers pan as the track turns (art px, set in world())
+float t4(float t){ return t * 0.25; } // the twinkle clock (period 4 s)
 vec2 SUN; // the sun (or planet) of this scene, in art px (set in sky())
 vec3 sky(vec2 p, float W, float H, float sunX){
   vec3 c = uWin;
@@ -67,17 +68,30 @@ vec3 sky(vec2 p, float W, float H, float sunX){
       if (abs(q.x) <= 2.0 && q.y == (flap > 0.5 ? -1.0 : 1.0) * floor(abs(q.x) * 0.5)) c = fogc(0.5);
     }
   }
-  // Clouds: one in most cells of 64 art px, three rows that narrow to the top.
-  float X = p.x + (uLay[2].x + PAN);
-  float sg = floor(X / 64.0);
-  if (hh(sg, 3.0, RP / 64.0) < 0.7) {
-    float lx = X - sg * 64.0;
-    float cx = 12.0 + floor(hh(sg, 4.0, RP / 64.0) * 40.0);
-    float cy = floor(YH + (H - YH) * (0.25 + 0.5 * hh(sg, 5.0, RP / 64.0)));
-    float w = 7.0 + floor(hh(sg, 6.0, RP / 64.0) * 9.0);
-    float dy = p.y - cy;
-    if (dy >= 0.0 && dy < 3.0 && abs(lx - cx) < w - dy * 2.5 - step(1.5, dy))
-      c = dy < 0.5 ? fogc(0.12) : mix(uWin, uGlareColor, 0.4);
+  // Stars: one in some cells of 32 x 16 art px; each twinkles on its own phase.
+  vec2 sc2 = vec2(floor((p.x + (uLay[0].x + PAN * 0.5)) / 32.0), floor(p.y / 16.0));
+  float sh2 = hh(mod(sc2.x, RP / 32.0) + sc2.y * 67.0, 71.0, 1e6);
+  if (p.y > YH + 6.0 && sh2 < 0.45 && d > sr + 3.0) {
+    vec2 sp = vec2(sc2.x * 32.0 + floor(sh2 * 70.0), sc2.y * 16.0 + floor(fract(sh2 * 13.0) * 14.0));
+    if (floor(p.x + (uLay[0].x + PAN * 0.5)) == sp.x && p.y == sp.y)
+      c = fract(t4(uTime) + sh2 * 5.0) < 0.35 ? mix(uWin, uGlareColor, 0.7) : fogc(0.3);
+  }
+  // Clouds in two layers: small far ones that drift slowly, big near ones that drift faster.
+  for (int l = 0; l < 2; l++) {
+    float fl = float(l);
+    float X = p.x + (l == 0 ? uLay[1].x : uLay[3].x) + PAN * (0.5 + fl);
+    float cs = 64.0 + 64.0 * fl;
+    float sg = floor(X / cs);
+    float n = RP / cs;
+    if (hh(sg, 3.0 + fl * 10.0, n) < 0.6) {
+      float lx = X - sg * cs;
+      float cx = 12.0 + floor(hh(sg, 4.0 + fl * 10.0, n) * (cs - 40.0));
+      float cy = floor(YH + (H - YH) * (0.3 + 0.45 * hh(sg, 5.0 + fl * 10.0, n)));
+      float w = (7.0 + floor(hh(sg, 6.0 + fl * 10.0, n) * 9.0)) * (1.0 + fl * 0.6);
+      float dy = p.y - cy;
+      if (dy >= 0.0 && dy < 3.0 + fl && abs(lx - cx) < w - dy * 2.5 - step(1.5, dy))
+        c = dy < 0.5 ? fogc(0.12 + 0.04 * fl) : mix(uWin, uGlareColor, 0.3 + 0.15 * fl);
+    }
   }
   return c;
 }
@@ -87,14 +101,16 @@ float ridge(float X, float base, float amp, float s, float k){
 }
 // Particles (the nearest layer): one mote in some cells of 16 x 10 art px; it bobs
 // and now and then flashes.
+// The wind carries them: they drift across (4 art px a second) and sink slowly (1.5),
+// and each sways on its own phase.
 vec4 mote(vec2 p, float t){
-  float X = p.x + uLay[5].x;
-  float Y = p.y + uLay[5].y;
-  vec2 cl = vec2(floor(X / 16.0), floor(Y / 10.0));
-  float id = mod(cl.x, RP / 16.0) + cl.y * 131.0;
+  float X = p.x + uLay[5].x + floor(mod(t * 4.0, RP));
+  float Y = p.y + uLay[5].y + floor(mod(t * 1.5, 256.0));
+  vec2 cl = vec2(floor(X / 16.0), floor(Y / 16.0));
+  float id = mod(cl.x, RP / 16.0) + mod(cl.y, 16.0) * 131.0;
   float h = hh(id, 9.0, 1e6);
-  if (h > 0.2) return vec4(0.0);
-  vec2 at = cl * vec2(16.0, 10.0) + vec2(floor(hh(id, 10.0, 1e6) * 15.0), floor(1.0 + hh(id, 11.0, 1e6) * 7.0 + 3.0 * abs(fract(t * 0.25 + h * 7.0) - 0.5)));
+  if (h > 0.22) return vec4(0.0);
+  vec2 at = cl * 16.0 + vec2(floor(2.0 + hh(id, 10.0, 1e6) * 11.0 + 1.5 * sin(t * 6.2831853 / 4.0 + h * 40.0)), floor(1.0 + hh(id, 11.0, 1e6) * 13.0));
   if (floor(X) != at.x || floor(Y) != at.y) return vec4(0.0);
   return vec4(fract(h * 31.0 + t * 0.25) < 0.18 ? uGlareColor : uSec, 1.0);
 }
@@ -111,8 +127,16 @@ vec4 mote(vec2 p, float t){
 vec2 PX;    // the art pixel being drawn (for the fog dither)
 float CAMX; // the camera's side shift in world units (the steer): near things move more
 // The fog step for depth z: 0 near, 1 = only the face (far).
-// 6 even steps (no dither: far things stay solid shapes, only paler).
-float fogStep(float z){ return min(1.0, floor(z / 8.0) * 0.2); }
+// 6 even steps. The fog is full at z = 30, and objects are made up to z = 35 (NSLOT
+// slots): each thing comes out of the air in 5 steps, over 6 units (2.4 s) each. The last
+// step (out of the full fog) is an ordered dither, so a far thing fades in pixel by pixel
+// and never pops in (pass 9). The nearer steps stay solid (far shapes stay clean).
+#define FOG_END 30.0
+float fogStep(float z){
+  float f = z / (FOG_END / 5.0);
+  if (f >= 4.0 && f < 5.0) return bayer4(PX) < f - 4.0 ? 1.0 : 0.8;
+  return min(1.0, floor(f) * 0.2);
+}
 vec3 fogged(vec3 c, float z){ return mix(c, uWin, fogStep(z)); }
 // The track bends left and right as it runs on (periods 64 and 16 units divide RP).
 // bendRel is the side shift at depth v, measured from the track under the camera.
@@ -129,9 +153,40 @@ vec4 billboard(vec2 p, float cx, float yh, float u, float rel, float size, float
   vec2 base = vec2(floor(cx + (u - CAMX) * ppu - w * sc * 0.5), floor(yh - d + lift * ppu));
   vec2 q = floor((p - base) / sc);
   if (q.x < 0.0 || q.y < 0.0 || q.x >= w || q.y >= h) return vec4(-1.0);
-  if (size * ppu < 2.0) return vec4(-1.0); // too far: nothing (no specks)
+  if (size * ppu < 1.0) return vec4(-1.0); // less than 1 art px: nothing (it is in full fog)
   return vec4(q, sc, d);
 }
+// Ground detail (pass 9): small marks that stand on the floor at 1 art px per sprite px
+// (2 near the camera), so the detail stays crisp at every depth. The floor is cut into cells of 0.5 x 0.5
+// units; a cell holds a mark when its hash is under the density, and the density falls
+// with depth (dense near, none in the far fog). A mark stands up from its base, so a pixel
+// looks in its own cell and in the next nearer cell. Returns (q.x, q.y, kind hash, rel), or
+// q.x < 0. track(u) > 0 keeps the marks off the track.
+vec4 floorMark(vec2 p, float cx, float yh, float u, float v, float bendOn, float w, float h, float k){
+  float iu = floor(u * 2.0);
+  // The cell row in two parts, so rel is the same number at every lap (no seam): F0 is the
+  // camera's whole half-unit, fr the rest; ir counts half units from the camera.
+  float F0 = floor(uFwd * 2.0);
+  float fr = uFwd * 2.0 - F0;
+  for (int j = 0; j < 2; j++) {
+    float ir = floor((v - uFwd) * 2.0 + fr) - float(j);
+    float iv = F0 + ir;
+    vec2 cell = vec2(mod(iu, 4096.0), mod(iv, RP * 2.0));
+    float hs = h21(cell, k);
+    float mv = (iv + 0.3 + 0.4 * h21(cell, k + 1.0)) * 0.5;
+    float rel = (ir + 0.3 + 0.4 * h21(cell, k + 1.0) - fr) * 0.5;
+    if (rel < 1.0 || hs > 0.32 * clamp((26.0 - rel) / 14.0, 0.0, 1.0)) continue;
+    float mu = (iu + 0.25 + 0.5 * h21(cell, k + 2.0)) * 0.5;
+    float dd = ZK / rel;
+    float sc = rel < 5.0 ? 2.0 : 1.0;
+    vec2 base = vec2(floor(cx + (mu + bendOn * bendRel(mv) - CAMX) * dd / XS - w * sc * 0.5 + 0.5), floor(yh - dd));
+    vec2 q = floor((p - base) / sc);
+    if (q.x >= 0.0 && q.y >= 0.0 && q.x < w && q.y < h) return vec4(q, h21(cell, k + 3.0), rel);
+  }
+  return vec4(-1.0);
+}
+// The wind: a slow gust (period 4 s) that leans tall things; s is a phase per thing.
+float wind(float t, float s){ return sin(t * 6.2831853 / 4.0 + s * 6.2831853); }
 
 // Scene 0, Kumodesu: a journey through a landscape of floating modules. A path of light
 // winds over the floor; it leads to the right module in each stretch, which glows in the
@@ -166,14 +221,31 @@ vec3 kumodesu(vec2 p, float W, float H, float t, float yh, float cx){
   // joined steps; only steep lines (a shallow one far out would read as a stripe)
   bool col = (floor(u) != floor(un) || floor(u) != floor(ud)) && z < 9.0 && abs(p.x - cx) * XS / (d * d) < 0.45;
   if (row || col) fl = z < 14.0 ? uSub : fogc(0.36);
-  // The path of light: tiles along a winding line; a pulse runs ahead of the camera.
+  // The path of light: tiles along a winding line; pulses of light run along it, away
+  // from the camera, each with a short tail.
   float pu = abs(u - pathU(v));
   if (pu < 0.24) {
     fl = mod(floor(v * 2.0), 2.0) < 1.0 ? uSec : mix(uSec, uWin, 0.35);
     // The phase first (exact in float), then the depth: no seam at the wrap.
-    if (fract((z + mod(uFwd - t * 9.0, 32.0)) / 32.0) < 0.03) fl = uGlareColor;
+    float ph = fract((z + mod(uFwd - t * 9.0, 16.0)) / 16.0);
+    if (ph < 0.05) fl = uGlareColor;
+    else if (ph < 0.12) fl = mix(uSec, uGlareColor, 0.5);
   }
   c = fogged(z > 26.0 ? (fl == uWin ? fogc(0.08) : fl) : fl, z);
+  // Ground detail beside the path: chips on the floor, some with a light that blinks, and
+  // small pylons with a lit tip.
+  if (fl == uWin && pu > 0.4) {
+    vec4 m = floorMark(p, cx, yh, u, v, 0.0, 3.0, 3.0, 11.0);
+    if (m.x >= 0.0) {
+      vec3 col = vec3(-1.0);
+      bool blink = fract(t * 0.5 + m.z * 7.0) < 0.3;
+      // flat chips (a body and a lit pin), blocks of 2 rows, and pylons with a lit tip
+      if (m.z < 0.45) { if (m.y == 0.0) col = m.x == 1.0 ? fogc(0.75) : fogc(0.5); }
+      else if (m.z < 0.75) { if (m.y <= 1.0) col = m.y == 1.0 ? fogc(0.62) : (m.x == 1.0 && blink ? uSec : fogc(0.42)); }
+      else if (m.x == 1.0) col = m.y == 2.0 ? (blink ? uGlareColor : uSec) : fogc(0.55);
+      if (col.x >= 0.0) c = fogged(col, m.w);
+    }
+  }
   return c;
 }
 // A module as a solid box (8 x 7 sprite px): a front face, a lit top face and a shaded
@@ -204,10 +276,23 @@ vec3 kumodesuObjects(vec2 p, vec3 c, float yh, float cx, float t){
     bool pick = hh(sg, 23.0, RP / SLOT) < 0.45;
     float side = hh(sg, 22.0, RP / SLOT) < 0.5 ? -1.0 : 1.0;
     float u = pick ? pathU(vo) : side * (1.3 + hh(sg, 24.0, RP / SLOT) * 1.6);
+    // A far tower of 2 to 4 modules out on the land, on the side of the module: the land
+    // reaches far beyond the path.
+    if (hh(sg, 36.0, RP / SLOT) < 0.7) {
+      float u3 = side * (4.2 + hh(sg, 37.0, RP / SLOT) * 2.6);
+      float n3 = 2.0 + floor(hh(sg, 38.0, RP / SLOT) * 3.0);
+      float r3 = rel + 2.5;
+      vec4 b3 = billboard(p, cx, yh, u3, r3, 0.9, 0.0, 8.0, 5.0 * n3 + 2.0);
+      if (b3.x >= 0.0) {
+        float qy = b3.y < 5.0 * n3 ? mod(b3.y, 5.0) : b3.y - 5.0 * (n3 - 1.0);
+        vec3 col = moduleBox(vec2(b3.x, qy), false, c);
+        if (col.x >= 0.0) c = fogged(col, r3);
+      }
+    }
     // A quiet tower of 1 to 3 modules on the other side, farther out: the land is full of them.
     {
       float u2 = -side * (2.2 + hh(sg, 27.0, RP / SLOT) * 2.4);
-      float l2 = 0.4 + hh(sg, 28.0, RP / SLOT) * 0.6;
+      float l2 = 0.4 + hh(sg, 28.0, RP / SLOT) * 0.6 + 0.12 * sin(t * 6.2831853 / 4.0 + hh(sg, 34.0, RP / SLOT) * 6.2831853);
       float n2 = 1.0 + floor(hh(sg, 33.0, RP / SLOT) * 3.0);
       vec4 sh2 = billboard(p, cx, yh, u2, rel + 1.5, 0.9, 0.0, 8.0, 1.0);
       if (sh2.x >= 1.0 && sh2.x <= 6.0) c = fogged(fogc(0.4), rel + 1.5);
@@ -219,7 +304,8 @@ vec3 kumodesuObjects(vec2 p, vec3 c, float yh, float cx, float t){
         if (col.x >= 0.0) c = fogged(col, rel + 1.5);
       }
     }
-    float lift = 0.6 + hh(sg, 25.0, RP / SLOT) * 0.7 + 0.1 * abs(fract(t * 0.5 + hh(sg, 26.0, RP / SLOT)) - 0.5);
+    // Each module bobs on its own phase (period 4 s).
+    float lift = 0.6 + hh(sg, 25.0, RP / SLOT) * 0.7 + 0.22 * sin(t * 6.2831853 / 4.0 + hh(sg, 26.0, RP / SLOT) * 6.2831853);
     // Its shadow on the floor, under the module.
     vec4 sh = billboard(p, cx, yh, u, rel, 0.9, 0.0, 8.0, 1.0);
     if (sh.x >= 1.0 && sh.x <= 6.0) c = fogged(fogc(0.5), rel);
@@ -243,7 +329,12 @@ vec3 murmel(vec2 p, float W, float H, float t, float yh, float cx){
     float s1 = floor(X1 / 16.0);
     float lx1 = X1 - s1 * 16.0;
     float top1 = yh + 2.0 + floor(hh(s1, 31.0, RP / 16.0) * H * 0.18);
-    if (lx1 >= 3.0 && lx1 < 13.0 && p.y < top1) c = mod(p.y - yh, 3.0) < 2.0 ? fogc(0.16) : uWin;
+    if (lx1 >= 3.0 && lx1 < 13.0 && p.y < top1) {
+      c = mod(p.y - yh, 3.0) < 2.0 ? fogc(0.16) : uWin;
+      // Some cards on the board are lit (work that moves): small marks at the horizon.
+      float cell = floor((lx1 - 3.0) / 5.0) + 2.0 * floor((p.y - yh) / 3.0);
+      if (mod(p.y - yh, 3.0) < 2.0 && mod(lx1 - 3.0, 5.0) < 4.0 && hh(mod(s1, RP / 16.0) * 16.0 + cell, 35.0, RP) < 0.4) c = uSec;
+    }
     return c;
   }
   float d = yh - p.y;
@@ -263,7 +354,21 @@ vec3 murmel(vec2 p, float W, float H, float t, float yh, float cx){
     }
     if (abs(lu - 0.2) < lw || abs(lu - 1.2) < lw) fl = uSub;
   }
-  return fogged(z > 26.0 ? (fl == uWin ? fogc(0.08) : fl) : fl, z);
+  // A dashed safety line beside the lanes.
+  if (abs(abs(u) - 2.3) < max(lw, 0.05) && fract(z + fract(uFwd)) < 0.5) fl = fogc(0.3); // the phase first: no seam
+  vec3 c2 = fogged(z > 26.0 ? (fl == uWin ? fogc(0.08) : fl) : fl, z);
+  // Ground detail beside the lanes: crates, bolts in the floor plates and spare cards.
+  if (fl == uWin && abs(u) > 2.45) {
+    vec4 m = floorMark(p, cx, yh, u, v, 1.0, 3.0, 3.0, 12.0);
+    if (m.x >= 0.0) {
+      vec3 col = vec3(-1.0);
+      if (m.z < 0.35) col = m.y == 2.0 ? uSub : (m.x == 1.0 && m.y == 1.0 ? fogc(0.3) : fogc(0.5)); // a crate, its lid in the subject color
+      else if (m.z < 0.75) { if (m.y == 0.0 && m.x == 1.0) col = fogc(0.45); }               // a bolt
+      else if (m.y == 0.0) col = fract(t * 0.25 + m.z * 5.0) < 0.2 ? uSec : fogc(0.38);    // a spare card
+      if (col.x >= 0.0) c2 = fogged(col, m.w);
+    }
+  }
+  return c2;
 }
 vec3 murmelObjects(vec2 p, vec3 c, float yh, float cx, float t){
   // Racks on both sides of the lanes: shelves of cards, some lit (work in progress).
@@ -289,10 +394,9 @@ vec3 murmelObjects(vec2 p, vec3 c, float yh, float cx, float t){
         continue;
       }
       if (k == 1) q.x -= 2.0;
-      // The frame of the rack in steps below the accent (lit posts, shelves in shade): near
-      // the camera a rack is large, and the face must stay the most common color of the
-      // window (contrast gate).
-      if (q.x < 0.5 || q.x > 5.5) col = fogc(0.8);                   // the posts
+      // The posts in the subject color, the shelves a step below it: near the camera a rack
+      // is large, and the face must stay the most common color of the window (contrast gate).
+      if (q.x < 0.5 || q.x > 5.5) col = uSub;                        // the posts
       else if (mod(q.y, 4.0) < 0.5) col = fogc(0.65);                // the shelves
       else if (q.y < top + 0.5 && mod(q.y, 4.0) > 1.5 && q.x > 0.5 && q.x < 5.5 && mod(q.x, 2.0) > 0.5) {
         float lit = hh(mod(key, RP / SLOT * 2.0) * 9.0 + floor(q.y / 4.0) * 3.0 + q.x, 44.0, 1e6);
@@ -319,6 +423,9 @@ vec3 murmelObjects(vec2 p, vec3 c, float yh, float cx, float t){
       vec2 q = b.xy;
       float step2 = mod(floor(t * 6.0 + key), 2.0);
       vec3 col = vec3(-1.0);
+      // The walk cycle: the legs swap and the body dips 1 px on the passing step.
+      if (step2 > 0.5 && q.y > 0.5) q.y += 1.0;
+      if (q.y > 8.5) continue;
       // The agent: legs (2 frames), a body, a head; arms up to the card.
       if (q.y < 1.0) col = (step2 < 0.5 ? (q.x == 1.0 || q.x == 3.0) : q.x == 2.0) ? uSec : col;
       else if (q.y < 3.0) col = q.x == 2.0 ? uSec : col;
@@ -362,21 +469,26 @@ vec3 saola(vec2 p, float W, float H, float t, float yh, float cx){
     // The low sun lies on the water: a broken column of light under it.
     if (abs(p.x - SUN.x) < 1.0 + d * 0.12 && h21(vec2(floor(p.y), mod(floor((t + v) * 2.0), 64.0)), 6.1) < 0.5) fl = mix(uWin, uC1, 0.35);
     if (abs(abs(u) - 1.2) < lw * 1.5) fl = uSub;
-  } else {
-    // Reeds along the water: short upright strokes in cells of 0.5 units.
-    float ru = abs(u) - 1.2;
-    if (ru > 0.0 && ru < 0.5 && z < 14.0) {
-      float rc = mod(floor(v * 2.0), RP * 2.0);
-      float rh = h21(vec2(rc, sign(u)), 6.7);
-      float rx = (p.x - cx) - (sign(u) * (1.25 + rh * 0.2) + bendRel(v) - CAMX) * d / XS;
-      if (rh < 0.5 && abs(rx) < 0.5) fl = uSub;
-    }
-    // The banks: tufts of grass, 1 art px marks in cells of 1 x 0.5 units (more near).
-    vec2 gc = vec2(floor(u * 2.0), mod(floor(v * 2.0), RP * 2.0));
-    float zn = ZK / (d + 1.0) + uFwd;
-    if (floor(v * 2.0) != floor(zn * 2.0) && h21(gc, 5.5) < 0.12 && z < 24.0) fl = z < 14.0 ? uSub : fogc(0.32);
   }
-  return fogged(z > 26.0 ? (fl == uWin ? fogc(0.08) : fl) : fl, z);
+  vec3 c2 = fogged(z > 26.0 ? (fl == uWin ? fogc(0.08) : fl) : fl, z);
+  // Ground detail on the banks: reeds at the water that lean in the wind, tufts of grass,
+  // some with a flower, and small rocks. Dense near, thinner with depth.
+  if (abs(u) > 1.25) {
+    bool shore = abs(u) < 1.75;
+    vec4 m = floorMark(p, cx, yh, u, v, 1.0, 3.0, shore ? 5.0 : 2.0, shore ? 13.0 : 14.0);
+    if (m.x >= 0.0) {
+      vec3 col = vec3(-1.0);
+      float lean = floor(wind(t, m.z) * 0.9 * m.y / 4.0 + 0.5); // the top bends, the base stays
+      if (shore) { if (m.x == 1.0 + lean) col = m.y >= 4.0 ? fogc(0.6) : uSub; }   // a reed
+      else if (m.z < 0.65) {                                                        // a tuft
+        float lt = floor(wind(t, m.z) * 0.9 + 0.5);
+        if (m.y == 0.0 || (m.y == 1.0 && (m.x == 1.0 + lt || (m.z < 0.2 && m.x == 1.0))))
+          col = m.y == 0.0 ? fogc(0.42) : m.z < 0.12 ? mix(uWin, uC1, 0.55) : uSub; // the blade in the subject color
+      } else if (m.y == 0.0 || m.x == 1.0) col = m.y == 0.0 ? fogc(0.34) : fogc(0.24); // a rock
+      if (col.x >= 0.0) c2 = fogged(col, m.w);
+    }
+  }
+  return c2;
 }
 vec3 saolaObjects(vec2 p, vec3 c, float yh, float cx, float t){
   float s0 = floor(uFwd / SLOT);
@@ -392,6 +504,8 @@ vec3 saolaObjects(vec2 p, vec3 c, float yh, float cx, float t){
       vec4 b = billboard(p, cx, yh, u, vo - uFwd, 0.7, 0.0, 5.0, 8.0);
       if (b.x < 0.0) continue;
       vec2 q = b.xy;
+      // The tree sways in the wind: the top moves up to 1 sprite px, the trunk stays.
+      q.x -= floor(wind(t, hh(key, 64.0, RP / SLOT * 4.0)) * 0.8 * q.y / 7.0 + 0.5);
       if (abs(q.x - 2.0) <= floor((8.0 - q.y) * 0.34) && q.y >= 1.0) c = fogged(uSub, vo - uFwd);
       else if (q.x == 2.0 && q.y < 1.0) c = fogged(uSec, vo - uFwd);
     }
@@ -415,7 +529,11 @@ vec3 saolaObjects(vec2 p, vec3 c, float yh, float cx, float t){
     float hgt = floor(mix(cap, jag, r) + 0.5);
     float mid = 3.0;
     bool on = abs(q.y - mid) <= hgt * 0.5 && mod(q.x, 2.0) < 1.0;
-    if (on) c = fogged(r > 0.5 ? uSec : uSub, rel);
+    // The lower half is the reflection on the water: every other row, paler, and it
+    // ripples (the rows shift by 1 px on a slow beat).
+    if (on && q.y < mid) on = mod(q.y + floor(t * 2.0), 2.0) < 1.0;
+    if (on) c = fogged(q.y < mid ? fogc(0.55) : (r > 0.5 ? uSec : uSub), rel);
+    else if (q.y == mid && q.x >= 0.0 && q.x < 9.0 && abs(q.y - mid) <= hgt * 0.5) c = fogged(fogc(0.3), rel); // the waterline
   }
   return c;
 }
@@ -425,13 +543,16 @@ vec3 world(vec2 p, float W, float H){
   // Each world has its own camera: Kumodesu looks down on a wide land (high horizon),
   // Murmel stands low in the lanes, saola floats on the river.
   float hz = uScene < 0.5 ? 0.6 : uScene < 1.5 ? 0.5 : 0.56;
-  float yh = floor(H * hz + 0.8 * sin(t * 6.2831853 / 8.0) + 0.5) + uLay[3].y; // the horizon (the steer lifts it a little)
+  // The horizon (the steer lifts it a little). Pass 9: no camera bob. A bob of under one art
+  // px made the whole floor jump 2 CSS px now and then, which read as a jitter; the things in
+  // the world bob instead.
+  float yh = floor(H * hz + 0.5) + uLay[3].y;
   YH = yh;
   float cx = floor(W * 0.5);
   PX = p;
   // When the track ahead turns, the hills and the sky pan the other way (a real turn).
   PAN = floor((uScene < 0.5 ? pathU(uFwd + 1.5) * 3.0 : bend(uFwd + 1.5)) * 6.0);
-  // The steer moves the camera to the side; a slow sway (16 s) and bob (8 s) keep it alive.
+  // The steer moves the camera to the side; a slow sway (16 s) keeps it alive.
   CAMX = uSteer.x * 0.3 + 0.18 * sin(t * 6.2831853 / 16.0);
   vec3 c;
   if (uScene < 0.5) { c = kumodesu(p, W, H, t, yh, cx); c = kumodesuObjects(p, c, yh, cx, t); }

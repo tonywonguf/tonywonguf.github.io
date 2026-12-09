@@ -34,10 +34,13 @@ export const FWD_SPEED = 2.5;
 export const forward = (travel) => mod(travel * FWD_SPEED, REPEAT);
 /** The travel time of the still frame (reduced motion). */
 export const STILL_TIME = 21;
-/** Frames per second: the world travels at 30; a tilt or lift draws at 40. */
+/**
+ * Frames per second when the page is slow (back-off level 1, see backoff): the world travels
+ * at 30 (20 on a phone); a tilt or lift draws at 40. At level 0 (pass 9) the worlds draw at
+ * the display rate: each browser frame, so the forward motion is smooth.
+ */
 export const FPS_TRAVEL = 30;
 export const FPS_MOVING = 40;
-/** On a phone the world travels at 20 frames per second (pixel-art pace), so the GPU keeps the page at 60. */
 export const FPS_PHONE = 20;
 
 
@@ -69,19 +72,22 @@ export function layerOffsets(
 export function advance(travel, dt, { visible = true, reduced = false } = {}) {
   if (reduced) return STILL_TIME;
   if (!visible) return travel;
-  return mod(travel + Math.max(0, Math.min(dt, 0.1)), LOOP);
+  // The real time that passed (pass 9: no step cap, so the speed is even). Only a gap of
+  // more than 1 s (a pause: the card was off screen or the tab was hidden) adds nothing.
+  return mod(travel + (dt > 1 ? 0 : Math.max(0, dt)), LOOP);
 }
 
 /**
- * True when a new frame is due: `since` ms after the last frame, at the rate for the state.
- * level is the back-off level (see backoff): 1 halves the travel rate, 2 stops the travel
- * (a still frame; a card that tilts or lifts still draws).
+ * True when a new frame is due: `since` ms after the last frame. level is the back-off level
+ * (see backoff): 0 draws each browser frame (the display rate), 1 draws the travel at
+ * FPS_TRAVEL (FPS_PHONE on a phone) and a tilt or lift at FPS_MOVING, 2 stops the travel
+ * (a still frame; a card that tilts or lifts still draws at FPS_MOVING).
  */
 export function frameDue(since, moving, phone = false, level = 0) {
+  if (level <= 0) return true;
   if (moving) return since >= 1000 / FPS_MOVING - 2;
   if (level >= 2) return false;
-  const fps = (phone ? FPS_PHONE : FPS_TRAVEL) / (level === 1 ? 2 : 1);
-  return since >= 1000 / fps - 2;
+  return since >= 1000 / (phone ? FPS_PHONE : FPS_TRAVEL) - 2;
 }
 
 /** The page frame time (ms, smoothed) above which the worlds go to half rate (level 1). */

@@ -163,13 +163,16 @@ test.describe("work cards and case studies (G4)", () => {
       await expect(d).toBeVisible();
       await opaque(d);
       await expect(d.getByRole("heading", { level: 2 })).toHaveText(work[id].title);
+      // Pass 9: a short case study; the full one opens from a disclosure.
+      await expect(d.locator(".case-sum")).toHaveText(work[id].oneLine);
+      await d.locator(".case-more summary").click();
       for (const h of ["Problem", "What I built", "How it works"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
       await expect(d.locator(".case-proof .proof-v")).toHaveText(work[id].proof.value);
       const src = d.locator(".case-src a");
       await expect(src).toHaveAttribute("href", work[id].proof.source.url);
       await expect(src).toContainText(work[id].proof.source.file);
       await expect(src).toContainText(work[id].proof.source.commit.slice(0, 7));
-      await expect(d.locator("ul").first().locator("li")).toHaveCount(work[id].how.length);
+      await expect(d.locator(".case-more ul").first().locator("li")).toHaveCount(work[id].how.length);
       if (work[id].repo) await expect(d.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", work[id].repo);
       await page.keyboard.press("Escape");
       await expect(d).toBeHidden({ timeout: 10000 });
@@ -216,7 +219,7 @@ test.describe("keyboard (G10)", () => {
   test("tab order and visible focus", async ({ page }) => {
     await page.goto("/");
     const order = [];
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 12; i++) {
       await page.keyboard.press("Tab");
       order.push(await page.evaluate(() => {
         const a = document.activeElement;
@@ -227,11 +230,10 @@ test.describe("keyboard (G10)", () => {
       }));
     }
     const names = order.map((s) => s.split("|")[0]);
-    // The temporary season switcher comes before the light and dark button.
-    expect(names[4]).toMatch(/^Season: /);
-    expect(names[5]).toMatch(/^Switch to (light|dark) mode$/);
-    expect([...names.slice(0, 4), ...names.slice(6, 10)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email"]);
-    expect(names.slice(10, 13)).toEqual(main.work.map((id) => work[id].title));
+    // Pass 9: no season switcher; the light and dark button follows the nav.
+    expect(names[4]).toMatch(/^Switch to (light|dark) mode$/);
+    expect([...names.slice(0, 4), ...names.slice(5, 9)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email"]);
+    expect(names.slice(9, 12)).toEqual(main.work.map((id) => work[id].title));
     expect(order.every((s) => s.endsWith("|true"))).toBe(true);
   });
   test("skip link moves to the work section", async ({ page }) => {
@@ -285,84 +287,30 @@ test.describe("modes and seasons (G7)", () => {
   });
 });
 
-// The temporary season switcher (site.json "seasonSwitcher": true).
-test.describe("season switcher (pass 5)", () => {
-  const surface = (page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim());
-  test("cycles auto, spring, summer, autumn, winter; each applies its palette and effect; the choice survives a reload", async ({ browser }) => {
+// Pass 9: the season switcher is off (site.json "seasonSwitcher": false). The season
+// follows the date; ?season= still wins (review and tests).
+test.describe("seasons: automatic, no switcher (pass 9)", () => {
+  test("no switch button; the date picks the season; a stored choice has no effect", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
     const page = await ctx.newPage();
     const errs = watchErrors(page);
     await page.clock.setFixedTime(new Date("2026-01-15T12:00:00"));
-    await page.goto("/?gl=1");
-    const pick = page.locator("[data-season-pick]");
-    await expect(pick).toBeVisible();
-    await expect(pick).toHaveAttribute("aria-label", "Season: auto (follows the date). Switch to spring");
+    await page.addInitScript(() => localStorage.setItem("season", "summer"));
+    await page.goto("/");
+    await expect(page.locator("[data-season-pick]")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
-    // It sits next to the light and dark button.
-    const [a, b] = [await pick.boundingBox(), await page.locator(".mode").boundingBox()];
-    expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(2);
-    expect(b.x - (a.x + a.width)).toBeLessThan(40);
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    for (const season of ["spring", "summer", "autumn", "winter"]) {
-      await pick.click();
-      await expect(page.locator("html")).toHaveAttribute("data-season", season);
-      await expect(pick).toHaveAttribute("data-choice", season);
-      await expect(pick).toHaveText(season);
-      expect(await surface(page)).toBe(palettes[season].dark.surface);
-      expect(await page.evaluate(() => localStorage.getItem("season"))).toBe(season);
-      // The seasonal effect layer runs with the new season.
-      await expect(page.locator("#fx.on")).toHaveCount(1);
-      await page.reload();
-      await expect(page.locator("html")).toHaveAttribute("data-season", season);
-      await expect(pick).toHaveAttribute("data-choice", season);
-      expect(await surface(page)).toBe(palettes[season].dark.surface);
-    }
-    // Back to auto: the stored choice is removed and the date decides again.
-    await pick.click();
-    await expect(pick).toHaveAttribute("data-choice", "auto");
-    await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
-    expect(await page.evaluate(() => localStorage.getItem("season"))).toBeNull();
+    const surface = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim());
+    expect(surface).toBe(palettes.winter.dark.surface);
+    await page.clock.setFixedTime(new Date("2026-07-04T12:00:00"));
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-season", "winter");
+    await expect(page.locator("html")).toHaveAttribute("data-season", "summer");
     expect(errs).toEqual([]);
     await ctx.close();
   });
-  test("keyboard: Enter and Space switch it; the name says the state", async ({ page }) => {
-    await page.clock.setFixedTime(new Date("2026-07-04T12:00:00"));
-    await page.goto("/");
-    const pick = page.getByRole("button", { name: /^Season: auto/ });
-    await pick.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("html")).toHaveAttribute("data-season", "spring");
-    await expect(page.getByRole("button", { name: "Season: spring. Switch to summer" })).toBeFocused();
-    await page.keyboard.press(" ");
-    await expect(page.locator("html")).toHaveAttribute("data-season", "summer");
-    // The mode does not change with the season.
-    const mode = await page.locator("html").getAttribute("data-mode");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
-  });
-  test("?season= shows in the button; a click replaces it, so a reload keeps the click", async ({ page }) => {
-    await page.goto("/?season=summer");
-    const pick = page.locator("[data-season-pick]");
-    await expect(pick).toHaveAttribute("data-choice", "summer");
-    await expect(pick).toHaveAttribute("aria-label", "Season: summer. Switch to autumn");
-    await pick.click();
+  test("?season= still picks the season", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-01-15T12:00:00"));
+    await page.goto("/?season=autumn");
     await expect(page.locator("html")).toHaveAttribute("data-season", "autumn");
-    expect(new URL(page.url()).searchParams.has("season")).toBe(false);
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-season", "autumn");
-  });
-  test("phone: icon only, the header does not overflow", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
-    const page = await ctx.newPage();
-    await page.goto("/");
-    const pick = page.locator("[data-season-pick]");
-    await expect(pick).toBeVisible();
-    const box = await pick.boundingBox();
-    expect(box.width).toBeLessThan(60);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-    await ctx.close();
   });
 });
 
@@ -624,6 +572,37 @@ test.describe("field (G2, G9)", () => {
     expect(a).toBe(b);
     await expect(page.locator(".card.gl")).toHaveCount(0);
     expect(urls.some((u) => /cards\./.test(u))).toBe(false);
+    // Pass 9: each card shows a still frame of its world (raw WebGL, no three.js): many
+    // colors, and the most common color of the art window is the card face.
+    await expect(page.locator(".card.drawn")).toHaveCount(3, { timeout: 10000 });
+    const read = () =>
+      page.evaluate(() => {
+        const face = getComputedStyle(document.documentElement).getPropertyValue("--card-face").trim();
+        return [...document.querySelectorAll(".card .plate-gl")].map((c) => {
+          const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          const counts = new Map();
+          // The art window: the middle of the plate (the canvas is 116% x 120% of it).
+          for (let y = Math.round(c.height * 0.38); y < c.height * 0.62; y += 2)
+            for (let x = Math.round(c.width * 0.2); x < c.width * 0.8; x += 2) {
+              const i = (y * c.width + x) * 4;
+              const k = "#" + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+              counts.set(k, (counts.get(k) ?? 0) + 1);
+            }
+          const top = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+          return { colors: counts.size, top, face, sum: d.reduce((a, v, i) => (i % 97 === 0 ? a + v : a), 0) };
+        });
+      });
+    const a1 = await read();
+    for (const r of a1) {
+      expect(r.colors).toBeGreaterThan(6);
+      expect(r.top).toBe(r.face);
+    }
+    // No loop: the frame does not change; a mode change draws the new colors.
+    await page.waitForTimeout(1200);
+    expect((await read()).map((r) => r.sum)).toEqual(a1.map((r) => r.sum));
+    await page.locator(".mode").click();
+    await expect.poll(async () => (await read())[0].top).not.toBe(a1[0].top);
+    for (const r of await read()) expect(r.top).toBe(r.face);
   });
 });
 
@@ -824,7 +803,7 @@ test.describe("koi pond, pass 7", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await ctx.close();
   });
-  test("the seasonal detail follows the season switcher", async ({ browser }) => {
+  test("the seasonal detail follows the season", async ({ browser }) => {
     // Reduced motion: one still frame, so only the season changes the pixels.
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "light" });
     const page = await ctx.newPage();
@@ -836,11 +815,13 @@ test.describe("koi pond, pass 7", () => {
     await page.waitForTimeout(400);
     const canvas = fig.locator(".koi-stage canvas");
     const shots = { spring: await canvas.evaluate((c) => c.toDataURL()) };
-    const pick = page.locator("[data-season-pick]");
+    // No switcher (pass 9): ?season= picks each season.
     for (const season of ["summer", "autumn", "winter"]) {
-      await pick.click();
+      await page.goto(`/?season=${season}`);
       await expect(page.locator("html")).toHaveAttribute("data-season", season);
-      await page.waitForTimeout(300);
+      await fig.scrollIntoViewIfNeeded();
+      await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
+      await page.waitForTimeout(400);
       shots[season] = await canvas.evaluate((c) => c.toDataURL());
     }
     expect(new Set(Object.values(shots)).size).toBe(4);
@@ -1085,6 +1066,40 @@ test.describe("card worlds (pass 8)", () => {
     expect(await level()).toBe(2);
   });
 
+  // Pass 9: the shadow of a lifted card is not cut off, by its canvas or by the page.
+  test("hover: the shadow of the lifted card is not clipped", async ({ page }) => {
+    await ready(page);
+    const plate = await page.locator(".card .plate").nth(1).boundingBox();
+    await page.mouse.move(plate.x + plate.width * 0.5, plate.y + plate.height * 0.6);
+    await expect.poll(() => page.evaluate(() => document.querySelector(".cards").worlds.cards[1].hover), { timeout: 5000 }).toBeGreaterThan(0.97);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const card = document.querySelectorAll(".card")[1];
+      const c = card.querySelector(".plate-gl");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      // The alpha on the 2 outer rows and columns of the canvas: the shadow must end inside.
+      let edge = 0;
+      for (let x = 0; x < c.width; x++) for (const y of [0, 1, c.height - 2, c.height - 1]) edge = Math.max(edge, d[(y * c.width + x) * 4 + 3]);
+      for (let y = 0; y < c.height; y++) for (const x of [0, 1, c.width - 2, c.width - 1]) edge = Math.max(edge, d[(y * c.width + x) * 4 + 3]);
+      // The shadow is there: alpha below the plate, in the middle.
+      const pr = card.querySelector(".plate").getBoundingClientRect();
+      const cr = c.getBoundingClientRect();
+      const sy = Math.round(((pr.bottom + 4 - cr.top) / cr.height) * c.height);
+      const below = d[(sy * c.width + Math.round(c.width / 2)) * 4 + 3];
+      // Nothing from outside the card paints over the shadow band under the plate.
+      const over = [];
+      for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9])
+        for (const dy of [2, 6, 10]) {
+          const el = document.elementFromPoint(pr.left + pr.width * fx, pr.bottom + dy);
+          if (el && !card.contains(el)) over.push(el.className || el.tagName);
+        }
+      return { edge, below, over };
+    });
+    expect(r.edge).toBeLessThan(3);
+    expect(r.below).toBeGreaterThan(20);
+    expect(r.over).toEqual([]);
+  });
+
   test("the loop has no seam: the world at LOOP seconds (unwrapped) is the world at 0", async ({ page }) => {
     await ready(page);
     for (let k = 0; k < 3; k++) {
@@ -1114,6 +1129,215 @@ test.describe("card worlds (pass 8)", () => {
       }, k);
       expect(same, `card ${k}`).toBe(true);
     }
+  });
+});
+
+// Pass 9: a click on a card dives into its world (src/scripts/dive.js, src/lib/dive.js).
+test.describe("card dive (pass 9)", () => {
+  const ready = async (page, url = "/?gl=1") => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(url);
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+  };
+  const state = (page) =>
+    page.evaluate(() => {
+      const w = document.querySelector(".cards").worlds;
+      const s = w.dive.state;
+      return { on: !!s.c, k: w.cards.indexOf(s.c), log: s.log.slice(), cols: s.cols, rows: s.rows, travel: w.cards.map((c) => c.travel) };
+    });
+  const id = main.work[1];
+
+  test("the card grows into its own live world, then Escape returns to the card", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__gl = [];
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (t, ...a) {
+        const r = orig.call(this, t, ...a);
+        if (r && /webgl/.test(t) && !window.__gl.some((e) => e.c === this)) window.__gl.push({ c: this, g: r });
+        return r;
+      };
+    });
+    await ready(page);
+    const from = await page.evaluate(() => { const w = document.querySelector(".cards").worlds; return w.dive.from(w.cards[1]); });
+    const t0 = (await state(page)).travel[1];
+    const btn = page.getByRole("button", { name: work[id].title, exact: true });
+    await btn.click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect(d).toBeVisible();
+    await expect(d).toHaveClass(/dive/);
+    // The first frame of the dive is the card's art window (2 CSS px per art pixel).
+    await expect.poll(async () => (await state(page)).log.length).toBeGreaterThan(0);
+    const s0 = await state(page);
+    expect(s0.k).toBe(1);
+    const a = s0.log[0];
+    expect(Math.abs(a.ax * 2 - from.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(a.ay * 2 - from.y)).toBeLessThanOrEqual(3);
+    expect(Math.abs(a.aw * 2 - from.w)).toBeLessThanOrEqual(3);
+    expect(Math.abs(a.ah * 2 - from.h)).toBeLessThanOrEqual(3);
+    // It grows to the full view.
+    await expect.poll(async () => { const s = await state(page); return s.log.at(-1); }, { timeout: 10000 }).toEqual({ ax: 0, ay: 0, aw: 720, ah: 450 });
+    const sizes = (await state(page)).log.map((r) => r.aw);
+    expect(sizes.some((w) => w > a.aw && w < 720)).toBe(true);
+    // The same world: the card's own uniforms, and the travel goes on from where the card
+    // was (no new scene; on a slow page the back-off may hold it still).
+    const s1 = await state(page);
+    expect(s1.travel[1]).toBeGreaterThanOrEqual(t0);
+    expect(s1.travel[1] - t0).toBeLessThan(20);
+    // The world is drawn in the dive canvas.
+    const lit = await page.evaluate((id) => {
+      const c = document.querySelector(`#case-${id} .dive-gl`);
+      const p = c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data;
+      return p[3];
+    }, id);
+    expect(lit).toBe(255);
+    // A window smaller than the view shows the world inside it and nothing outside it.
+    const part = await page.evaluate(({ id, from }) => {
+      const w = document.querySelector(".cards").worlds;
+      w.dive.set(from);
+      const c = document.querySelector(`#case-${id} .dive-gl`);
+      const x = c.getContext("2d");
+      const at = (px, py) => x.getImageData(Math.round(px / 2), Math.round(py / 2), 1, 1).data[3];
+      const r = { inside: at(from.x + from.w / 2, from.y + from.h / 2), corner: at(from.x + 4, from.y + 4), outside: at(from.x + from.w / 2, from.y + from.h + 40) };
+      w.dive.set({ x: 0, y: 0, w: innerWidth, h: innerHeight });
+      return r;
+    }, { id, from });
+    expect(part).toEqual({ inside: 255, corner: 255, outside: 0 });
+    // Still one shared WebGL context.
+    expect(await page.evaluate(() => window.__gl.filter((e) => !e.c.isConnected && !e.g.isContextLost()).length)).toBe(1);
+    // The short case study: what it is, the key number, the links.
+    await expect(d.getByRole("heading", { level: 2 })).toHaveText(work[id].title);
+    await expect(d.locator(".case-sum")).toHaveText(work[id].oneLine);
+    await expect(d.locator(".case-proof .proof-v")).toHaveText(work[id].proof.value);
+    await expect(d.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", work[id].repo);
+    const n = (await state(page)).log.length;
+    await page.keyboard.press("Escape");
+    // The reverse move: the window shrinks back to the card, then the dialog closes.
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect(btn).toBeFocused();
+    const back = await page.evaluate(() => document.querySelector(".cards").worlds.dive.state.log.slice());
+    expect(back.slice(n - 1).some((r) => r.aw < 720 && r.aw > a.aw)).toBe(true);
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+    // The cards draw again (the renderer is back at the card size).
+    const drawn = await page.evaluate(() => {
+      const c = document.querySelectorAll(".card .plate-gl")[1];
+      return c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3];
+    });
+    expect(drawn).toBe(255);
+  });
+
+  test("the back button, the close button and a click outside the panel return", async ({ page }) => {
+    await ready(page);
+    const btn = page.getByRole("button", { name: work[id].title, exact: true });
+    const d = page.locator(`dialog#case-${id}`);
+    const url = page.url();
+    await btn.click();
+    await expect(d).toBeVisible();
+    await page.goBack();
+    await expect(d).toBeHidden({ timeout: 10000 });
+    expect(page.url()).toBe(url);
+    await btn.click();
+    await expect(d).toBeVisible();
+    await page.waitForTimeout(600);
+    await d.getByRole("button", { name: `Close ${work[id].title}` }).click();
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await btn.click();
+    await expect(d).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.mouse.click(120, 450); // on the world, left of the panel
+    await expect(d).toBeHidden({ timeout: 10000 });
+    // No dive entry is left in the history.
+    expect(await page.evaluate(() => history.state?.dive ?? null)).toBe(null);
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+  });
+
+  test("after the dive the card draws the same frame as before", async ({ page }) => {
+    await ready(page);
+    // A fixed frame: the uniforms set by hand (as in the seam test), drawn raw.
+    const frame = () =>
+      page.evaluate(() => {
+        const { cards, render } = document.querySelector(".cards").worlds;
+        const c = cards[1];
+        const pu = c.plateMat.uniforms;
+        c.x = c.y = c.sy = c.hover = c.tx = c.ty = c.th = 0;
+        for (let i = 0; i < 12; i++) pu.uLay.value[i] = 0;
+        pu.uSteer.value[0] = pu.uSteer.value[1] = 0;
+        pu.uTime.value = 5;
+        pu.uFwd.value = 12.5;
+        render(c, true);
+        return Array.from(c.ctx.getImageData(0, 0, c.out.width, c.out.height).data.filter((_, i) => i % 8 === 0)).join(",");
+      });
+    const before = await frame();
+    const btn = page.getByRole("button", { name: work[id].title, exact: true });
+    await btn.click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect(d).toBeVisible();
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+    expect(await frame()).toBe(before);
+  });
+
+  test("keyboard: Enter dives, focus stays in the dive, Escape returns focus", async ({ page }) => {
+    await ready(page);
+    const btn = page.getByRole("button", { name: work[id].title, exact: true });
+    await btn.focus();
+    await page.keyboard.press("Enter");
+    const d = page.locator(`dialog#case-${id}`);
+    await expect(d).toBeVisible();
+    // The panel: close, the source link, Source on GitHub, the full case study.
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate((id) => document.getElementById(`case-${id}`).contains(document.activeElement), id)).toBe(true);
+    }
+    // The full case study opens from the keyboard too.
+    await d.locator(".case-more summary").focus();
+    await page.keyboard.press("Enter");
+    for (const h of ["Problem", "What I built", "How it works"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect(btn).toBeFocused();
+  });
+
+  test("reduced motion: a fade, no grow, and a still world", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await page.getByRole("button", { name: work[id].title, exact: true }).click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect(d).toBeVisible();
+    const s = await state(page);
+    expect(s.log[0]).toEqual({ ax: 0, ay: 0, aw: 720, ah: 450 });
+    expect(s.travel[1]).toBe(21);
+    const fade = await d.evaluate((e) => { const cs = getComputedStyle(e); return { p: cs.transitionProperty, t: cs.transitionDuration }; });
+    expect(fade.p).toContain("opacity");
+    expect(fade.t).toContain("0.2s");
+    await page.waitForTimeout(800);
+    expect((await state(page)).log.length).toBe(s.log.length); // a still frame: no redraw
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await ctx.close();
+  });
+
+  test("phone: the dive fills the screen and the panel sits at the bottom", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await page.locator(".card").nth(1).scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl").nth(1)).toHaveCount(1, { timeout: 15000 });
+    await page.getByRole("button", { name: work[id].title, exact: true }).tap();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect(d).toBeVisible();
+    await expect.poll(async () => (await state(page)).log.at(-1), { timeout: 10000 }).toEqual({ ax: 0, ay: 0, aw: 195, ah: 422 });
+    const box = await d.locator(".case-panel").boundingBox();
+    expect(box.y + box.height).toBeGreaterThan(800);
+    expect(box.width).toBeGreaterThan(360);
+    await page.goBack();
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await ctx.close();
   });
 });
 

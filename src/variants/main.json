@@ -9,9 +9,9 @@
     "murmel",
     "saola"
   ],
-  "hero": "yapper and engineer. Authenticity above all else.",
+  "hero": "yapper and engineer. authenticity above all else.",
   "about": [
     "I studied computer science and statistics at the University of Florida (B.S. 2026, minors in mathematics and electrical engineering). I write systems software and tools for coding agents in Rust, Go and C, and I publish the baselines, failure modes and trade-offs with the code. At UF, I was a teaching assistant for systems courses and automated grading for more than 600 students."
   ],
-  "subline": "Tony Wong, software engineer. Rust, Go and C. Each project shows its baseline and its trade-offs."
+  "subline": "Tony Wong, software engineer. Rust, Go and C."
 }

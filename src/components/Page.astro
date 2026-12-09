@@ -184,7 +184,9 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
   </dialog>
 
   {items.map((w: any) => (
-    <dialog id={`case-${w.id}`} class="sheet case" closedby="any" aria-labelledby={`case-h-${w.id}`}>
+    <dialog id={`case-${w.id}`} class="sheet case" closedby="any" aria-labelledby={`case-h-${w.id}`} data-case={w.id}>
+      <div class="dive-world" aria-hidden="true"><canvas class="dive-gl"></canvas></div>
+      <div class="case-panel">
       <div class="sheet-bar">
         <h2 id={`case-h-${w.id}`}>{w.title}</h2>
         <button type="button" class="x" commandfor={`case-${w.id}`} command="close" aria-label={`Close ${w.title}`}><Icon name="close" /></button>
@@ -195,22 +197,29 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         {w.proof.source?.url && (
           <p class="case-src">Source: <a href={w.proof.source.url}>{sourceLabel(w.proof.source)}</a></p>
         )}
-        <h3>Problem</h3>
-        <p>{w.problem}</p>
-        <h3>What I built</h3>
-        <p>{w.built}</p>
-        <h3>How it works</h3>
-        <ul>{w.how.map((t: string) => <li>{t}</li>)}</ul>
-        {w.depth?.length > 0 && (<>
-          <h3>Details</h3>
-          <ul>{w.depth.map((t: string) => <li>{t}</li>)}</ul>
-        </>)}
-        <p class="stack">{w.stack.join(", ")}</p>
-        {w.repo ? (
-          <a class="btn" href={w.repo}><Icon name="github" />Source on GitHub</a>
-        ) : (
-          <p class="muted">The source code is not public yet.</p>
-        )}
+        <div class="case-links">
+          {w.repo ? (
+            <a class="btn" href={w.repo}><Icon name="github" />Source on GitHub</a>
+          ) : (
+            <p class="muted">The source code is not public yet.</p>
+          )}
+          {w.demo && <a class="act" href={w.demo}><Icon name="external" />Demo</a>}
+        </div>
+        <details class="case-more">
+          <summary>The full case study</summary>
+          <h3>Problem</h3>
+          <p>{w.problem}</p>
+          <h3>What I built</h3>
+          <p>{w.built}</p>
+          <h3>How it works</h3>
+          <ul>{w.how.map((t: string) => <li>{t}</li>)}</ul>
+          {w.depth?.length > 0 && (<>
+            <h3>Details</h3>
+            <ul>{w.depth.map((t: string) => <li>{t}</li>)}</ul>
+          </>)}
+          <p class="stack">{w.stack.join(", ")}</p>
+        </details>
+      </div>
       </div>
     </dialog>
   ))}
