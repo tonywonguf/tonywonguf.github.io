@@ -181,7 +181,7 @@ test.describe("work cards and case studies (G4)", () => {
     await page.locator("#work").scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
   });
-  test("cosmos foil: coloured pixel shapes on the plate that change with the tilt", async ({ page }) => {
+  test("cosmos foil and world: coloured pixels on the plate that change with the tilt", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/?gl=1");
     await page.locator("#work").scrollIntoViewIfNeeded();
@@ -207,7 +207,7 @@ test.describe("work cards and case studies (G4)", () => {
     const b = await colours();
     const on = a.reduce((s, v) => s + v, 0) / a.length;
     expect(on).toBeGreaterThan(0.002);
-    expect(on).toBeLessThan(0.2); // minimal: the plate stays mostly plain
+    // Pass 8: the art window is a world, so the old cap (the plate stays mostly plain) is gone.
     expect(a.some((v, i) => v !== b[i])).toBe(true);
   });
 });
@@ -651,23 +651,26 @@ test.describe("cards: contrast in all 8 combinations (pass 6)", () => {
         });
         expect(vars).toEqual(cardColors(t));
         expect(cardFails(t, vars)).toEqual([]);
-        // The drawn pixels of the first card: the most common color of the window is the face.
-        const plate = await page.locator(".card .plate").first().boundingBox();
-        const shot = await page.screenshot({ clip: { x: plate.x - 24, y: plate.y - 24, width: plate.width + 48, height: plate.height + 48 } });
-        await info.attach(`cards-${season}-${mode}`, { body: shot, contentType: "image/png" });
-        const { data, info: im } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-        const px = (x, y) => { const i = (y * im.width + x) * 3; return rgbToHex([data[i], data[i + 1], data[i + 2]]); };
-        const page0 = px(4, 4);
-        const counts = new Map();
-        const x0 = Math.round(24 + plate.width * 0.1), x1 = Math.round(24 + plate.width * 0.9);
-        const y0 = Math.round(24 + plate.height * 0.3), y1 = Math.round(24 + plate.height * 0.7);
-        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const c = px(x, y); counts.set(c, (counts.get(c) ?? 0) + 1); }
-        const face = [...counts].sort((a, b) => b[1] - a[1])[0][0];
-        expect(contrast(face, page0)).toBeGreaterThanOrEqual(1.25);
-        // Subject marks: enough window pixels at 3:1 or more against the face.
-        let marks = 0, total = 0;
-        for (const [c, n] of counts) { total += n; if (contrast(c, face) >= 3) marks += n; }
-        expect(marks / total).toBeGreaterThan(0.03);
+        // The drawn pixels of each card (pass 8: all three worlds): the most common color of
+        // the window is the face, and enough marks have 3:1 or more against the face.
+        for (let k = 0; k < 3; k++) {
+          const plate = await page.locator(".card .plate").nth(k).boundingBox();
+          const shot = await page.screenshot({ clip: { x: plate.x - 24, y: plate.y - 24, width: plate.width + 48, height: plate.height + 48 } });
+          await info.attach(`cards-${season}-${mode}-${k}`, { body: shot, contentType: "image/png" });
+          const { data, info: im } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          const px = (x, y) => { const i = (y * im.width + x) * 3; return rgbToHex([data[i], data[i + 1], data[i + 2]]); };
+          const page0 = px(4, 4);
+          const counts = new Map();
+          const x0 = Math.round(24 + plate.width * 0.1), x1 = Math.round(24 + plate.width * 0.9);
+          const y0 = Math.round(24 + plate.height * 0.3), y1 = Math.round(24 + plate.height * 0.7);
+          for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const c = px(x, y); counts.set(c, (counts.get(c) ?? 0) + 1); }
+          const face = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+          expect(face).toBe(vars.face);
+          expect(contrast(face, page0)).toBeGreaterThanOrEqual(1.25);
+          let marks = 0, total = 0;
+          for (const [c, n] of counts) { total += n; if (contrast(c, face) >= 3) marks += n; }
+          expect(marks / total, `card ${k}`).toBeGreaterThan(0.03);
+        }
         expect(errs).toEqual([]);
         await ctx.close();
       });
@@ -966,6 +969,110 @@ test.describe("palette review page (G7)", () => {
     // The tokens on each card are the live set.
     const t = JSON.parse(await live.first().getAttribute("data-tokens"));
     expect(t).toEqual(palettes.winter.light);
+  });
+});
+
+test.describe("card worlds (pass 8)", () => {
+  const ready = async (page, url = "/?gl=1") => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(url);
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+  };
+  const pixels = (page, k = 0) =>
+    page.evaluate((k) => {
+      const c = document.querySelectorAll(".card .plate-gl")[k];
+      return Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 16 === 0)).join(",");
+    }, k);
+
+  test("one shared WebGL context draws all three cards", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__gl = [];
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (t, ...a) {
+        const r = orig.call(this, t, ...a);
+        if (r && /webgl/.test(t) && !window.__gl.some((e) => e.c === this)) window.__gl.push({ c: this, g: r });
+        return r;
+      };
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/?gl=1");
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await page.waitForTimeout(1500);
+    // The field and the pond draw on canvases in the page; the GPU check loses its context.
+    // What stays is the one off-page context that the three cards share.
+    const live = await page.evaluate(() => window.__gl.filter((e) => !e.c.isConnected && !e.g.isContextLost()).length);
+    expect(live).toBe(1);
+    // Each card draws into a 2D canvas (a copy), never into its own WebGL context.
+    const own = await page.evaluate(() => [...document.querySelectorAll(".card canvas")].filter((c) => window.__gl.some((e) => e.c === c)).length);
+    expect(own).toBe(0);
+  });
+
+  test("the worlds travel on screen, pause off screen, and each card has its own scene", async ({ page }) => {
+    await ready(page);
+    const travel = () => page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.travel));
+    const scenes = await page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.plateMat.uniforms.uScene.value));
+    expect(scenes).toEqual([0, 1, 2]);
+    const a = await travel();
+    const pa = await pixels(page);
+    await page.waitForTimeout(1000);
+    const b = await travel();
+    b.forEach((v, i) => expect(v - a[i]).toBeGreaterThan(0.5));
+    expect(await pixels(page)).not.toBe(pa);
+    // Off screen (the cards are near the top, so go to the end): no travel, no draw.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(400);
+    const c = await travel();
+    await page.waitForTimeout(1000);
+    expect(await travel()).toEqual(c);
+  });
+
+  test("reduced motion: one still frame that does not change", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    const t = await page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.travel));
+    expect(t).toEqual([21, 21, 21]);
+    // The first draws come while the page settles (fonts, size); wait for two equal reads.
+    let a = await pixels(page, 1);
+    await expect.poll(async () => { const b = await pixels(page, 1); const same = b === a; a = b; return same; }, { intervals: [700], timeout: 10000 }).toBe(true);
+    await page.waitForTimeout(1200);
+    expect(await pixels(page, 1)).toBe(a);
+    await ctx.close();
+  });
+
+  test("the loop has no seam: the world at LOOP seconds (unwrapped) is the world at 0", async ({ page }) => {
+    await ready(page);
+    for (let k = 0; k < 3; k++) {
+      const same = await page.evaluate(async (k) => {
+        const { cards, render } = document.querySelector(".cards").worlds;
+        const c = cards[k];
+        const pu = c.plateMat.uniforms;
+        const read = () => Array.from(c.ctx.getImageData(0, 0, c.out.width, c.out.height).data).join(",");
+        const speeds = [0.5, 1.5, 3, 6, 10, 14];
+        const at = (time, wrap) => {
+          c.x = c.y = c.sy = c.hover = 0;
+          for (let i = 0; i < 6; i++) {
+            pu.uLay.value[i * 2] = wrap ? 0 : (time * speeds[i]) % 1e9;
+            pu.uLay.value[i * 2 + 1] = 0;
+          }
+          pu.uSteer.value[0] = pu.uSteer.value[1] = 0;
+          pu.uTime.value = time;
+          // forward() wraps at 2048 (REPEAT); the unit tests show LOOP x FWD_SPEED is a multiple.
+          pu.uFwd.value = wrap ? 0 : 2048;
+          render(c, true);
+          return read();
+        };
+        at(0, true); // one draw first: the plate comes to rest (no tilt, no lift)
+        const zero = at(0, true);
+        const loop = at(4096, false); // offsets 2048, 6144, ... (multiples of 2048)
+        return zero === loop;
+      }, k);
+      expect(same, `card ${k}`).toBe(true);
+    }
   });
 });
 
