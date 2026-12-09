@@ -1339,6 +1339,141 @@ test.describe("card dive (pass 9)", () => {
     await expect(d).toBeHidden({ timeout: 10000 });
     await ctx.close();
   });
+
+  // Fix 2026-12-09 (Tony): a scroll during the dive made the return land off the card.
+  // The page is locked under the dive, and the return tracks the card each frame.
+  const trace = (page) => page.evaluate(() => document.querySelector(".cards").worlds.dive.state.trace.slice());
+  const cardRect = (page) => page.evaluate(() => { const w = document.querySelector(".cards").worlds; return w.dive.from(w.cards[1]); });
+  // No frame of a move jumps: each step is at most 4.5 times the mean speed of the move
+  // (the steepest part of the sheet curve is 4.2 times) for its frame time, plus 4 px.
+  const jumps = (frames, from, to, ms) => {
+    const D = Math.max(...["x", "y", "w", "h"].map((k) => Math.abs(to[k] - from[k])));
+    const bad = [];
+    for (let i = 1; i < frames.length; i++) {
+      const a = frames[i - 1], b = frames[i];
+      const step = Math.max(...["x", "y", "w", "h"].map((k) => Math.abs(b[k] - a[k])));
+      const limit = (4.5 * D * Math.max(16.7, b.t - a.t)) / ms + 4;
+      if (step > limit) bad.push({ i, step: Math.round(step), limit: Math.round(limit) });
+    }
+    return bad;
+  };
+  const lands = (last, card) => ["x", "y", "w", "h"].every((k) => Math.abs(last[k] - card[k]) <= 1);
+
+  test("a wheel scroll during the dive: the page stays, the return lands on the card", async ({ page }) => {
+    await ready(page);
+    const y0 = await page.evaluate(() => scrollY);
+    const cw = await page.evaluate(() => document.documentElement.clientWidth);
+    const btn = page.getByRole("button", { name: work[id].title, exact: true });
+    await btn.click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    // The lock moves nothing (the scrollbar gutter stays).
+    expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(cw);
+    await page.mouse.move(300, 450);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    // A scroll inside the long case study stays in the panel.
+    await d.locator(".case-more summary").click();
+    const body = d.locator(".case-body");
+    const bb = await body.boundingBox();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.mouse.wheel(0, 3000);
+    await expect.poll(() => body.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    const open = await trace(page);
+    const n = open.length;
+    await page.mouse.move(300, 450);
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+    const card = await cardRect(page);
+    const frames = (await trace(page)).slice(n - 1);
+    expect(frames.length).toBeGreaterThan(2);
+    expect(lands(frames.at(-1), card), JSON.stringify({ last: frames.at(-1), card })).toBe(true);
+    expect(jumps(frames, frames[0], card, 360)).toEqual([]);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    expect(await page.evaluate(() => document.documentElement.classList.contains("dive-open"))).toBe(false);
+  });
+
+  test("the card moves during the return: the world still lands on the card where it is now", async ({ page }) => {
+    await ready(page);
+    await page.getByRole("button", { name: work[id].title, exact: true }).click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    const before = await cardRect(page);
+    const n = (await trace(page)).length;
+    // Right after the return starts (the dialog gets "leaving"), the cards move 60 px, as a
+    // layout change or a resize would move them.
+    await page.evaluate((id) => {
+      const d = document.getElementById(`case-${id}`);
+      const mo = new MutationObserver(() => {
+        if (!d.classList.contains("leaving")) return;
+        mo.disconnect();
+        document.querySelector(".cards").style.translate = "60px 40px";
+      });
+      mo.observe(d, { attributes: true, attributeFilter: ["class"] });
+    }, id);
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+    const card = await cardRect(page);
+    expect(card.x - before.x).toBeCloseTo(60, 0);
+    const frames = (await trace(page)).slice(n);
+    expect(frames.length).toBeGreaterThan(1);
+    expect(lands(frames.at(-1), card), JSON.stringify({ last: frames.at(-1), card })).toBe(true);
+  });
+
+  test("a click during the return dives in again with no jump", async ({ page }) => {
+    await ready(page);
+    await page.getByRole("button", { name: work[id].title, exact: true }).click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    const n = (await trace(page)).length;
+    await page.mouse.move(200, 700);
+    await page.keyboard.press("Escape");
+    // Wait for the return to start, then click the world.
+    await expect.poll(async () => (await trace(page)).slice(n).some((f) => f.w < 1430), { timeout: 5000 }).toBe(true);
+    await page.mouse.click(200, 700);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    await page.waitForTimeout(600);
+    await expect(d).toBeVisible();
+    expect(await page.evaluate(() => history.state?.dive ?? null)).toBe(`case-${id}`);
+    const frames = (await trace(page)).slice(n - 1);
+    const full = { x: 0, y: 0, w: 1440, h: 900 };
+    expect(jumps(frames, full, await cardRect(page), 360)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+  });
+
+  test("phone: a touch scroll during the dive moves nothing, the return lands on the card", async ({ browser, browserName }) => {
+    test.skip(browserName !== "chromium", "CDP touch gestures");
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto("/?gl=1");
+    await page.locator(".card").nth(1).scrollIntoViewIfNeeded();
+    await expect(page.locator(".card.gl").nth(1)).toHaveCount(1, { timeout: 15000 });
+    const y0 = await page.evaluate(() => scrollY);
+    await page.getByRole("button", { name: work[id].title, exact: true }).tap();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(195);
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Input.synthesizeScrollGesture", { x: 195, y: 200, yDistance: -300, speed: 1500, gestureSourceType: "touch" });
+    await cdp.send("Input.synthesizeScrollGesture", { x: 195, y: 200, yDistance: 300, speed: 1500, gestureSourceType: "touch" });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    const n = (await trace(page)).length;
+    await page.goBack();
+    await expect(d).toBeHidden({ timeout: 10000 });
+    await expect.poll(async () => (await state(page)).on).toBe(false);
+    const card = await cardRect(page);
+    const frames = (await trace(page)).slice(n - 1);
+    expect(lands(frames.at(-1), card), JSON.stringify({ last: frames.at(-1), card })).toBe(true);
+    expect(jumps(frames, frames[0], card, 360)).toEqual([]);
+    expect(await page.evaluate(() => scrollY)).toBe(y0);
+    await ctx.close();
+  });
 });
 
 // Hotfix 2026-12-09: a fast touch fling on a phone must not make the snake field jitter.

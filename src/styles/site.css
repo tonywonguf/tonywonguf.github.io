@@ -885,6 +885,22 @@ h2 {
 }
 .dive .case-panel .case-body {
   font-size: var(--step--1);
+  /* A scroll inside the case study stays in the panel. */
+  overscroll-behavior: contain;
+}
+/* The page under an open dive does not scroll. The gutter of the scrollbar stays, so the
+   lock moves nothing. A touch on the world does not pan the page. */
+html {
+  scrollbar-gutter: stable;
+}
+html.dive-open {
+  overflow: hidden;
+}
+.sheet.case.dive {
+  overscroll-behavior: contain;
+}
+.dive .dive-world {
+  touch-action: none;
 }
 .dive .case-panel .case-sum {
   font-size: var(--step-0);

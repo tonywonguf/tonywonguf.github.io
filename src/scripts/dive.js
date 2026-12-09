@@ -4,19 +4,26 @@
 // button, the close button and a click outside the panel return with the reverse move.
 // With reduced motion the dive is a simple fade (CSS) over a still frame of the world.
 // Without this script (no GPU, software GPU, no JS) the case study stays a plain sheet.
-import { GROW_MS, SHRINK_MS, motion, easeOut, easeInOut } from "../lib/dive.js";
+// Fix 2026-12-09: the page under the dive does not scroll (a scroll lock on the root, with
+// a stable scrollbar gutter, so nothing shifts), the return tracks the card each frame, both
+// ways use the iOS sheet curve, and a click during the return dives in again from where the
+// window is (no jump).
+import { GROW_MS, SHRINK_MS, motion, easeSheet } from "../lib/dive.js";
 
 export function wireDive(api, { reduced = false } = {}) {
   const full = () => ({ x: 0, y: 0, w: innerWidth, h: innerHeight });
-  let open = null; // { c, d, closing }
+  let open = null; // { c, d, closing, timer }
   let ignorePop = false;
+  const root = document.documentElement;
 
   const finish = () => {
     if (!open) return;
     const o = open;
     open = null;
+    clearTimeout(o.timer);
     o.d.classList.remove("leaving");
     api.dive.end();
+    root.classList.remove("dive-open");
     // Closed another way (no reverse move): take our history entry back too.
     if (history.state?.dive === o.d.id) {
       ignorePop = true;
@@ -26,14 +33,27 @@ export function wireDive(api, { reduced = false } = {}) {
 
   const show = (c, d, cv) => {
     if (open) return;
-    open = { c, d, closing: false };
+    open = { c, d, closing: false, timer: 0 };
     const from = api.dive.from(c);
+    root.classList.add("dive-open");
     api.dive.begin(c, cv);
     d.showModal();
     // The back button closes the dive: one history entry, same address.
     history.pushState({ ...(history.state || {}), dive: d.id }, "");
     if (reduced) api.dive.set(full());
-    else api.dive.set(from, motion(from, full(), GROW_MS, easeOut, performance.now()));
+    else api.dive.set(from, motion(from, full, GROW_MS, easeSheet, performance.now()));
+  };
+
+  // A click during the return: dive in again from the window as it is now.
+  const reopen = () => {
+    const o = open;
+    if (!o || !o.closing || reduced) return;
+    o.closing = false;
+    clearTimeout(o.timer);
+    o.d.classList.remove("leaving");
+    history.pushState({ ...(history.state || {}), dive: o.d.id }, "");
+    const now = api.dive.state.rect || full();
+    api.dive.set(now, motion(now, full, GROW_MS, easeSheet, performance.now()));
   };
 
   const hide = ({ fromPop = false } = {}) => {
@@ -47,11 +67,19 @@ export function wireDive(api, { reduced = false } = {}) {
     if (reduced) return o.d.close(); // the CSS fade; the close event ends the dive
     o.d.classList.add("leaving");
     const now = api.dive.state.rect || full();
-    const m = motion(now, api.dive.from(o.c), SHRINK_MS, easeInOut, performance.now());
+    // The target is the card as it is at each frame (measured again every frame).
+    const m = motion(now, () => api.dive.from(o.c), SHRINK_MS, easeSheet, performance.now());
     m.done = () => o.d.open && o.d.close();
     api.dive.set(now, m);
-    // A hidden tab draws no frames: close anyway.
-    setTimeout(() => o.d.open && o.d.close(), SHRINK_MS + 400);
+    // The move ends at its first frame after SHRINK_MS, on the card, also on a slow page.
+    // A hidden tab draws no frames: there the timer lands on the card and closes.
+    const check = () => {
+      if (!o.d.open || !o.closing) return;
+      if (!document.hidden) return (o.timer = setTimeout(check, 400));
+      api.dive.set(api.dive.from(o.c));
+      o.d.close();
+    };
+    o.timer = setTimeout(check, SHRINK_MS + 400);
   };
 
   addEventListener("popstate", () => {
@@ -93,9 +121,12 @@ export function wireDive(api, { reduced = false } = {}) {
       e.preventDefault();
       hide();
     });
-    // A click on the world (outside the case study panel) returns.
+    // A click on the world (outside the case study panel) returns; a click during the
+    // return dives in again.
     d.addEventListener("click", (e) => {
-      if (!e.target.closest?.(".case-panel")) hide();
+      if (e.target.closest?.(".case-panel")) return;
+      if (open?.closing) reopen();
+      else hide();
     });
     // The pointer steers the camera a little, as the tilt does on the card.
     d.addEventListener("pointermove", (e) => {

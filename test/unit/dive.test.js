@@ -1,6 +1,6 @@
 // Pass 9: the geometry and the timing of the dive (src/lib/dive.js).
 import { describe, it, expect } from "vitest";
-import { ART, GROW_MS, SHRINK_MS, windowRect, easeOut, easeInOut, lerpRect, artRect, viewArt, motion } from "../../src/lib/dive.js";
+import { ART, GROW_MS, SHRINK_MS, windowRect, bezier, easeSheet, lerpRect, artRect, viewArt, motion } from "../../src/lib/dive.js";
 
 describe("windowRect", () => {
   it("maps the window box in plate units to CSS px on the canvas", () => {
@@ -19,29 +19,44 @@ describe("windowRect", () => {
 });
 
 describe("easing", () => {
-  it("starts at 0, ends at 1 and clamps", () => {
-    for (const e of [easeOut, easeInOut]) {
-      expect(e(0)).toBe(0);
-      expect(e(1)).toBe(1);
-      expect(e(-1)).toBe(0);
-      expect(e(2)).toBe(1);
+  it("the sheet curve starts at 0, ends at 1 and clamps", () => {
+    expect(easeSheet(0)).toBeCloseTo(0, 8);
+    expect(easeSheet(1)).toBeCloseTo(1, 8);
+    expect(easeSheet(-1)).toBeCloseTo(0, 8);
+    expect(easeSheet(2)).toBeCloseTo(1, 8);
+  });
+  it("bezier matches known points of CSS curves", () => {
+    const linear = bezier(0, 0, 1, 1);
+    for (const t of [0.1, 0.37, 0.5, 0.9]) expect(linear(t)).toBeCloseTo(t, 5);
+    // CSS ease (0.25, 0.1, 0.25, 1) at x = 0.5 is about 0.8024.
+    expect(bezier(0.25, 0.1, 0.25, 1)(0.5)).toBeCloseTo(0.8024, 3);
+    // ease-in-out (0.42, 0, 0.58, 1) is symmetric.
+    const io = bezier(0.42, 0, 0.58, 1);
+    expect(io(0.5)).toBeCloseTo(0.5, 5);
+    expect(io(0.2) + io(0.8)).toBeCloseTo(1, 5);
+  });
+  it("the sheet curve decelerates: fast start, soft landing", () => {
+    expect(easeSheet(0.1)).toBeGreaterThan(0.2);
+    expect(easeSheet(0.5)).toBeGreaterThan(0.85);
+    expect(easeSheet(0.9)).toBeGreaterThan(0.995);
+    expect(easeSheet(0.25)).toBeCloseTo(0.779, 3);
+  });
+  it("is monotonic, and the step per 1/60 of the move is bounded", () => {
+    let prev = 0;
+    for (let i = 1; i <= 120; i++) {
+      const v = easeSheet(i / 120);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      // The steepest part (near the start) moves at most 4.5 times the mean speed.
+      expect(v - prev).toBeLessThanOrEqual(4.5 / 120);
+      prev = v;
     }
   });
-  it("ease out is fast at the start; ease in and out is symmetric", () => {
-    expect(easeOut(0.5)).toBeCloseTo(0.875, 6);
-    expect(easeInOut(0.25)).toBeCloseTo(0.0625, 6);
-    expect(easeInOut(0.5)).toBeCloseTo(0.5, 6);
-    expect(easeInOut(0.75)).toBeCloseTo(0.9375, 6);
-  });
-  it("both are monotonic", () => {
-    for (const e of [easeOut, easeInOut]) {
-      let prev = -1;
-      for (let i = 0; i <= 100; i++) {
-        const v = e(i / 100);
-        expect(v).toBeGreaterThanOrEqual(prev);
-        prev = v;
-      }
-    }
+  it("solves x first: a curve with a slow x gives the y at that x", () => {
+    // x(s) = s^3 shape (x1 = x2 = 0 is not that; use a known asymmetric curve): at t = 0.5,
+    // ease-in (0.42, 0, 1, 1) is about 0.3155.
+    expect(bezier(0.42, 0, 1, 1)(0.5)).toBeCloseTo(0.3155, 3);
+    // ease-out (0, 0, 0.58, 1) at 0.5 is about 0.6845.
+    expect(bezier(0, 0, 0.58, 1)(0.5)).toBeCloseTo(0.6845, 3);
   });
 });
 
@@ -63,12 +78,19 @@ describe("lerpRect and motion", () => {
     expect(m.at(5000).done).toBe(true);
   });
   it("a motion of 0 ms is done at once at b", () => {
-    expect(motion(a, b, 0, easeOut, 0).at(0)).toEqual({ rect: b, done: true });
+    expect(motion(a, b, 0, easeSheet, 0).at(0)).toEqual({ rect: b, done: true });
   });
-  it("the grow is longer than the return, and both are short", () => {
-    expect(GROW_MS).toBeGreaterThan(SHRINK_MS);
-    expect(GROW_MS).toBeLessThanOrEqual(600);
-    expect(SHRINK_MS).toBeGreaterThanOrEqual(200);
+  it("a target function is read again at each frame (the card moved)", () => {
+    let target = { x: 0, y: 0, w: 100, h: 100 };
+    const m = motion(a, () => target, 400, (t) => t, 0);
+    expect(m.at(400).rect).toEqual(target);
+    target = { x: 50, y: 300, w: 100, h: 100 };
+    expect(m.at(400).rect).toEqual(target);
+    expect(m.at(200).rect).toEqual(lerpRect(a, target, 0.5));
+  });
+  it("the grow takes 420 ms and the return 360 ms", () => {
+    expect(GROW_MS).toBe(420);
+    expect(SHRINK_MS).toBe(360);
   });
 });
 
