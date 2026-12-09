@@ -499,8 +499,8 @@ describe("season switcher (temporary)", () => {
     // The mode is not changed by the season.
     expect(run(on, jan, "", { season: "spring", mode: "light" }).mode).toBe("light");
   });
-  it("the flag is on in site.json, and the README documents it", () => {
-    expect(site.seasonSwitcher).toBe(true);
+  it("the flag is off in site.json (pass 9: seasons are automatic), and the README documents it", () => {
+    expect(site.seasonSwitcher).toBe(false);
     const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
     expect(readme).toContain('"seasonSwitcher"');
   });

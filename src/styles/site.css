@@ -430,6 +430,7 @@ h2 {
 }
 .card {
   position: relative;
+  z-index: 0;
   /* Plate, title, summary and proof sit on shared rows, so they line up across cards. */
   display: grid;
   grid-row: span 4;
@@ -471,7 +472,8 @@ h2 {
 .plate-gl.lowres {
   image-rendering: pixelated;
 }
-.card.gl .plate {
+.card.gl .plate,
+.card.drawn .plate {
   background: transparent;
   border-color: transparent;
 }
@@ -484,6 +486,11 @@ h2 {
 }
 .card.drawn .dots {
   opacity: 0;
+}
+/* A lifted card and its shadow sit above the cards and text around it (pass 9). */
+.card:hover,
+.card:focus-within {
+  z-index: 1;
 }
 .card:not(.gl):hover .plate {
   transform: translateY(-3px);
@@ -823,6 +830,105 @@ h2 {
   height: auto;
   max-height: calc(100dvh - 3rem);
 }
+/* Pass 9: the dive. With scripts, a case study opens as a dive into the card's world: the
+   world fills the view (dive.js grows it out of the card), and the case study sits over it
+   in a panel. Without scripts the sheet above stays. */
+.sheet.case.dive {
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.sheet.case.dive[open] {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+}
+.sheet.case.dive::backdrop {
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+  backdrop-filter: none;
+}
+.dive-world {
+  display: none;
+}
+.dive .dive-world {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.dive-gl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.dive .case-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(28rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  color: var(--content);
+  overflow: hidden;
+}
+.dive .case-panel .case-body {
+  font-size: var(--step--1);
+}
+.dive .case-panel .case-sum {
+  font-size: var(--step-0);
+}
+/* The panel comes in after the world has grown, and leaves first on the way back. */
+.dive[open] .case-panel {
+  animation: dive-panel 260ms var(--ease-out) 200ms both;
+}
+.dive.leaving .case-panel {
+  opacity: 0;
+  transition: opacity 140ms var(--ease-out);
+}
+@keyframes dive-panel {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 640px) {
+  .sheet.case.dive[open] {
+    align-items: end;
+    justify-items: stretch;
+  }
+  .dive .case-panel {
+    width: auto;
+    max-height: 58dvh;
+    margin: 0.5rem;
+  }
+}
+.case-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.case-more summary {
+  cursor: pointer;
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+.case-more summary:hover {
+  text-decoration: underline;
+}
 .case-body {
   overflow-y: auto;
   padding: var(--space-3) var(--space-3) var(--space-4);
@@ -945,6 +1051,26 @@ h2 {
   }
   .card:not(.gl):hover .plate {
     transform: none;
+  }
+  /* The dive is a simple fade over a still frame (no grow). */
+  .sheet.case.dive {
+    opacity: 0;
+    transition-property: opacity, overlay, display;
+    transition-duration: 200ms !important;
+    transition-behavior: allow-discrete;
+  }
+  .sheet.case.dive[open] {
+    opacity: 1;
+  }
+  .dive[open] .case-panel {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .sheet.case.dive[open] {
+      opacity: 0;
+    }
   }
 }
 

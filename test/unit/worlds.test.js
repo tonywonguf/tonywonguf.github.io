@@ -117,9 +117,11 @@ describe("advance", () => {
       STILL_TIME,
     );
   });
-  it("cuts a long gap to 0.1 s and ignores a negative dt", () => {
-    expect(advance(5, 3)).toBeCloseTo(5.1, 9);
-    expect(advance(5, 0.1)).toBeCloseTo(5.1, 9);
+  it("adds the real time up to 1 s (no step cap); a longer gap is a pause; a negative dt adds nothing", () => {
+    expect(advance(5, 0.25)).toBeCloseTo(5.25, 9);
+    expect(advance(5, 1)).toBeCloseTo(6, 9);
+    expect(advance(5, 1.001)).toBe(5);
+    expect(advance(5, 3)).toBe(5);
     expect(advance(5, -1)).toBe(5);
   });
   it("wraps at LOOP, so the travel never grows", () => {
@@ -129,37 +131,32 @@ describe("advance", () => {
 });
 
 describe("frameDue", () => {
-  it("draws at 30 fps for the travel and 40 fps while a card moves", () => {
+  it("level 0 draws each browser frame (the display rate), on desktop and phone", () => {
+    for (const phone of [false, true])
+      for (const moving of [false, true]) {
+        expect(frameDue(0, moving, phone, 0)).toBe(true);
+        expect(frameDue(1, moving, phone)).toBe(true);
+        expect(frameDue(16.7, moving, phone, 0)).toBe(true);
+      }
+  });
+  it("level 1 draws the travel at 30 fps (20 on a phone) and a moving card at 40", () => {
     expect(FPS_TRAVEL).toBe(30);
     expect(FPS_MOVING).toBe(40);
-    expect(frameDue(1000 / 30 - 2, false)).toBe(true);
-    expect(frameDue(1000 / 30 - 2.5, false)).toBe(false);
-    expect(frameDue(1000 / 40 - 2, true)).toBe(true);
-    expect(frameDue(1000 / 40 - 2.5, true)).toBe(false);
-    expect(frameDue(28, true)).toBe(true);
-    expect(frameDue(28, false)).toBe(false);
-  });
-  it("draws the travel at 20 fps on a phone; a moving card still draws at 40", () => {
     expect(FPS_PHONE).toBe(20);
-    expect(frameDue(1000 / 20 - 2, false, true)).toBe(true);
-    expect(frameDue(1000 / 20 - 2.5, false, true)).toBe(false);
-    expect(frameDue(40, false, true)).toBe(false);
-    expect(frameDue(40, false, false)).toBe(true);
-    expect(frameDue(1000 / 40 - 2, true, true)).toBe(true);
+    expect(frameDue(1000 / 30 - 2, false, false, 1)).toBe(true);
+    expect(frameDue(1000 / 30 - 2.5, false, false, 1)).toBe(false);
+    expect(frameDue(1000 / 20 - 2, false, true, 1)).toBe(true);
+    expect(frameDue(1000 / 20 - 2.5, false, true, 1)).toBe(false);
+    expect(frameDue(40, false, true, 1)).toBe(false);
+    expect(frameDue(40, false, false, 1)).toBe(true);
+    expect(frameDue(1000 / 40 - 2, true, true, 1)).toBe(true);
+    expect(frameDue(1000 / 40 - 2.5, true, false, 1)).toBe(false);
   });
-  it("halves the travel rate at back-off level 1 and stops the travel at level 2", () => {
-    expect(frameDue(1000 / 15 - 2, false, false, 1)).toBe(true);
-    expect(frameDue(1000 / 15 - 2.5, false, false, 1)).toBe(false);
-    expect(frameDue(1000 / 30 - 2, false, false, 1)).toBe(false);
-    expect(frameDue(1000 / 10 - 2, false, true, 1)).toBe(true);
-    expect(frameDue(1000 / 10 - 2.5, false, true, 1)).toBe(false);
+  it("level 2 stops the travel; a card that tilts or lifts still draws at 40 fps", () => {
     expect(frameDue(1e9, false, false, 2)).toBe(false);
     expect(frameDue(1e9, false, true, 2)).toBe(false);
-    // a card that tilts or lifts still draws at 40 fps at every level
     expect(frameDue(1000 / 40 - 2, true, false, 2)).toBe(true);
     expect(frameDue(1000 / 40 - 2.5, true, false, 2)).toBe(false);
-    expect(frameDue(1000 / 40 - 2, true, true, 1)).toBe(true);
-    expect(frameDue(1000 / 30 - 2, false, false, 0)).toBe(true);
   });
 });
 
@@ -267,5 +264,13 @@ describe("forward", () => {
       expect(forward(t)).toBeGreaterThanOrEqual(0);
       expect(forward(t)).toBeLessThan(REPEAT);
     }
+  });
+});
+
+describe("frameDue default device (pass 9)", () => {
+  it("is a desktop when the caller does not say: level 1 travels at FPS_TRAVEL, not FPS_PHONE", () => {
+    const since = 1000 / FPS_TRAVEL;
+    expect(frameDue(since, false, undefined, 1)).toBe(true);
+    expect(frameDue(since, false, true, 1)).toBe(false);
   });
 });
