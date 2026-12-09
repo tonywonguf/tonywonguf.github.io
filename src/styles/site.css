@@ -467,6 +467,10 @@ h2 {
   opacity: 0;
   transition: opacity 500ms var(--ease-out);
 }
+/* Phones draw the canvas at 1 device px per CSS px (cards.js): scale up with crisp pixels. */
+.plate-gl.lowres {
+  image-rendering: pixelated;
+}
 .card.gl .plate {
   background: transparent;
   border-color: transparent;

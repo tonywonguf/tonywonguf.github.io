@@ -9,7 +9,6 @@ import {
   PerspectiveCamera,
   Group,
   Mesh,
-  Points,
   LineLoop,
   BufferGeometry,
   Float32BufferAttribute,
@@ -26,10 +25,12 @@ import {
   LinearSRGBColorSpace,
   CanvasTexture,
   NearestFilter,
+  WebGLRenderTarget,
+  OrthographicCamera,
 } from "three";
-import { visualPoints, PLATE_H, TONE_LO, TONE_HI, CARD_POINTS, POINT_SIZE } from "../lib/visuals.js";
-
-const N_POINTS = CARD_POINTS;
+import { PLATE_H } from "../lib/visuals.js";
+import { sceneOf, layerOffsets, advance, frameDue, worldBox, worldSize, forward, STILL_TIME, LAYERS } from "../lib/worlds.js";
+import { WORLD_UNIFORMS, WORLD_GLSL } from "./world-glsl.js";
 const FOV = 28;
 const EXTRA_W = 1.16; // canvas size relative to the plate (see .plate-gl in CSS)
 const EXTRA_H = 1.2;
@@ -57,35 +58,29 @@ const plateVS = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = p
 //    a solid outer and inner line in the frame colour, and a small gem in each corner.
 // 2. Title band and footer band: strips one step from the face; the text comes from a canvas
 //    texture (uLabel).
-// 3. Art window: the card face with a faint dithered moon (deepest parallax) and two quiet
-//    foil sheets of small pixel shapes that move 0 and 2.5 CSS px with the tilt. The tilt
-//    angle picks one palette colour per shape.
+// 3. Art window (pass 8): an endless pixel world of the project (world-glsl.js), with
+//    parallax layers at 6 depths, a sky and particles. Tilt and scroll steer the camera.
 // 4. Holo sheen: a soft band across the card that moves with the tilt.
 // All card colors come from cardcolors.js (pass 6 contrast gates).
 // 5. Sparkles: 4-point stars that light up at their own tilt angle.
-// The particles (Points) float above the window.
-const plateFS = `uniform vec3 uBase; uniform vec3 uGlareColor; uniform vec2 uGlare; uniform vec2 uTilt; uniform float uHover;
-uniform vec2 uHalf; uniform float uR; uniform float uUnit; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2;
-uniform vec3 uWin; uniform vec3 uBand; uniform vec3 uFrame; uniform vec3 uText; uniform vec3 uMuted; uniform sampler2D uLabel; uniform vec4 uBands; varying vec2 vP;
-float h21(vec2 p, float s){ p = fract(p * vec2(0.1031, 0.1030) + s); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+const HELPERS = `float h21(vec2 p, float s){ p = fract(p * vec2(0.1031, 0.1030) + s); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float b2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 // 4 x 4 ordered dither, (k + 0.5) / 16: a level of 0 lights no pixel.
 float bayer4(vec2 a){ return b2(0.5 * a) * 0.25 + b2(a) + 0.03125; }
-vec3 holo(float x){ x = fract(x) * 3.0; return x < 1.0 ? mix(uC0, uC1, x) : x < 2.0 ? mix(uC1, uC2, x - 1.0) : mix(uC2, uC0, x - 2.0); }
-// One sheet: cells of 5 x 5 art pixels; about one cell in thirty has a shape (pass 6: quieter).
-// Returns (lit, shape hash, sparkle).
-vec3 sheet(vec2 px, float k){
-  vec2 cell = floor(px / 10.0);
-  float h = h21(cell, k * 0.37 + 0.11);
-  if (h > 0.034) return vec3(0.0);
-  vec2 q = abs(floor(mod(px, 10.0) / 2.0) - 2.0);
-  float g = fract(h * 71.3);
-  float lit = g < 0.45 ? float(q.x + q.y < 0.5)
-    : g < 0.8 ? float(q.x + q.y < 1.5 && min(q.x, q.y) < 0.5)
-    : float(q.x == q.y && q.x < 1.5);
-  float sp = h < 0.008 && k > 0.5 ? smoothstep(0.8, 1.0, 0.5 + 0.5 * sin(h * 900.0 + uTilt.x * 7.0 + uTilt.y * 5.0)) : 0.0;
-  return vec3(lit, h, sp);
-}
+`;
+// The world pass: one fragment per art pixel into a small target (W x H art px). The plate
+// then reads one texel per art pixel, so the world costs 1/16 of a per-screen-pixel shader
+// at DPR 2 (the 60 fps gate on a slow phone).
+const worldVS = `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const worldFS = `${WORLD_UNIFORMS}
+uniform vec3 uGlareColor; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uWin; uniform vec2 uSize;
+${HELPERS}${WORLD_GLSL}
+void main(){ gl_FragColor = vec4(world(floor(gl_FragCoord.xy), uSize.x, uSize.y), 1.0); }`;
+const plateFS = `uniform vec3 uBase; uniform vec3 uGlareColor; uniform vec2 uGlare; uniform vec2 uTilt; uniform float uHover;
+uniform vec2 uHalf; uniform float uR; uniform float uUnit; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2;
+uniform vec3 uWin; uniform vec3 uBand; uniform vec3 uFrame; uniform vec3 uText; uniform vec3 uMuted; uniform sampler2D uLabel; uniform vec4 uBands; varying vec2 vP;
+uniform vec4 uWorld; uniform sampler2D uWorldTex; uniform vec2 uSize;
+${HELPERS}vec3 holo(float x){ x = fract(x) * 3.0; return x < 1.0 ? mix(uC0, uC1, x) : x < 2.0 ? mix(uC1, uC2, x - 1.0) : mix(uC2, uC0, x - 2.0); }
 // A 4-point star with arms of a art px at art pixel c.
 float star(vec2 p, vec2 c, float a){ vec2 d = abs(p - c); return float((d.x < 0.5 && d.y <= a) || (d.y < 0.5 && d.x <= a)); }
 void main(){
@@ -115,22 +110,9 @@ void main(){
     float e = vP.y > uBands.y ? vP.y - uBands.y : uBands.z - vP.y;
     if (e < P && mod(ap.x, 2.0) < 1.0) c = mix(uBand, uC2, 0.55);
   } else {
-    c = uWin;
-    // The moon: a dithered disc behind the picture, with the deepest parallax.
-    vec2 mc = vec2(0.46, 0.04) - uTilt * vec2(1.0, -1.0) * 8.0 * uUnit;
-    float ml = (1.0 - smoothstep(0.15, 1.0, length(vP - mc) / 0.32)) * (0.1 + 0.08 * uHover);
-    if (t < ml) c = mix(c, uC0, 0.12);
-    vec2 px = vP / uUnit;
-    for (int i = 0; i < 2; i++) {
-      float k = float(i);
-      vec3 f = sheet(px + uTilt * vec2(-1.0, 1.0) * 2.5 * k, k);
-      if (f.x < 0.5) continue;
-      float a = fract(f.y * 13.7 + 0.6 * (uTilt.x * cos(f.y * 40.0) + uTilt.y * sin(f.y * 40.0)));
-      vec3 col = a < 0.34 ? uC0 : a < 0.67 ? uC1 : uC2;
-      float w = (0.12 + 0.05 * k) * (1.0 + 1.2 * uHover) + band * 0.12;
-      c = mix(c, col, min(0.4, w));
-      c = mix(c, uGlareColor, f.z * 0.6);
-    }
+    // The art window: the world of the card, in art pixels from the left bottom corner.
+    vec2 wp = floor((vP - uWorld.xy) / P);
+    c = texture2D(uWorldTex, (wp + 0.5) / uSize).rgb;
   }
   // The holo sheen: a soft band of palette colours across the card (no dither pixels).
   // Not on the title and footer bands, so their text stays clean.
@@ -161,23 +143,6 @@ void main(){
   float a = (1.0 - smoothstep(-0.02, 0.06 + 0.08 * uHover, sd)) * (0.18 + 0.3 * uHover) * uStrength;
   gl_FragColor = vec4(uInk * a, a);
 }`;
-const pointVS = `attribute vec3 aFrom; attribute float aSeed; attribute float aW; varying float vW; uniform float uTime; uniform float uReveal; uniform float uSize; uniform float uHover;
-void main(){
-  float t = clamp(uReveal * 1.6 - aSeed * 0.6, 0.0, 1.0); t = 1.0 - pow(1.0 - t, 3.0);
-  vec3 p = mix(aFrom, position, t);
-  p.xy += vec2(sin(uTime * 0.7 + aSeed * 31.0), cos(uTime * 0.6 + aSeed * 17.0)) * 0.006 * (1.0 - uHover * 0.6);
-  p.z += uHover * position.z * 0.45;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uSize * (0.7 + 0.5 * aW) * (0.9 + 0.2 * fract(aSeed * 7.0));
-  vW = aW;
-}`;
-// Lit points (w = 1) are full subject colour; quiet points are a little smaller and fainter. A weight in
-// [TONE_LO, TONE_HI] (visuals.js) is the second colour, at full strength. Square points:
-// pixel art.
-const pointFS = `uniform vec3 uColor; uniform vec3 uColor2; varying float vW; void main(){
-  bool tone = vW >= ${TONE_LO.toFixed(2)} && vW <= ${TONE_HI.toFixed(2)};
-  float a = tone ? 1.0 : 0.55 + 0.45 * vW; gl_FragColor = vec4((tone ? uColor2 : uColor) * a, a); }`;
-
 const css = (name) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -195,11 +160,14 @@ export function start(cardEls, { reduced = false } = {}) {
   } catch {
     return null;
   }
-  const dpr = Math.min(2, devicePixelRatio || 1);
+  const coarse = matchMedia("(pointer: coarse)").matches || innerWidth < 832;
+  // A phone draws the cards at 1 device px per CSS px: the art is 2 CSS px per art pixel and
+  // the text is 1 texel per CSS px, so nothing is lost, and the GPU does 1/4 of the work
+  // (the 60 fps gate). The canvas scales up with crisp pixels (.plate-gl.lowres in CSS).
+  const dpr = coarse ? 1 : Math.min(2, devicePixelRatio || 1);
   renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = LinearSRGBColorSpace;
-  const coarse = matchMedia("(pointer: coarse)").matches || innerWidth < 832;
 
   const camera = new PerspectiveCamera(
     FOV,
@@ -224,10 +192,14 @@ export function start(cardEls, { reduced = false } = {}) {
     new Float32BufferAttribute(edgePts.flat(), 3),
   );
 
+  const quadGeo = new PlaneGeometry(2, 2);
+  const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
   const cards = [...cardEls].map((el, i) => {
     const kind = el.dataset.kind;
     const seed = Number(el.dataset.seed) || i + 1;
     const out = el.querySelector(".plate-gl");
+    out.classList.toggle("lowres", dpr < (devicePixelRatio || 1));
     const ctx = out.getContext("2d");
     const scene = new Scene();
     const group = new Group();
@@ -274,10 +246,38 @@ export function start(cardEls, { reduced = false } = {}) {
         uLabel: { value: null },
         // Frame width, bottom of the title band, top of the footer band (plate units).
         uBands: { value: [0.05, 0.4, -0.45, 0] },
+        // Pass 8: the world in the art window (world-glsl.js).
+        uScene: { value: sceneOf(kind) },
+        uTime: { value: 0 },
+        uWorld: { value: [-0.95, -0.45, 0.95, 0.4] },
+        uSub: { value: new Color() },
+        uSec: { value: new Color() },
+        uLay: { value: new Float32Array(LAYERS * 2) },
+        uSteer: { value: [0, 0] },
+        uFwd: { value: 0 },
+        uSize: { value: [1, 1] },
+        uWorldTex: { value: null },
       },
       vertexShader: plateVS,
       fragmentShader: plateFS,
     });
+    // The world pass shares the uniform objects of the plate (one place to set them).
+    const pu0 = plateMat.uniforms;
+    const rt = new WebGLRenderTarget(1, 1, { magFilter: NearestFilter, minFilter: NearestFilter, depthBuffer: false });
+    pu0.uWorldTex.value = rt.texture;
+    const worldMat = new ShaderMaterial({
+      uniforms: Object.fromEntries(
+        ["uScene", "uTime", "uWorld", "uSub", "uSec", "uLay", "uSteer", "uFwd", "uSize", "uGlareColor", "uC0", "uC1", "uWin"].map((k) => [k, pu0[k]]),
+      ),
+      vertexShader: worldVS,
+      fragmentShader: worldFS,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const worldScene = new Scene();
+    const quad = new Mesh(quadGeo, worldMat);
+    quad.frustumCulled = false;
+    worldScene.add(quad);
     const labelCanvas = document.createElement("canvas");
     const label = new CanvasTexture(labelCanvas);
     label.magFilter = NearestFilter;
@@ -287,42 +287,6 @@ export function start(cardEls, { reduced = false } = {}) {
     group.add(new Mesh(plateGeo, plateMat));
     const edgeMat = new LineBasicMaterial({ color: new Color() });
     group.add(new LineLoop(edgeGeo, edgeMat));
-
-    const pts = visualPoints(kind, N_POINTS, seed);
-    const pos = new Float32Array(N_POINTS * 3);
-    const from = new Float32Array(N_POINTS * 3);
-    const seeds = new Float32Array(N_POINTS);
-    const weights = new Float32Array(N_POINTS);
-    pts.forEach(([x, y, z, w], j) => {
-      pos.set([x, y, z], j * 3);
-      weights[j] = w;
-      const a = (j * 2.399963) % (Math.PI * 2);
-      const r = 0.9 + ((j * 0.618034) % 1) * 0.5;
-      from.set(
-        [Math.cos(a) * r * 0.6, Math.sin(a) * r * PLATE_H * 0.6, 0.3],
-        j * 3,
-      );
-      seeds[j] = (j * 0.754877) % 1;
-    });
-    const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-    g.setAttribute("aFrom", new Float32BufferAttribute(from, 3));
-    g.setAttribute("aSeed", new Float32BufferAttribute(seeds, 1));
-    g.setAttribute("aW", new Float32BufferAttribute(weights, 1));
-    const pointMat = new ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uReveal: { value: reduced ? 1 : 0 },
-        uSize: { value: POINT_SIZE * dpr },
-        uHover: { value: 0 },
-        uColor: { value: new Color() },
-        uColor2: { value: new Color() },
-      },
-      vertexShader: pointVS,
-      fragmentShader: pointFS,
-      ...premul,
-    });
-    group.add(new Points(g, pointMat));
 
     return {
       el,
@@ -335,14 +299,18 @@ export function start(cardEls, { reduced = false } = {}) {
       plateMat,
       shadowMat,
       edgeMat,
-      pointMat,
+      rt,
+      worldScene,
       tx: 0,
       ty: 0,
       x: 0,
       y: 0,
       hover: 0,
       th: 0,
-      reveal: reduced ? 1 : 0,
+      world: sceneOf(kind),
+      travel: reduced ? STILL_TIME : seed * 37,
+      lay: new Float32Array(LAYERS * 2),
+      sy: 0,
       visible: false,
       started: false,
       w: 0,
@@ -366,9 +334,9 @@ export function start(cardEls, { reduced = false } = {}) {
       // The sheen is light on both modes: the content colour in dark mode, white in light mode.
       c.plateMat.uniforms.uGlareColor.value.copy(dark ? content : new Color(1, 1, 1));
       c.edgeMat.color.copy(frame);
-      // The picture marks: the card colors (cardcolors.js), 3:1 or more on the face.
-      c.pointMat.uniforms.uColor.value.copy(subject);
-      c.pointMat.uniforms.uColor2.value.copy(second);
+      // The near marks of the world: the card colors (cardcolors.js), 3:1 or more on the face.
+      c.plateMat.uniforms.uSub.value.copy(subject);
+      c.plateMat.uniforms.uSec.value.copy(second);
       // The foil colours: the season's accent, signal and content.
       const pu = c.plateMat.uniforms;
       pu.uC0.value.copy(accent);
@@ -394,6 +362,11 @@ export function start(cardEls, { reduced = false } = {}) {
     const title = 0.17 / unit; // band heights in CSS px
     const foot = 0.13 / unit;
     c.plateMat.uniforms.uBands.value = [F * unit, PLATE_H - (F + title) * unit, -PLATE_H + (F + foot) * unit, 0];
+    c.plateMat.uniforms.uWorld.value = worldBox(F * unit, PLATE_H - (F + title) * unit, -PLATE_H + (F + foot) * unit);
+    // The world target: one texel per art pixel of the window.
+    const [ww, wh] = worldSize(c.plateMat.uniforms.uWorld.value, unit);
+    c.plateMat.uniforms.uSize.value = [Math.max(1, ww), Math.max(1, wh)];
+    c.rt.setSize(Math.max(1, ww), Math.max(1, wh));
     const cv = c.labelCanvas;
     // A new size reallocates the canvas and the texture: only when the size changes.
     if (cv.width !== W || cv.height !== H) {
@@ -453,7 +426,8 @@ export function start(cardEls, { reduced = false } = {}) {
     cards.forEach((c) => c.visible && render(c));
   });
 
-  const render = (c) => {
+  // raw: draw with the world uniforms as they are (tests set them by hand).
+  const render = (c, raw = false) => {
     const k = c.group;
     k.rotation.x = -c.y * 0.17;
     k.rotation.y = c.x * 0.22;
@@ -470,8 +444,18 @@ export function start(cardEls, { reduced = false } = {}) {
     c.shadowMat.uniforms.uTilt.value[0] = c.x;
     c.shadowMat.uniforms.uTilt.value[1] = c.y;
     c.shadowMat.uniforms.uHover.value = c.hover;
-    c.pointMat.uniforms.uHover.value = c.hover;
-    c.pointMat.uniforms.uReveal.value = c.reveal;
+    // The world camera: the travel of this card, steered by the tilt and the scroll.
+    if (!raw) {
+      layerOffsets(c.travel, c.x, c.y + c.sy, c.lay);
+      pu.uLay.value.set(c.lay);
+      pu.uSteer.value[0] = c.x * 2;
+      pu.uSteer.value[1] = c.y + c.sy;
+      pu.uTime.value = c.travel;
+      pu.uFwd.value = forward(c.travel);
+    }
+    renderer.setRenderTarget(c.rt);
+    renderer.render(c.worldScene, flat);
+    renderer.setRenderTarget(null);
     renderer.render(c.scene, camera);
     c.ctx.clearRect(0, 0, c.out.width, c.out.height);
     c.ctx.drawImage(renderer.domElement, 0, 0, c.out.width, c.out.height);
@@ -519,6 +503,20 @@ export function start(cardEls, { reduced = false } = {}) {
 
   // Touch screens have no hover: the scroll position tilts the cards a little, so the
   // sheen still moves. Off with reduced motion.
+  // Pass 8: on every device the scroll steers the world camera a little (up and down).
+  if (!reduced) {
+    addEventListener(
+      "scroll",
+      () => {
+        for (const c of cards) {
+          if (!c.visible) continue;
+          const r = c.el.getBoundingClientRect();
+          c.sy = Math.max(-1, Math.min(1, (0.5 - (r.top + r.height / 2) / innerHeight) * 1.6));
+        }
+      },
+      { passive: true },
+    );
+  }
   if (coarse && !reduced) {
     addEventListener(
       "scroll",
@@ -549,12 +547,11 @@ export function start(cardEls, { reduced = false } = {}) {
 
   let raf = 0;
   let lastDraw = performance.now();
-  const t0 = lastDraw;
   let moving = true;
   function frame(now) {
     raf = 0;
-    // 40 fps while something moves (tilt, lift, reveal); 20 fps for the idle drift.
-    if (now - lastDraw < 1000 / (moving ? 40 : 20) - 2) return kick();
+    // 40 fps while a card tilts or lifts; 30 fps for the world travel, 20 on a phone (worlds.js).
+    if (!frameDue(now - lastDraw, moving, coarse)) return kick();
     // The time since the last drawn frame, not the last browser frame.
     const dt = Math.min(64, now - lastDraw);
     lastDraw = now;
@@ -566,11 +563,8 @@ export function start(cardEls, { reduced = false } = {}) {
       c.x += (c.tx - c.x) * k;
       c.y += (c.ty - c.y) * k;
       c.hover += (c.th - c.hover) * k;
-      if (!reduced && c.reveal < 1) {
-        c.reveal = Math.min(1, c.reveal + dt / 1400);
-        busy = moving = true;
-      }
-      c.pointMat.uniforms.uTime.value = reduced ? 0 : (now - t0) / 1000;
+      // The world travels only while the card is on screen (the loop skips the others).
+      c.travel = advance(c.travel, dt / 1000, { visible: true, reduced });
       render(c);
       if (
         Math.abs(c.tx - c.x) + Math.abs(c.ty - c.y) + Math.abs(c.th - c.hover) >
@@ -578,7 +572,7 @@ export function start(cardEls, { reduced = false } = {}) {
       )
         busy = moving = true;
     }
-    // Particles drift slowly while a card is on screen; stop when nothing is visible.
+    // The worlds travel while a card is on screen; the loop stops when nothing is visible.
     if (!reduced && cards.some((c) => c.visible)) busy = true;
     if (busy && !document.hidden) kick();
   }
@@ -610,5 +604,10 @@ export function start(cardEls, { reduced = false } = {}) {
     kick();
   });
   kick();
-  return { cards, render };
+  const api = { cards, render };
+  // For tests: the cards element holds the API (set the travel, draw one card).
+  document.querySelector(".cards")?.setAttribute("data-worlds", String(cards.length));
+  const host = document.querySelector(".cards");
+  if (host) host.worlds = api;
+  return api;
 }
