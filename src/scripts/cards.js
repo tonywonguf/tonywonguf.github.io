@@ -337,7 +337,7 @@ export function start(cardEls, { reduced = false } = {}) {
   // size of the view in art px (pixel ratio 1); the window grows inside it.
   // The dive has its own back-off (a full view costs more than a card): it starts at the
   // level of the cards, and the cards keep their own level when the dive ends.
-  const dive = { c: null, ctx: null, cols: 1, rows: 1, rect: null, log: [], move: null, pace: null };
+  const dive = { c: null, ctx: null, cols: 1, rows: 1, rect: null, log: [], trace: [], move: null, pace: null, at: 0 };
   const diveDraw = () => {
     const c = dive.c;
     if (!c || !dive.rect) return;
@@ -356,13 +356,18 @@ export function start(cardEls, { reduced = false } = {}) {
     // WebGL rows start at the bottom: the window is the bottom left corner of the buffer.
     x.drawImage(renderer.domElement, 0, dive.rows - a.ah, a.aw, a.ah, a.ax, a.ay, a.aw, a.ah);
     dive.log.push(a);
+    // The exact window (CSS px) and the time of each frame, for the tests.
+    dive.trace.push({ x: dive.rect.x, y: dive.rect.y, w: dive.rect.w, h: dive.rect.h, t: dive.at });
     if (dive.log.length > 400) dive.log.splice(0, 200);
+    if (dive.trace.length > 400) dive.trace.splice(0, 200);
   };
   const diveApi = {
     state: dive,
-    // The art window of card c on the screen (CSS px).
+    // The art window of card c on the screen (CSS px), from the card's size now (the layout
+    // of a card follows its width, also after a resize during the dive).
     from(c) {
-      return windowRect(c.out.getBoundingClientRect(), c.plateMat.uniforms.uWorld.value, EXTRA_W);
+      const r = c.out.getBoundingClientRect();
+      return windowRect(r, cardLayout((2 * EXTRA_W) / Math.max(1, Math.round(r.width))).world, EXTRA_W);
     },
     // Start the dive of card c into canvas cv (it covers the view).
     begin(c, cv) {
@@ -387,6 +392,7 @@ export function start(cardEls, { reduced = false } = {}) {
     // The window rect now (CSS px), or a move { at(now) } that the loop follows.
     set(rect, move = null) {
       dive.rect = rect;
+      dive.at = performance.now(); // the time of this rect
       dive.move = move;
       diveDraw();
       wake();
@@ -548,6 +554,7 @@ export function start(cardEls, { reduced = false } = {}) {
       c.x += (c.tx - c.x) * k;
       c.y += (c.ty - c.y) * k;
       if (pc.level < 2) c.travel = advance(c.travel, dt / 1000, { visible: true, reduced });
+      dive.at = now; // the time of this rect (the frame time)
       if (dive.move) {
         const m = dive.move.at(now);
         dive.rect = m.rect;
