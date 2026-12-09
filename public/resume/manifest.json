@@ -3,10 +3,10 @@
     {
       "id": "ai-tooling",
       "role": "AI Tooling / Agents Engineer",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "file": "TonyWong_Resume-ai-tooling.pdf",
       "title": "Tony Wong Resume",
-      "version": "2026-12-08-ai-tooling",
+      "version": "2026-12-09-ai-tooling",
       "pages": 1,
       "preview": [
         "TonyWong_Resume-ai-tooling-p1.webp"
@@ -15,10 +15,10 @@
     {
       "id": "backend",
       "role": "Backend / Distributed Systems Engineer",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "file": "TonyWong_Resume-backend.pdf",
       "title": "Tony Wong Resume",
-      "version": "2026-12-08-backend",
+      "version": "2026-12-09-backend",
       "pages": 1,
       "preview": [
         "TonyWong_Resume-backend-p1.webp"
@@ -27,10 +27,10 @@
     {
       "id": "infra",
       "role": "Infrastructure / Cloud Engineer",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "file": "TonyWong_Resume-infra.pdf",
       "title": "Tony Wong Resume",
-      "version": "2026-12-08-infra",
+      "version": "2026-12-09-infra",
       "pages": 1,
       "preview": [
         "TonyWong_Resume-infra-p1.webp"
