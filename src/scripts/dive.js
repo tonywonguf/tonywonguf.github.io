@@ -15,6 +15,7 @@ export function wireDive(api, { reduced = false } = {}) {
   let open = null; // { c, d, closing, timer }
   let ignorePop = false;
   const root = document.documentElement;
+  const pushDive = (d) => history.pushState({ ...(history.state || {}), dive: d.id }, "");
 
   const finish = () => {
     if (!open) return;
@@ -39,7 +40,7 @@ export function wireDive(api, { reduced = false } = {}) {
     api.dive.begin(c, cv);
     d.showModal();
     // The back button closes the dive: one history entry, same address.
-    history.pushState({ ...(history.state || {}), dive: d.id }, "");
+    pushDive(d);
     if (reduced) api.dive.set(full());
     else api.dive.set(from, motion(from, full, GROW_MS, easeSheet, performance.now()));
   };
@@ -51,7 +52,8 @@ export function wireDive(api, { reduced = false } = {}) {
     o.closing = false;
     clearTimeout(o.timer);
     o.d.classList.remove("leaving");
-    history.pushState({ ...(history.state || {}), dive: o.d.id }, "");
+    // The back of the return may still be on its way: then the popstate puts the entry back.
+    if (!ignorePop) pushDive(o.d);
     const now = api.dive.state.rect || full();
     api.dive.set(now, motion(now, full, GROW_MS, easeSheet, performance.now()));
   };
@@ -69,7 +71,13 @@ export function wireDive(api, { reduced = false } = {}) {
     const now = api.dive.state.rect || full();
     // The target is the card as it is at each frame (measured again every frame).
     const m = motion(now, () => api.dive.from(o.c), SHRINK_MS, easeSheet, performance.now());
-    m.done = () => o.d.open && o.d.close();
+    // End the dive at once: on a busy page the close event can come seconds later, and
+    // until then the world would still draw each frame.
+    const land = () => {
+      if (o.d.open) o.d.close();
+      if (open === o) finish();
+    };
+    m.done = land;
     api.dive.set(now, m);
     // The move ends at its first frame after SHRINK_MS, on the card, also on a slow page.
     // A hidden tab draws no frames: there the timer lands on the card and closes.
@@ -77,7 +85,7 @@ export function wireDive(api, { reduced = false } = {}) {
       if (!o.d.open || !o.closing) return;
       if (!document.hidden) return (o.timer = setTimeout(check, 400));
       api.dive.set(api.dive.from(o.c));
-      o.d.close();
+      land();
     };
     o.timer = setTimeout(check, SHRINK_MS + 400);
   };
@@ -85,6 +93,8 @@ export function wireDive(api, { reduced = false } = {}) {
   addEventListener("popstate", () => {
     if (ignorePop) {
       ignorePop = false;
+      // A click dived in again while the back of the return was on its way.
+      if (open && !open.closing) pushDive(open.d);
       return;
     }
     if (open) hide({ fromPop: true });

@@ -1427,24 +1427,63 @@ test.describe("card dive (pass 9)", () => {
 
   test("a click during the return dives in again with no jump", async ({ page }) => {
     await ready(page);
+    const len = await page.evaluate(() => history.length);
     await page.getByRole("button", { name: work[id].title, exact: true }).click();
     const d = page.locator(`dialog#case-${id}`);
     await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
     const n = (await trace(page)).length;
-    await page.mouse.move(200, 700);
+    // A click on the world as soon as the return starts (dispatched in the page from the
+    // class change, so it lands during the move also on a slow machine).
+    await page.evaluate((id) => {
+      const d = document.getElementById(`case-${id}`);
+      new MutationObserver((_, ob) => {
+        if (!d.classList.contains("leaving")) return;
+        ob.disconnect();
+        d.querySelector(".dive-gl").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 200, clientY: 700 }));
+      }).observe(d, { attributes: true, attributeFilter: ["class"] });
+    }, id);
     await page.keyboard.press("Escape");
-    // Wait for the return to start, then click the world.
-    await expect.poll(async () => (await trace(page)).slice(n).some((f) => f.w < 1430), { timeout: 5000 }).toBe(true);
-    await page.mouse.click(200, 700);
     await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
     await page.waitForTimeout(600);
     await expect(d).toBeVisible();
-    expect(await page.evaluate(() => history.state?.dive ?? null)).toBe(`case-${id}`);
+    // The back of the return lands async; then the popstate puts the dive entry back.
+    await expect.poll(() => page.evaluate(() => history.state?.dive ?? null)).toBe(`case-${id}`);
     const frames = (await trace(page)).slice(n - 1);
     const full = { x: 0, y: 0, w: 1440, h: 900 };
     expect(jumps(frames, full, await cardRect(page), 360)).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden({ timeout: 10000 });
+    // No dive entry stays in the history: the back button does not open a closed dive.
+    await expect.poll(() => page.evaluate(() => history.state?.dive ?? null)).toBe(null);
+    expect(await page.evaluate(() => history.length)).toBe(len + 1);
+  });
+
+  test("a slow page: the return scales one copy of the full view and ends on its last frame", async ({ page }) => {
+    await ready(page);
+    await page.getByRole("button", { name: work[id].title, exact: true }).click();
+    const d = page.locator(`dialog#case-${id}`);
+    await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
+    const n = (await trace(page)).length;
+    await page.evaluate((id) => {
+      const w = document.querySelector(".cards").worlds, d = document.getElementById(`case-${id}`);
+      // The dive back-off as on a slow page (the level only goes up).
+      w.dive.state.pace.level = 1;
+      // The dive is over when the dialog closes, not one close event later.
+      const close = d.close.bind(d);
+      d.close = () => {
+        close();
+        queueMicrotask(() => (window.__endedAtClose = !w.dive.state.c));
+      };
+    }, id);
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden({ timeout: 10000 });
+    expect(await page.evaluate(() => window.__endedAtClose)).toBe(true);
+    const frames = (await trace(page)).slice(n);
+    // Each frame of the move scales the copy; the last frame (on the card) is the live world.
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.slice(0, -1).map((f) => f.s)).toEqual(frames.slice(0, -1).map(() => true));
+    const card = await cardRect(page);
+    expect(lands(frames.at(-1), card), JSON.stringify({ last: frames.at(-1), card })).toBe(true);
   });
 
   test("phone: a touch scroll during the dive moves nothing, the return lands on the card", async ({ browser, browserName }) => {
