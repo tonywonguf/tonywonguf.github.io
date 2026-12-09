@@ -29,7 +29,7 @@ import {
   OrthographicCamera,
 } from "three";
 import { PLATE_H } from "../lib/visuals.js";
-import { sceneOf, layerOffsets, advance, frameDue, worldBox, worldSize, forward, STILL_TIME, LAYERS } from "../lib/worlds.js";
+import { sceneOf, layerOffsets, advance, frameDue, backoff, worldBox, worldSize, forward, STILL_TIME, LAYERS } from "../lib/worlds.js";
 import { WORLD_UNIFORMS, WORLD_GLSL } from "./world-glsl.js";
 const FOV = 28;
 const EXTRA_W = 1.16; // canvas size relative to the plate (see .plate-gl in CSS)
@@ -548,10 +548,19 @@ export function start(cardEls, { reduced = false } = {}) {
   let raf = 0;
   let lastDraw = performance.now();
   let moving = true;
+  // The back-off (worlds.js): the time between browser frames while the worlds run. When the
+  // page is slow, the travel goes to half rate, then to a still frame.
+  const pace = { level: 0, ema: 0, n: 0, w: 0 };
+  let lastRaf = 0;
   function frame(now) {
     raf = 0;
+    if (lastRaf) backoff(pace, now - lastRaf);
+    lastRaf = now;
     // 40 fps while a card tilts or lifts; 30 fps for the world travel, 20 on a phone (worlds.js).
-    if (!frameDue(now - lastDraw, moving, coarse)) return kick();
+    if (!frameDue(now - lastDraw, moving, coarse, pace.level)) {
+      if (pace.level >= 2 && !moving) return (lastRaf = 0); // still: the loop sleeps
+      return kick();
+    }
     // The time since the last drawn frame, not the last browser frame.
     const dt = Math.min(64, now - lastDraw);
     lastDraw = now;
@@ -564,7 +573,7 @@ export function start(cardEls, { reduced = false } = {}) {
       c.y += (c.ty - c.y) * k;
       c.hover += (c.th - c.hover) * k;
       // The world travels only while the card is on screen (the loop skips the others).
-      c.travel = advance(c.travel, dt / 1000, { visible: true, reduced });
+      if (pace.level < 2) c.travel = advance(c.travel, dt / 1000, { visible: true, reduced });
       render(c);
       if (
         Math.abs(c.tx - c.x) + Math.abs(c.ty - c.y) + Math.abs(c.th - c.hover) >
@@ -573,8 +582,9 @@ export function start(cardEls, { reduced = false } = {}) {
         busy = moving = true;
     }
     // The worlds travel while a card is on screen; the loop stops when nothing is visible.
-    if (!reduced && cards.some((c) => c.visible)) busy = true;
+    if (!reduced && pace.level < 2 && cards.some((c) => c.visible)) busy = true;
     if (busy && !document.hidden) kick();
+    else lastRaf = 0; // the loop sleeps: the next gap is not a frame time
   }
   // An input moves a card: draw at the full rate at once.
   function wake() {
@@ -588,7 +598,9 @@ export function start(cardEls, { reduced = false } = {}) {
   addEventListener("palette", () => {
     paint();
     kick();
-    if (reduced || document.hidden)
+    // No loop draws a new frame here (reduced motion, a hidden tab, or the still frame of the
+    // back-off): draw the new colors now.
+    if (reduced || document.hidden || pace.level >= 2)
       cards.forEach((c) => c.visible && render(c));
   });
   let rt = 0;
@@ -601,10 +613,11 @@ export function start(cardEls, { reduced = false } = {}) {
   });
   document.addEventListener("visibilitychange", () => {
     lastDraw = performance.now();
+    lastRaf = 0;
     kick();
   });
   kick();
-  const api = { cards, render };
+  const api = { cards, render, pace };
   // For tests: the cards element holds the API (set the travel, draw one card).
   document.querySelector(".cards")?.setAttribute("data-worlds", String(cards.length));
   const host = document.querySelector(".cards");

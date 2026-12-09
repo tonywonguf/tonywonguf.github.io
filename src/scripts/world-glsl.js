@@ -284,13 +284,16 @@ vec3 murmelObjects(vec2 p, vec3 c, float yh, float cx, float t){
       // The side of the rack that faces the lanes: 2 sprite px, it narrows to the top.
       float sx = k == 0 ? q.x - 7.0 : 1.0 - q.x;          // 0..1 on the side face
       if (sx >= 0.0) {
-        if (q.y < top + 0.5 - sx) col = mod(q.y, 4.0) < 0.5 ? uSub : fogc(0.5);
+        if (q.y < top + 0.5 - sx) col = mod(q.y, 4.0) < 0.5 ? fogc(0.9) : fogc(0.5);
         if (col.x >= 0.0) c = fogged(col, vo - uFwd);
         continue;
       }
       if (k == 1) q.x -= 2.0;
-      if (q.x < 0.5 || q.x > 5.5) col = uSub;                        // the posts
-      else if (mod(q.y, 4.0) < 0.5) col = uSub;                      // the shelves
+      // The frame of the rack in steps below the accent (lit posts, shelves in shade): near
+      // the camera a rack is large, and the face must stay the most common color of the
+      // window (contrast gate).
+      if (q.x < 0.5 || q.x > 5.5) col = fogc(0.8);                   // the posts
+      else if (mod(q.y, 4.0) < 0.5) col = fogc(0.65);                // the shelves
       else if (q.y < top + 0.5 && mod(q.y, 4.0) > 1.5 && q.x > 0.5 && q.x < 5.5 && mod(q.x, 2.0) > 0.5) {
         float lit = hh(mod(key, RP / SLOT * 2.0) * 9.0 + floor(q.y / 4.0) * 3.0 + q.x, 44.0, 1e6);
         col = lit < 0.3 ? uSec : fogc(0.45);                         // the cards on a shelf
