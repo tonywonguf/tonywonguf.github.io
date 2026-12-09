@@ -879,9 +879,11 @@ export async function start(canvas, { reduced = false } = {}) {
       schedule();
       return;
     }
-    // At most 100 ms per frame: the first frame (lastDraw 0) or a frame after a pause
-    // must not play many moves at once.
-    const dtd = Math.min(100, now - lastDraw);
+    // The snake keeps time: a slow frame (a software GPU, a busy page) plays the moves of the
+    // real time that passed. Only a long gap (the first frame, lastDraw 0, or a pause such
+    // as a hidden tab) counts as 100 ms, so it does not play many moves at once.
+    const gap = now - lastDraw;
+    const dtd = gap > 1000 ? 100 : gap;
     lastDraw = now;
     if (snake && heroVisible && !reduced) {
       if (now >= pauseUntil) acc += dtd;

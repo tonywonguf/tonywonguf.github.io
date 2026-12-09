@@ -16,6 +16,11 @@ import {
   layerOffsets,
   advance,
   frameDue,
+  backoff,
+  BACKOFF_MS,
+  BACKOFF_WARMUP,
+  BACKOFF_STILL_MS,
+  BACKOFF_WARMUP_MS,
   worldBox,
   worldSize,
   FWD_SPEED,
@@ -141,6 +146,99 @@ describe("frameDue", () => {
     expect(frameDue(40, false, true)).toBe(false);
     expect(frameDue(40, false, false)).toBe(true);
     expect(frameDue(1000 / 40 - 2, true, true)).toBe(true);
+  });
+  it("halves the travel rate at back-off level 1 and stops the travel at level 2", () => {
+    expect(frameDue(1000 / 15 - 2, false, false, 1)).toBe(true);
+    expect(frameDue(1000 / 15 - 2.5, false, false, 1)).toBe(false);
+    expect(frameDue(1000 / 30 - 2, false, false, 1)).toBe(false);
+    expect(frameDue(1000 / 10 - 2, false, true, 1)).toBe(true);
+    expect(frameDue(1000 / 10 - 2.5, false, true, 1)).toBe(false);
+    expect(frameDue(1e9, false, false, 2)).toBe(false);
+    expect(frameDue(1e9, false, true, 2)).toBe(false);
+    // a card that tilts or lifts still draws at 40 fps at every level
+    expect(frameDue(1000 / 40 - 2, true, false, 2)).toBe(true);
+    expect(frameDue(1000 / 40 - 2.5, true, false, 2)).toBe(false);
+    expect(frameDue(1000 / 40 - 2, true, true, 1)).toBe(true);
+    expect(frameDue(1000 / 30 - 2, false, false, 0)).toBe(true);
+  });
+});
+
+describe("backoff", () => {
+  const run = (s, dt, n) => { for (let i = 0; i < n; i++) backoff(s, dt); return s.level; };
+  it("stays at level 0 while the page keeps 60 fps or 30 fps", () => {
+    expect(BACKOFF_MS).toBe(50);
+    expect(BACKOFF_WARMUP).toBe(20);
+    expect(run({ level: 0, ema: 0, n: 0, w: 0 }, 16.7, 500)).toBe(0);
+    expect(run({ level: 0, ema: 0, n: 0, w: 0 }, 33.4, 500)).toBe(0);
+    expect(run({ level: 0, ema: 0, n: 0, w: 0 }, 49, 500)).toBe(0);
+  });
+  it("skips the warm-up frames (the page load)", () => {
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    expect(run(s, 45, BACKOFF_WARMUP)).toBe(0); // 900 ms, 20 frames
+    expect(s.ema).toBe(0);
+    expect(backoff(s, 500)).toBe(1);
+  });
+  it("ends the warm-up after BACKOFF_WARMUP_MS on a slow page", () => {
+    expect(BACKOFF_WARMUP_MS).toBe(1000);
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    expect(run(s, 400, 2)).toBe(0); // 800 ms
+    expect(s.ema).toBe(0);
+    expect(backoff(s, 400)).toBe(1); // 1200 ms: the measure counts
+    expect(s).toEqual({ level: 1, ema: 0, n: 0, w: 0 });
+    const t = { level: 0, ema: 0, n: 0, w: 0 };
+    expect(run(t, 999, 1)).toBe(0);
+    expect(backoff(t, 1)).toBe(0); // 1000 ms exactly: the measure counts
+    expect(t.ema).toBe(1);
+  });
+  it("steps down one level at a time, with a new warm-up after each step", () => {
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    // 120 ms frames: the warm-up ends at 1000 ms, at the 9th frame (1080 ms)
+    expect(run(s, 120, 8)).toBe(0);
+    expect(backoff(s, 120)).toBe(1);
+    expect(s).toEqual({ level: 1, ema: 0, n: 0, w: 0 });
+    expect(run(s, 120, 8)).toBe(1);
+    expect(backoff(s, 120)).toBe(2);
+    expect(s).toEqual({ level: 2, ema: 0, n: 0, w: 0 });
+    expect(run(s, 1000, 200)).toBe(2);
+  });
+  it("smooths the frame time: one slow frame does not back off", () => {
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    run(s, 16, BACKOFF_WARMUP + 10);
+    expect(backoff(s, 150)).toBe(0); // 16*0.8 + 150*0.2 = 42.8
+    expect(s.ema).toBeCloseTo(16 * 0.8 + 150 * 0.2, 6);
+    expect(run(s, 16, 30)).toBe(0);
+  });
+  it("backs off when the smoothed time goes above the limit", () => {
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    run(s, 16, BACKOFF_WARMUP + 10);
+    run(s, 80, 3); // 16 -> 28.8 -> 39.0 -> 47.2
+    expect(s.level).toBe(0);
+    expect(backoff(s, 80)).toBe(1); // 53.8 > 50
+  });
+  it("ignores a zero, negative or missing frame time", () => {
+    const s = { level: 0, ema: 0, n: 0, w: 0 };
+    run(s, 0, 100); run(s, -5, 100); run(s, NaN, 100);
+    expect(s).toEqual({ level: 0, ema: 0, n: 0, w: 0 });
+  });
+  it("goes to the still frame only when level 1 stays above the higher limit", () => {
+    expect(BACKOFF_STILL_MS).toBe(100);
+    const s = { level: 1, ema: 0, n: 0, w: 0 };
+    expect(run(s, 99, 500)).toBe(1);
+    run(s, 16, 100); // ema back near 16
+    run(s, 120, 1); // 16*0.8 + 120*0.2 = 36.8
+    expect(s.level).toBe(1);
+    const t = { level: 1, ema: 0, n: BACKOFF_WARMUP, w: 0 };
+    expect(backoff(t, 101)).toBe(2);
+    const u = { level: 1, ema: 0, n: BACKOFF_WARMUP, w: 0 };
+    expect(backoff(u, 100)).toBe(1);
+    const v = { level: 0, ema: 0, n: BACKOFF_WARMUP, w: 0 };
+    expect(backoff(v, 50)).toBe(0);
+    const w = { level: 0, ema: 0, n: BACKOFF_WARMUP, w: 0 };
+    expect(backoff(w, 50.5)).toBe(1);
+  });
+  it("does not go above level 2", () => {
+    const s = { level: 2, ema: 0, n: 0, w: 0 };
+    expect(run(s, 10000, 100)).toBe(2);
   });
 });
 

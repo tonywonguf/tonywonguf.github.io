@@ -1044,6 +1044,47 @@ test.describe("card worlds (pass 8)", () => {
     await ctx.close();
   });
 
+  // Hotfix 2026-12-09 (CI, software GL): a slow page must not starve the field. The worlds
+  // back off (half rate, then a still frame), and the snake keeps time, not frames.
+  test("a slow page: the worlds back off to a still frame and the snake keeps time", async ({ page }) => {
+    await page.addInitScript(() => {
+      // Each browser frame takes at least 250 ms (4 fps), as on a very slow software GPU.
+      const burn = () => { const t = performance.now(); while (performance.now() - t < 250); requestAnimationFrame(burn); };
+      requestAnimationFrame(burn);
+    });
+    await ready(page);
+    const level = () => page.evaluate(() => document.querySelector(".cards").worlds.pace.level);
+    await expect.poll(level, { timeout: 15000 }).toBe(2);
+    const travel = () => page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.travel));
+    const a = await travel();
+    // The plate may still settle (tilt, lift) after the step down; then the frame stays.
+    let pa = await pixels(page);
+    await expect.poll(async () => { const pb = await pixels(page); const same = pb === pa; pa = pb; return same; }, { intervals: [700], timeout: 10000 }).toBe(true);
+    await page.waitForTimeout(1200);
+    expect(await pixels(page)).toBe(pa);
+    expect(await travel()).toEqual(a);
+    // The still frame takes a new palette at once (the loop does not run at level 2).
+    const face0 = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--card-face").trim());
+    await page.evaluate(() => document.querySelector(".mode").click());
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--card-face").trim())).not.toBe(face0);
+    await expect.poll(() => pixels(page), { timeout: 5000 }).not.toBe(pa);
+    expect(await travel()).toEqual(a);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 15000 });
+    const steps = await page.evaluate(async () => {
+      const f = document.getElementById("field").__field;
+      const s0 = f.snake.steps;
+      await new Promise((res) => setTimeout(res, 2500));
+      return f.snake.steps - s0;
+    });
+    // STEP_MS 260: 2.5 s is 9 steps; at 4 fps a frame-tied snake (100 ms a frame) made 3.
+    expect(steps).toBeGreaterThan(5);
+    await page.locator("#work").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    expect(await travel()).toEqual(a);
+    expect(await level()).toBe(2);
+  });
+
   test("the loop has no seam: the world at LOOP seconds (unwrapped) is the world at 0", async ({ page }) => {
     await ready(page);
     for (let k = 0; k < 3; k++) {

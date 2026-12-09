@@ -72,9 +72,49 @@ export function advance(travel, dt, { visible = true, reduced = false } = {}) {
   return mod(travel + Math.max(0, Math.min(dt, 0.1)), LOOP);
 }
 
-/** True when a new frame is due: `since` ms after the last frame, at the rate for the state. */
-export function frameDue(since, moving, phone = false) {
-  return since >= 1000 / (moving ? FPS_MOVING : phone ? FPS_PHONE : FPS_TRAVEL) - 2;
+/**
+ * True when a new frame is due: `since` ms after the last frame, at the rate for the state.
+ * level is the back-off level (see backoff): 1 halves the travel rate, 2 stops the travel
+ * (a still frame; a card that tilts or lifts still draws).
+ */
+export function frameDue(since, moving, phone = false, level = 0) {
+  if (moving) return since >= 1000 / FPS_MOVING - 2;
+  if (level >= 2) return false;
+  const fps = (phone ? FPS_PHONE : FPS_TRAVEL) / (level === 1 ? 2 : 1);
+  return since >= 1000 / fps - 2;
+}
+
+/** The page frame time (ms, smoothed) above which the worlds go to half rate (level 1). */
+export const BACKOFF_MS = 50;
+/** The page frame time (ms, smoothed) at level 1 above which the worlds stop (level 2). */
+export const BACKOFF_STILL_MS = 100;
+/**
+ * The warm-up after a start or a step down: the measure counts after BACKOFF_WARMUP browser
+ * frames or BACKOFF_WARMUP_MS ms, which comes first (a slow page has few frames).
+ */
+export const BACKOFF_WARMUP = 20;
+export const BACKOFF_WARMUP_MS = 1000;
+/**
+ * Back off when the page is slow (a software GPU, a weak device): the worlds must not take
+ * the frames of the rest of the page. s = { level, ema, n, w }; dt = the time between two
+ * browser frames (ms). Level 1 comes above BACKOFF_MS, level 2 above BACKOFF_STILL_MS (at
+ * level 1 the worlds draw less, so the frames that stay slow come from the rest of the page
+ * or a very slow GPU). The level only goes down a step (0 -> 1 -> 2), never up again, so the
+ * rate does not swing. Returns the level.
+ */
+export function backoff(s, dt) {
+  if (!(dt > 0)) return s.level;
+  s.n += 1;
+  s.w = (s.w || 0) + dt;
+  if (s.n <= BACKOFF_WARMUP && s.w < BACKOFF_WARMUP_MS) return s.level;
+  s.ema = s.ema > 0 ? s.ema * 0.8 + dt * 0.2 : dt;
+  if (s.level < 2 && s.ema > (s.level === 0 ? BACKOFF_MS : BACKOFF_STILL_MS)) {
+    s.level += 1;
+    s.ema = 0;
+    s.n = 0;
+    s.w = 0;
+  }
+  return s.level;
 }
 
 /**
