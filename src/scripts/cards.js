@@ -337,27 +337,49 @@ export function start(cardEls, { reduced = false } = {}) {
   // size of the view in art px (pixel ratio 1); the window grows inside it.
   // The dive has its own back-off (a full view costs more than a card): it starts at the
   // level of the cards, and the cards keep their own level when the dive ends.
-  const dive = { c: null, ctx: null, cols: 1, rows: 1, rect: null, log: [], trace: [], move: null, pace: null, at: 0 };
+  const dive = { c: null, ctx: null, cols: 1, rows: 1, rect: null, log: [], trace: [], move: null, pace: null, at: 0, still: null };
+  // Draw the world of the dived card into the bottom left aw x ah px of the renderer.
+  const diveWorld = (c, aw, ah) => {
+    const pu = c.plateMat.uniforms;
+    camera_(c);
+    const keep = pu.uSize.value;
+    pu.uSize.value = [aw, ah];
+    renderer.setRenderTarget(null);
+    renderer.setViewport(0, 0, aw, ah);
+    renderer.render(c.worldScene, flat);
+    pu.uSize.value = keep;
+  };
   const diveDraw = () => {
     const c = dive.c;
     if (!c || !dive.rect) return;
-    const pu = c.plateMat.uniforms;
-    camera_(c);
     const a = artRect(dive.rect, dive.cols, dive.rows);
-    const keep = pu.uSize.value;
-    pu.uSize.value = [a.aw, a.ah];
-    renderer.setRenderTarget(null);
-    renderer.setViewport(0, 0, a.aw, a.ah);
-    renderer.render(c.worldScene, flat);
-    pu.uSize.value = keep;
     const x = dive.ctx;
-    x.clearRect(0, 0, x.canvas.width, x.canvas.height);
     x.imageSmoothingEnabled = false;
-    // WebGL rows start at the bottom: the window is the bottom left corner of the buffer.
-    x.drawImage(renderer.domElement, 0, dive.rows - a.ah, a.aw, a.ah, a.ax, a.ay, a.aw, a.ah);
+    if (dive.move && dive.pace.level >= 1) {
+      // A slow page (the dive back-off): the move scales one still copy of the full view
+      // (a 2D copy per frame, no world shader), so the move stays smooth on a software GPU.
+      if (!dive.still) {
+        diveWorld(c, dive.cols, dive.rows);
+        const s = (dive.still = document.createElement("canvas"));
+        s.width = dive.cols;
+        s.height = dive.rows;
+        s.getContext("2d").drawImage(renderer.domElement, 0, 0);
+      }
+      const s = dive.still;
+      // The middle of the copy, cut to the shape of the window (no stretch).
+      const k = Math.min(s.width / a.aw, s.height / a.ah);
+      x.clearRect(0, 0, x.canvas.width, x.canvas.height);
+      x.drawImage(s, (s.width - a.aw * k) / 2, (s.height - a.ah * k) / 2, a.aw * k, a.ah * k, a.ax, a.ay, a.aw, a.ah);
+    } else {
+      diveWorld(c, a.aw, a.ah);
+      x.clearRect(0, 0, x.canvas.width, x.canvas.height);
+      // WebGL rows start at the bottom: the window is the bottom left corner of the buffer.
+      x.drawImage(renderer.domElement, 0, dive.rows - a.ah, a.aw, a.ah, a.ax, a.ay, a.aw, a.ah);
+      dive.still = null; // the world moved on: a slow move takes a new copy
+    }
     dive.log.push(a);
-    // The exact window (CSS px) and the time of each frame, for the tests.
-    dive.trace.push({ x: dive.rect.x, y: dive.rect.y, w: dive.rect.w, h: dive.rect.h, t: dive.at });
+    // The exact window (CSS px), the time of each frame and the still copy, for the tests.
+    dive.trace.push({ x: dive.rect.x, y: dive.rect.y, w: dive.rect.w, h: dive.rect.h, t: dive.at, s: !!dive.still });
     if (dive.log.length > 400) dive.log.splice(0, 200);
     if (dive.trace.length > 400) dive.trace.splice(0, 200);
   };
@@ -387,6 +409,7 @@ export function start(cardEls, { reduced = false } = {}) {
       cv.height = dive.rows;
       renderer.setPixelRatio(1);
       renderer.setSize(dive.cols, dive.rows, false);
+      dive.still = null;
       if (dive.rect) diveDraw();
     },
     // The window rect now (CSS px), or a move { at(now) } that the loop follows.
@@ -403,6 +426,7 @@ export function start(cardEls, { reduced = false } = {}) {
       dive.c = null;
       dive.move = null;
       dive.rect = null;
+      dive.still = null;
       renderer.setPixelRatio(dpr);
       size();
       lastDraw = performance.now();
@@ -555,16 +579,18 @@ export function start(cardEls, { reduced = false } = {}) {
       c.y += (c.ty - c.y) * k;
       if (pc.level < 2) c.travel = advance(c.travel, dt / 1000, { visible: true, reduced });
       dive.at = now; // the time of this rect (the frame time)
+      let done = null;
       if (dive.move) {
         const m = dive.move.at(now);
         dive.rect = m.rect;
         if (m.done) {
-          const done = dive.move.done;
+          done = dive.move.done;
           dive.move = null;
-          done?.();
         }
       }
       diveDraw();
+      // The end of a move runs after its last frame is on the screen (it can end the dive).
+      done?.();
       // The grow and the return draw each frame; then the world travels (not with reduced
       // motion, and not at the still level of the back-off).
       moving = !!dive.move;
@@ -605,6 +631,7 @@ export function start(cardEls, { reduced = false } = {}) {
   addEventListener("palette", () => {
     paint();
     kick();
+    dive.still = null;
     if (dive.c) diveDraw();
     // No loop draws a new frame here (reduced motion, a hidden tab, or the still frame of the
     // back-off): draw the new colors now.
