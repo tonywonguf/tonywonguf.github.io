@@ -1,0 +1,13 @@
+id: empty-catch
+language: tsx
+severity: error
+message: An empty catch block swallows the error
+note: |
+  Log the error with context, or rethrow it.
+  For a deliberate case write a comment: ast-grep-ignore: empty-catch -- REASON
+rule:
+  kind: catch_clause
+  has:
+    field: body
+    kind: statement_block
+    regex: '^\{\s*\}$'

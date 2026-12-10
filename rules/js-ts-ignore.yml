@@ -1,0 +1,10 @@
+id: js-ts-ignore
+language: tsx
+severity: error
+message: A type error is silenced with @ts-ignore, @ts-nocheck or @ts-expect-error without a reason
+note: |
+  Fix the type. If the type cannot be fixed, narrow with a guard function. For a real
+  exception use `// @ts-expect-error -- WHY` so the compiler tells you when it is no longer needed.
+rule:
+  kind: comment
+  regex: '^//\s*@ts-(ignore|nocheck)|^//\s*@ts-expect-error\s*$'

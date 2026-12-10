@@ -1,0 +1,15 @@
+id: js-no-inner-html
+language: tsx
+severity: error
+message: innerHTML or dangerouslySetInnerHTML takes a string as markup
+note: |
+  Build nodes with createElement and textContent (or JSX). If text from a file or the network
+  reaches the page as HTML, it is an XSS hole. For trusted static markup write the reason above
+  the line: `// ast-grep-ignore: js-no-inner-html -- REASON`.
+rule:
+  any:
+    - pattern: $E.innerHTML = $V
+    - pattern: $E.outerHTML = $V
+    - pattern: $E.insertAdjacentHTML($$$)
+    - kind: jsx_attribute
+      regex: '^dangerouslySetInnerHTML'

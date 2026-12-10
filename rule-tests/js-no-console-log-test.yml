@@ -1,0 +1,7 @@
+id: js-no-console-log
+valid:
+  - console.error("failed", err);
+  - process.stdout.write(text);
+invalid:
+  - console.log("here", x);
+  - console.debug(x);

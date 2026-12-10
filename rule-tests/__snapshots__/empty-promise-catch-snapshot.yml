@@ -1,0 +1,14 @@
+id: empty-promise-catch
+snapshots:
+  "p.catch(() => {})":
+    labels:
+    - source: p.catch(() => {})
+      style: primary
+      start: 0
+      end: 17
+  "p.catch((e) => {})":
+    labels:
+    - source: p.catch((e) => {})
+      style: primary
+      start: 0
+      end: 18

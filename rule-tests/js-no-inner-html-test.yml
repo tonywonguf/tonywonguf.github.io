@@ -1,0 +1,8 @@
+id: js-no-inner-html
+valid:
+  - el.textContent = text;
+  - const n = document.createElement("div");
+invalid:
+  - el.innerHTML = html;
+  - el.insertAdjacentHTML("beforeend", html);
+  - 'const c = <div dangerouslySetInnerHTML={{ __html: html }} />;'

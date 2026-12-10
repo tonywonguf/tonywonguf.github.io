@@ -1,0 +1,8 @@
+id: js-no-use-effect
+valid:
+  - const v = useMemo(() => f(a), [a]);
+  - const [s, set] = useState(0);
+invalid:
+  - useEffect(() => { load(); }, []);
+  - React.useEffect(() => { load(); });
+  - useLayoutEffect(() => { measure(); }, []);

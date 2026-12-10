@@ -1,0 +1,20 @@
+version = 1
+
+[paths]
+generated = ["tools/prgate/**"]
+
+[commands]
+test = "npm test --silent"
+
+[gates.mutation]
+min_score = 80
+max_mutants = 40
+jobs = 2
+
+[wiki.map]
+"astro.config.mjs" = "docs/wiki/config.md"
+"playwright.config.js" = "docs/wiki/config.md"
+"vitest.config.js" = "docs/wiki/config.md"
+"scripts/**" = "docs/wiki/scripts.md"
+"src/lib/**" = "docs/wiki/lib.md"
+"src/pages/**" = "docs/wiki/pages.md"

@@ -1,0 +1,20 @@
+id: js-no-use-effect
+snapshots:
+  "React.useEffect(() => { load(); });":
+    labels:
+    - source: React.useEffect(() => { load(); })
+      style: primary
+      start: 0
+      end: 34
+  "useEffect(() => { load(); }, []);":
+    labels:
+    - source: useEffect(() => { load(); }, [])
+      style: primary
+      start: 0
+      end: 32
+  "useLayoutEffect(() => { measure(); }, []);":
+    labels:
+    - source: useLayoutEffect(() => { measure(); }, [])
+      style: primary
+      start: 0
+      end: 41

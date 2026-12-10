@@ -1,0 +1,14 @@
+id: js-no-settimeout
+snapshots:
+  "setTimeout(() => done(), 500);":
+    labels:
+    - source: setTimeout(() => done(), 500)
+      style: primary
+      start: 0
+      end: 29
+  "window.setTimeout(fn, 100);":
+    labels:
+    - source: window.setTimeout(fn, 100)
+      style: primary
+      start: 0
+      end: 26

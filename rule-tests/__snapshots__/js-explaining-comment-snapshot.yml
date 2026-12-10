@@ -1,0 +1,14 @@
+id: js-explaining-comment
+snapshots:
+  "// Loop through the rows\nfor (const r of rows) {}\n":
+    labels:
+    - source: // Loop through the rows
+      style: primary
+      start: 0
+      end: 24
+  "// Set the limit to 100\nconst limit = 100;\n":
+    labels:
+    - source: // Set the limit to 100
+      style: primary
+      start: 0
+      end: 23

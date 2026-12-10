@@ -1,0 +1,6 @@
+id: empty-promise-catch
+valid:
+  - "p.catch((e) => log(e))"
+invalid:
+  - "p.catch(() => {})"
+  - "p.catch((e) => {})"
