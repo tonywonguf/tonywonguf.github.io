@@ -18,7 +18,7 @@ import {
   foodWeight,
   MINI_FRUIT_S,
 } from "../lib/fieldlayout.js";
-import { Snake, rng } from "../lib/snake.js";
+import { Snake, rng, frameDelta } from "../lib/snake.js";
 import { fieldSignal, inkShine } from "../lib/color.js";
 import { particles, pixelsOf, count as fxCount } from "../lib/fx.js";
 import { threshold } from "../lib/dither.js";
@@ -879,11 +879,11 @@ export async function start(canvas, { reduced = false } = {}) {
       schedule();
       return;
     }
-    // The snake keeps time: a slow frame (a software GPU, a busy page) plays the moves of the
-    // real time that passed. Only a long gap (the first frame, lastDraw 0, or a pause such
-    // as a hidden tab) counts as 100 ms, so it does not play many moves at once.
-    const gap = now - lastDraw;
-    const dtd = gap > 1000 ? 100 : gap;
+    // The snake keeps time: a slow frame (a software GPU, a busy page, the card worlds
+    // compiling their shaders) plays the moves of the real time that passed, up to a cap.
+    // Only the first frame (lastDraw 0) counts as 100 ms. A hidden tab resets lastDraw
+    // (visibilitychange), so it never plays many moves at once.
+    const dtd = frameDelta(now - lastDraw, lastDraw === 0);
     lastDraw = now;
     if (snake && heroVisible && !reduced) {
       if (now >= pauseUntil) acc += dtd;

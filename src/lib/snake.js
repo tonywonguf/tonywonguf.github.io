@@ -20,6 +20,15 @@ export function rng(seed) {
   };
 }
 
+// The time the field's snake clock plays for one frame. A slow frame plays the real time
+// that passed (so a stall of 1.3 s, for example while the card worlds compile on a slow
+// page, does not lose moves), up to MAX_CATCHUP_MS so a very long stall cannot play a long
+// run of moves at once. The first frame counts as 100 ms.
+export const MAX_CATCHUP_MS = 3000;
+export function frameDelta(gap, first) {
+  return first ? 100 : Math.max(0, Math.min(gap, MAX_CATCHUP_MS));
+}
+
 export class Snake {
   /**
    * @param {number[][]} adj neighbour lists (local indices)

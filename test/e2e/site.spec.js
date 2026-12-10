@@ -601,8 +601,10 @@ test.describe("field (G2, G9)", () => {
     await page.waitForTimeout(1200);
     expect((await read()).map((r) => r.sum)).toEqual(a1.map((r) => r.sum));
     await page.locator(".mode").click();
-    await expect.poll(async () => (await read())[0].top).not.toBe(a1[0].top);
-    for (const r of await read()) expect(r.top).toBe(r.face);
+    // The cards draw one after another: wait until each one shows the new face color.
+    await expect
+      .poll(async () => (await read()).every((r, i) => r.top !== a1[i].top && r.top === r.face), { timeout: 10000 })
+      .toBe(true);
   });
 });
 
