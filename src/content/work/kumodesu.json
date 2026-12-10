@@ -25,7 +25,11 @@
     "22 ms at p50 and 60 ms at p95 from a warm local daemon (README:27).",
     "On 27 rubric tasks, Haiku with the hook scored 28.4 points more than with the full native list (docs/13:360).",
     "Against other skill routers running their own code on the same prompts, it kept the highest recall (docs/10).",
-    "A description optimizer keeps a rewritten search text only if that skill gets more correct hints and no other skill gets worse."
+    "A description optimizer keeps a rewritten search text only if that skill gets more correct hints and no other skill gets worse.",
+    "A bigger embedder (Skill-Venus, 0.6B) gave fewer wrong sure hints (805 to 683 of 1,816 held-out prompts) and a little more recall (71.9 to 74.1%). But it took 3.8 s at p95 on my desktop CPU, against 69 ms for MiniLM, so MiniLM stays. A small copy distilled from it kept the speed but lost the recall gain.",
+    "At 2,508 skills, a small reranker on the unsure cases cut prompts with a wrong sure hint from 473 to 45 at the same recall (84%). The cost: the unsure path takes 264 to 403 ms at p95, so it is not in the default install yet.",
+    "On 82 SWE-bench Verified tasks, my full agent setup passed 52 (63%), below plain Claude Code at 55 (67%). One cause was a wrong Kumodesu hint on coding prompts. A fix cut wrong hints from 94 to 3 of 119 coding prompts; it runs in shadow mode on live prompts before it can go live.",
+    "Outside skills must beat what is installed in a paired test. With a blind test writer, 0 of 12 skills that looked close passed: tests written after reading a skill favor that skill."
   ],
   "stack": ["Rust", "SQLite", "ONNX Runtime (MiniLM)", "Python (benchmarks)", "Claude Code hooks"],
   "repo": "https://github.com/tonywonguf/kumodesu",
