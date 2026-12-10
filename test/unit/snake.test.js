@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildGraph, largestComponent, decodeTiles, tileCenter } from "../../src/lib/graph.js";
-import { Snake, rng } from "../../src/lib/snake.js";
+import { Snake, rng, frameDelta, MAX_CATCHUP_MS } from "../../src/lib/snake.js";
 
 const field = JSON.parse(readFileSync(new URL("../../public/field.json", import.meta.url)));
 const tiles = decodeTiles(field.tiles);
@@ -409,5 +409,28 @@ describe("snake start state (bug: the start body broke the invariant)", () => {
   it("a graph with no cycle throws at once, not on the first move", () => {
     const path = Array.from({ length: 10 }, (_, i) => [i - 1, i + 1].filter((v) => v >= 0 && v < 10));
     expect(() => new Snake(path, { seed: 1, startLen: 3 })).toThrow(/too small/);
+  });
+});
+
+describe("frameDelta: the snake clock for one frame", () => {
+  it("plays the real time of a normal and of a slow frame", () => {
+    expect(frameDelta(25, false)).toBe(25);
+    expect(frameDelta(900, false)).toBe(900);
+  });
+  it("keeps the time of a stall of more than a second (card shaders compile on a slow page)", () => {
+    expect(frameDelta(1300, false)).toBe(1300);
+    expect(frameDelta(1001, false)).toBe(1001);
+  });
+  it("caps a very long stall, so it cannot play a long run of moves at once", () => {
+    expect(frameDelta(MAX_CATCHUP_MS, false)).toBe(MAX_CATCHUP_MS);
+    expect(frameDelta(MAX_CATCHUP_MS + 1, false)).toBe(MAX_CATCHUP_MS);
+    expect(frameDelta(60000, false)).toBe(MAX_CATCHUP_MS);
+  });
+  it("counts the first frame as 100 ms, whatever the gap", () => {
+    expect(frameDelta(123456789, true)).toBe(100);
+    expect(frameDelta(5, true)).toBe(100);
+  });
+  it("never goes below zero", () => {
+    expect(frameDelta(-5, false)).toBe(0);
   });
 });
