@@ -1,0 +1,14 @@
+id: js-no-console-log
+snapshots:
+  console.debug(x);:
+    labels:
+    - source: console.debug(x)
+      style: primary
+      start: 0
+      end: 16
+  "console.log(\"here\", x);":
+    labels:
+    - source: console.log("here", x)
+      style: primary
+      start: 0
+      end: 22

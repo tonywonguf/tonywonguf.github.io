@@ -1,0 +1,61 @@
+name: prgate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: prgate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  prgate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && pip install --quiet ast-grep-cli
+      - run: npm install --global --silent @fission-ai/openspec@2.1.1
+      - name: prgate token present?
+        env:
+          HAS_TOKEN: ${{ secrets.PRGATE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::warning::secret PRGATE_TOKEN is missing; prgate did not run (local receipts still gate merges)"
+            echo "PRGATE_READY=false" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v4
+        if: env.PRGATE_READY != 'false'
+        with:
+          repository: tonywonguf/prgate
+          token: ${{ secrets.PRGATE_TOKEN }}
+          ref: 6662045a7d15f40e347c210d1a183898f32becf9
+          path: tools/prgate
+      - name: prgate
+        if: env.PRGATE_READY != 'false'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/body.md"
+          python3 tools/prgate/bin/prgate run --ci --base "origin/$BASE_REF" --body-file "$RUNNER_TEMP/body.md" --title "$PR_TITLE" --out prgate-out
+      - name: comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test -e tools/prgate/bin/prgate && python3 tools/prgate/bin/prgate comment --pr ${{ github.event.pull_request.number }} prgate-out || true
+      - uses: actions/upload-artifact@v4
+        if: always() && env.PRGATE_READY != 'false'
+        with:
+          name: prgate-report
+          path: prgate-out

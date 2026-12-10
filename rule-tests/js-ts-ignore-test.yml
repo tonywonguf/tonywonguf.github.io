@@ -1,0 +1,15 @@
+id: js-ts-ignore
+valid:
+  - |
+    // @ts-expect-error -- the lib types miss this field
+    use(x.extra);
+invalid:
+  - |
+    // @ts-ignore
+    use(x.extra);
+  - |
+    // @ts-nocheck
+    const a = 1;
+  - |
+    // @ts-expect-error
+    use(x.extra);

@@ -1,0 +1,10 @@
+id: empty-promise-catch
+language: tsx
+severity: error
+message: An empty promise catch swallows the error
+note: Log the error with context, or rethrow it.
+rule:
+  any:
+    - pattern: $P.catch(() => {})
+    - pattern: $P.catch(function () {})
+    - pattern: $P.catch(($E) => {})

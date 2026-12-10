@@ -1,0 +1,14 @@
+id: js-no-settimeout
+language: tsx
+severity: error
+message: setTimeout used as a delay. Fix the root cause instead
+note: |
+  A timeout that waits for "enough time" hides a race. Wait for the real event or state:
+  await the promise, listen for the event, or poll with a deadline. For a debounce or a real
+  timer, use a named helper and write the reason above the line:
+  `// ast-grep-ignore: js-no-settimeout -- REASON`.
+rule:
+  any:
+    - pattern: setTimeout($$$)
+    - pattern: window.setTimeout($$$)
+    - pattern: globalThis.setTimeout($$$)

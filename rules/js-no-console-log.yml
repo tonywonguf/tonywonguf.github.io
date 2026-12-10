@@ -1,0 +1,11 @@
+id: js-no-console-log
+language: tsx
+severity: warning
+message: console.log is a leftover debug line
+note: |
+  Remove it. For a CLI that prints on purpose, write to process.stdout or use the project
+  logger, so the output has one place. Use console.error only in a catch that handles the error.
+rule:
+  any:
+    - pattern: console.log($$$)
+    - pattern: console.debug($$$)

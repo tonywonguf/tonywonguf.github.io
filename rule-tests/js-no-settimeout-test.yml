@@ -1,0 +1,7 @@
+id: js-no-settimeout
+valid:
+  - await once(server, "listening");
+  - clearTimeout(t);
+invalid:
+  - setTimeout(() => done(), 500);
+  - window.setTimeout(fn, 100);

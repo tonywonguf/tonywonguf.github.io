@@ -1,0 +1,16 @@
+id: js-no-use-effect
+language: tsx
+severity: error
+message: useEffect in product code. Derive the value during render, or handle it in the event handler
+note: |
+  Most effects are not needed. Compute from props and state in render (useMemo only if it is
+  slow), run work from the event that caused it, key a component to reset its state, and use
+  a data library or useSyncExternalStore for outside data. For a true sync with the outside
+  world, write the reason above the line:
+  `// ast-grep-ignore: js-no-use-effect -- REASON`.
+rule:
+  any:
+    - pattern: useEffect($$$)
+    - pattern: useLayoutEffect($$$)
+    - pattern: React.useEffect($$$)
+    - pattern: React.useLayoutEffect($$$)

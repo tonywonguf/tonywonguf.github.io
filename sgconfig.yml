@@ -1,0 +1,8 @@
+# ast-grep rules for JavaScript and TypeScript (and JSX/TSX). Test with: ast-grep test -c sgconfig.yml
+# All files parse with the tsx grammar, so one rule covers .js, .mjs, .ts, .jsx and .tsx.
+ruleDirs:
+  - rules
+testConfigs:
+  - testDir: rule-tests
+languageGlobs:
+  tsx: ["*.js", "*.mjs", "*.cjs", "*.jsx", "*.ts"]

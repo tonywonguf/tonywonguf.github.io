@@ -1,0 +1,12 @@
+id: js-explaining-comment
+valid:
+  - |
+    // because the API cuts a page at 100 rows
+    const limit = 100;
+invalid:
+  - |
+    // Loop through the rows
+    for (const r of rows) {}
+  - |
+    // Set the limit to 100
+    const limit = 100;

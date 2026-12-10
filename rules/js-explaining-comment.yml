@@ -1,0 +1,11 @@
+id: js-explaining-comment
+language: tsx
+severity: warning
+message: A comment tells what the next line does
+note: |
+  Delete the comment and make the code say it: a better name, or extract the lines into a function.
+  Keep only a comment that gives a reason (why, a link, a trap), and start it with "because",
+  "why", "note" or "see".
+rule:
+  kind: comment
+  regex: '^//\s*(This |The following|Here we|Now we|We |First,? |Next,? |Then,? |Loop (over|through)|Iterate|Set |Sets |Get |Gets |Increment|Decrement|Initiali[sz]e|Return |Returns |Create |Creates |Call |Calls |Check if|Import )'
