@@ -173,6 +173,7 @@ test.describe("work cards and case studies (G4)", () => {
       await expect(src).toContainText(work[id].proof.source.file);
       await expect(src).toContainText(work[id].proof.source.commit.slice(0, 7));
       await expect(d.locator(".case-more ul").first().locator("li")).toHaveCount(work[id].how.length);
+      if (work[id].depth?.length) await expect(d.locator(".case-more ul").nth(1).locator("li")).toHaveText(work[id].depth);
       if (work[id].repo) await expect(d.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", work[id].repo);
       await page.keyboard.press("Escape");
       await expect(d).toBeHidden({ timeout: 10000 });
