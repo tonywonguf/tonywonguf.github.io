@@ -45,11 +45,13 @@ test.describe("first screen (G1)", () => {
     await page.waitForTimeout(2500);
     expect(errs).toEqual([]);
   });
-  test("the top of the first project shows at the fold (1440x900)", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    const box = await page.locator("[data-wild]").first().boundingBox();
-    expect(box.y).toBeLessThan(900 - 40);
+  test("the heading of the work shows at the fold", async ({ page }) => {
+    for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const box = await page.locator("#work-h").boundingBox();
+      expect(box.y + box.height, `${width} x ${height}`).toBeLessThanOrEqual(height);
+    }
   });
   test("email link is built by script and the HTML has no address", async ({ page, request }) => {
     const html = await (await request.get("/")).text();
@@ -140,7 +142,8 @@ test.describe("resume sheet (G5)", () => {
     const img = sheet.locator(".pdf-fallback img").first();
     await expect(img).toBeVisible();
     await expect(img).toHaveAttribute("alt", /resume of Tony Wong/);
-    expect(await img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(1000);
+    // The box of the picture is on the screen before its file is there.
+    await expect.poll(() => img.evaluate((i) => (i.complete ? i.naturalWidth : 0)), { timeout: 10000 }).toBeGreaterThan(1000);
     await ctx.close();
   });
   test("a browser with a PDF viewer gets the PDF inline, over the pictures", async ({ browser }) => {
@@ -267,7 +270,7 @@ test.describe("keyboard (G10)", () => {
   test("tab order and visible focus", async ({ page }) => {
     await page.goto("/");
     const order = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) {
       await page.keyboard.press("Tab");
       order.push(await page.evaluate(() => {
         const a = document.activeElement;
@@ -280,10 +283,10 @@ test.describe("keyboard (G10)", () => {
     const names = order.map((s) => s.split("|")[0]);
     // Pass 9: no season switcher; the light and dark button follows the nav.
     expect(names[4]).toMatch(/^Switch to (light|dark) mode$/);
-    expect([...names.slice(0, 4), ...names.slice(5, 9)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email"]);
-    // The first project: its name, its repository, and then the field to try it.
+    expect([...names.slice(0, 4), ...names.slice(5, 10)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email", "Feed the snake"]);
+    // The first project: its name, its repository, and then the text box to try it.
     const { title } = work[main.work[0]];
-    expect(names.slice(9, 12)).toEqual([title, `${title} on GitHub`, "A prompt for the spider"]);
+    expect(names.slice(10, 13)).toEqual([title, `${title} on GitHub`, "A prompt for the spider"]);
     expect(order.every((s) => s.endsWith("|true"))).toBe(true);
   });
   test("skip link moves to the work section", async ({ page }) => {
@@ -391,209 +394,7 @@ test.describe("variants (G6)", () => {
   });
 });
 
-test.describe("field (G2, G9)", () => {
-  test("starts after load, plays, and draws a frame quickly", async ({ page }) => {
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto("/?gl=1");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    const r = await page.evaluate(async () => {
-      const f = document.getElementById("field").__field;
-      const s0 = f.snake.steps;
-      let frames = 0;
-      const count = () => { frames++; requestAnimationFrame(count); };
-      requestAnimationFrame(count);
-      // About 4 steps per second, and a short stop after each meal.
-      await new Promise((res) => setTimeout(res, 2500));
-      const gl = document.getElementById("field").getContext("webgl2");
-      const px = new Uint8Array(4);
-      const t0 = performance.now();
-      for (let i = 0; i < 20; i++) { f.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-      return { frames, steps: f.snake.steps - s0, ms: (performance.now() - t0) / 20, tiles: f.tiles };
-    });
-    expect(r.steps, `${r.frames} browser frames in 2.5 s, ${r.ms.toFixed(1)} ms for each field frame`).toBeGreaterThan(3);
-    expect(r.tiles).toBeGreaterThan(1000);
-    console.log(`field frame (software GL, CPU): ${r.ms.toFixed(2)} ms at 1920x1080`);
-  });
-  // Reads the live field canvas and counts the drawn pixels inside a page box.
-  const drawnIn = (page, sel) =>
-    page.evaluate((sel) => {
-      const c = document.getElementById("field");
-      const f = c.__field;
-      const gl = c.getContext("webgl2");
-      f.draw();
-      const px = new Uint8Array(c.width * c.height * 4);
-      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      let on = 0;
-      let all = 0;
-      // The box of the text itself (a block can be wider than its text).
-      const boxes = [...document.querySelectorAll(sel)].map((e) => {
-        const r = document.createRange();
-        r.selectNodeContents(e);
-        return r.getBoundingClientRect();
-      });
-      for (const r of boxes)
-        for (let y = Math.max(0, Math.floor(r.top / 3)); y < Math.min(c.height, Math.ceil(r.bottom / 3)); y++)
-          for (let x = Math.max(0, Math.floor(r.left / 3)); x < Math.min(c.width, Math.ceil(r.right / 3)); x++) {
-            all++;
-            if (px[((c.height - 1 - y) * c.width + x) * 4 + 3] > 0) on++;
-          }
-      let total = 0;
-      for (let i = 3; i < px.length; i += 4) if (px[i] > 0) total++;
-      return { on, all, total };
-    }, sel);
-  test("calm zones: no texture behind the hero text, the work text or the field note", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?gl=1");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    await page.waitForTimeout(800);
-    const hero = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *");
-    expect(hero.all).toBeGreaterThan(5000);
-    expect(hero.on).toBe(0);
-    expect(hero.total).toBeGreaterThan(5000); // the field is on the right
-    await page.locator("#work").evaluate((e) => e.scrollIntoView());
-    await page.waitForTimeout(400);
-    const work = await drawnIn(page, ".work h2, [data-wild] h3, [data-wild] form, [data-wild] [data-talk], .more");
-    expect(work.all).toBeGreaterThan(5000);
-    expect(work.on).toBe(0);
-  });
-  for (const [scheme, motion] of [["dark", "no-preference"], ["light", "no-preference"], ["light", "reduce"]]) {
-    test(`the field is on the screen, not only in the canvas (${scheme}, motion ${motion})`, async ({ browser }) => {
-      // readPixels sees the canvas buffer even when CSS clips the canvas away; a screenshot does not.
-      // Reduced motion uses the still canvas, which has its own position.
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, reducedMotion: motion });
-      const page = await ctx.newPage();
-      await page.goto("/?gl=1");
-      await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-      await page.waitForTimeout(1200);
-      const png = await page.screenshot({ clip: { x: 820, y: 140, width: 480, height: 400 } });
-      const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      const bg = [data[0], data[1], data[2]]; // the top left corner is plain surface
-      let off = 0;
-      for (let i = 0; i < data.length; i += 3)
-        if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) off++;
-      expect(off / (data.length / 3)).toBeGreaterThan(0.05);
-      await ctx.close();
-    });
-  }
-  test("the snake has a face and a planned route; the route reaches the food", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?gl=1");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    // The route shows after its reveal.
-    await expect.poll(() => page.evaluate(() => document.getElementById("field").__field.route), { timeout: 10000 }).toBeGreaterThan(0);
-    // The face shows only where the zone is strong; near the hero text the whole snake
-    // dissolves. So read frames until the head is in the strong zone (a few seconds at most).
-    const read = () => page.evaluate(() => {
-      const c = document.getElementById("field");
-      const f = c.__field;
-      const gl = c.getContext("webgl2");
-      f.draw();
-      const px = new Uint8Array(c.width * c.height * 4);
-      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const [hx, hy] = f.head;
-      const ink = f.colors.ink.map((v) => Math.round(v * 255));
-      const acc = f.colors.accent.map((v) => Math.round(v * 255));
-      let eyes = 0;
-      let head = 0;
-      for (let y = Math.floor(hy) - 9; y <= hy + 9; y++)
-        for (let x = Math.floor(hx) - 9; x <= hx + 9; x++) {
-          if (x < 0 || y < 0 || x >= c.width || y >= c.height) continue;
-          const i = ((c.height - 1 - y) * c.width + x) * 4;
-          if (px[i + 3] < 250) continue;
-          const d = (q) => Math.abs(px[i] - q[0]) + Math.abs(px[i + 1] - q[1]) + Math.abs(px[i + 2] - q[2]);
-          if (d(ink) < 12) eyes++;
-          if (d(acc) < 12) head++;
-        }
-      return { eyes, head, route: f.route };
-    });
-    // Two eyes of 2 x 2 (at least 3 ink pixels: a blink can hide some) on a head tile that is
-    // filled solid in the accent colour (pass 5: no round cap in the signal colour).
-    let r;
-    await expect.poll(async () => {
-      r = await read();
-      return r.eyes >= 3 && r.head > 25;
-    }, { timeout: 20000, intervals: [300] }).toBe(true);
-    expect(r.route).toBeGreaterThan(0);
-  });
-  // The seasonal layer and the snake in every season and mode: no errors, the field shows,
-  // and no effect pixel lies on text. The screenshots are kept with the test results.
-  for (const season of ["spring", "summer", "autumn", "winter"])
-    for (const mode of ["dark", "light"])
-      test(`seasonal effect and snake: ${season} ${mode}`, async ({ browser }, info) => {
-        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: mode });
-        const page = await ctx.newPage();
-        const errs = watchErrors(page);
-        await page.goto(`/?gl=1&season=${season}`);
-        await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-        await expect(page.locator("html")).toHaveAttribute("data-season", season);
-        await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
-        await expect(page.locator("#fx.on")).toHaveCount(1);
-        await page.waitForTimeout(1500);
-        const r = await page.evaluate(() => {
-          const c = document.getElementById("fx");
-          const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-          let total = 0;
-          for (let i = 3; i < d.length; i += 4) if (d[i]) total++;
-          const boxes = [...document.querySelectorAll(".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, header.top a")].map((e) => {
-            const r = document.createRange();
-            r.selectNodeContents(e);
-            return r.getBoundingClientRect();
-          });
-          let on = 0;
-          for (const b of boxes)
-            for (let y = Math.max(0, Math.floor(b.top / 3)); y < Math.min(c.height, Math.ceil(b.bottom / 3)); y++)
-              for (let x = Math.max(0, Math.floor(b.left / 3)); x < Math.min(c.width, Math.ceil(b.right / 3)); x++)
-                if (d[(y * c.width + x) * 4 + 3]) on++;
-          return { total, on, share: total / (c.width * c.height) };
-        });
-        expect(r.on).toBe(0);
-        expect(r.total).toBeGreaterThan(0);
-        // Sparse: a few dozen pixels, far below one per cent of the canvas.
-        expect(r.share).toBeLessThan(0.005);
-        const png = await page.screenshot({ clip: { x: 640, y: 80, width: 800, height: 620 } });
-        await info.attach(`p4-${season}-${mode}`, { body: png, contentType: "image/png" });
-        const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-        const bg = [data[0], data[1], data[2]];
-        let off = 0;
-        for (let i = 0; i < data.length; i += 3)
-          if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 40) off++;
-        expect(off / (data.length / 3)).toBeGreaterThan(0.03);
-        expect(errs).toEqual([]);
-        await ctx.close();
-      });
-  test("reduced motion: no seasonal effect layer", async ({ browser }) => {
-    const ctx = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await ctx.newPage();
-    await page.goto("/?gl=1");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    await page.waitForTimeout(500);
-    await expect(page.locator("#fx")).toHaveCount(0);
-    await ctx.close();
-  });
-  test("phone: the field stays in the band below the actions", async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    const page = await ctx.newPage();
-    await page.goto("/?gl=1");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    await page.waitForTimeout(800);
-    const text = await drawnIn(page, ".hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *");
-    expect(text.on).toBe(0);
-    expect(text.total).toBeGreaterThan(500);
-    expect(await page.evaluate(() => document.getElementById("field").__field.snake)).not.toBeNull();
-    await ctx.close();
-  });
-  test("reduced motion: one still frame, the snake does not move", async ({ browser }) => {
-    const ctx = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await ctx.newPage();
-    await page.goto("/");
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
-    const a = await page.evaluate(() => document.getElementById("field").__field.snake.steps);
-    await page.waitForTimeout(1000);
-    const b = await page.evaluate(() => document.getElementById("field").__field.snake.steps);
-    expect(a).toBe(b);
-    expect(a).toBeGreaterThan(0);
-    await ctx.close();
-  });
+test.describe("no GPU", () => {
   test("no WebGL: the page works and logs no error", async ({ browser }) => {
     const ctx = await browser.newContext();
     await ctx.addInitScript(() => {
@@ -613,18 +414,14 @@ test.describe("field (G2, G9)", () => {
     await ctx.close();
   });
 
-  test("software GL: still field, static card pictures, no three.js download", async ({ page, browserName }) => {
+  test("software GL: static card pictures, no three.js download", async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "WebKit hides the name of the GPU, so the page cannot see a software GPU");
     const urls = [];
     page.on("request", (r) => urls.push(r.url()));
     await page.goto(cardPage);
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 10000 });
     await expect(page.locator("html")).toHaveAttribute("data-gpu", "soft");
-    const a = await page.evaluate(() => document.getElementById("field").__field.snake.steps);
     await page.locator("#work").scrollIntoViewIfNeeded();
     await page.waitForTimeout(1500);
-    const b = await page.evaluate(() => document.getElementById("field").__field.snake.steps);
-    expect(a).toBe(b);
     await expect(page.locator(".card.gl")).toHaveCount(0);
     expect(urls.some((u) => /cards\./.test(u))).toBe(false);
     // Pass 9: each card shows a still frame of its world (raw WebGL, no three.js): many
@@ -1040,7 +837,7 @@ test.describe("card worlds (pass 8)", () => {
     await page.locator("#work").scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
     await page.waitForTimeout(1500);
-    // The field and the pond draw on canvases in the page; the GPU check loses its context.
+    // The pond draws on a canvas in the page; the GPU check loses its context.
     // What stays is the one off-page context that the cards share.
     const live = await page.evaluate(() => window.__gl.filter((e) => !e.c.isConnected && !e.g.isContextLost()).length);
     expect(live).toBe(1);
@@ -1084,9 +881,9 @@ test.describe("card worlds (pass 8)", () => {
     await ctx.close();
   });
 
-  // Hotfix 2026-12-09 (CI, software GL): a slow page must not starve the field. The worlds
-  // back off (half rate, then a still frame), and the snake keeps time, not frames.
-  test("a slow page: the worlds back off to a still frame and the snake keeps time", async ({ page }) => {
+  // Hotfix 2026-12-09 (CI, software GL): on a slow page the worlds back off (half rate, then
+  // a still frame).
+  test("a slow page: the worlds back off to a still frame", async ({ page }) => {
     await page.addInitScript(() => {
       // Each browser frame takes at least 250 ms (4 fps), as on a very slow software GPU.
       const burn = () => { const t = performance.now(); while (performance.now() - t < 250); requestAnimationFrame(burn); };
@@ -1109,16 +906,6 @@ test.describe("card worlds (pass 8)", () => {
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--card-face").trim())).not.toBe(face0);
     await expect.poll(() => pixels(page), { timeout: 5000 }).not.toBe(pa);
     expect(await travel()).toEqual(a);
-    await page.evaluate(() => scrollTo(0, 0));
-    await expect(page.locator("#field.on")).toHaveCount(1, { timeout: 15000 });
-    const steps = await page.evaluate(async () => {
-      const f = document.getElementById("field").__field;
-      const s0 = f.snake.steps;
-      await new Promise((res) => setTimeout(res, 2500));
-      return f.snake.steps - s0;
-    });
-    // STEP_MS 260: 2.5 s is 9 steps; at 4 fps a frame-tied snake (100 ms a frame) made 3.
-    expect(steps).toBeGreaterThan(5);
     await page.locator("#work").scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     expect(await travel()).toEqual(a);
@@ -1536,9 +1323,10 @@ test.describe("card dive (pass 9)", () => {
     await page.getByRole("button", { name: work[id].title, exact: true }).click();
     const d = page.locator(`dialog#case-${id}`);
     await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
-    const n = (await trace(page)).length;
     await page.evaluate((id) => {
       const w = document.querySelector(".cards").worlds, d = document.getElementById(`case-${id}`);
+      // The return starts with the key. The frames of the open world before it do not count.
+      addEventListener("keydown", () => (window.__from = w.dive.state.trace.length), { capture: true, once: true });
       // The dive back-off as on a slow page (the level only goes up).
       w.dive.state.pace.level = 1;
       // The dive is over when the dialog closes, not one close event later.
@@ -1551,7 +1339,7 @@ test.describe("card dive (pass 9)", () => {
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden({ timeout: 10000 });
     expect(await page.evaluate(() => window.__endedAtClose)).toBe(true);
-    const frames = (await trace(page)).slice(n);
+    const frames = (await trace(page)).slice(await page.evaluate(() => window.__from));
     // Each frame of the move scales the copy; the last frame (on the card) is the live world.
     expect(frames.length).toBeGreaterThan(1);
     expect(frames.slice(0, -1).map((f) => f.s)).toEqual(frames.slice(0, -1).map(() => true));
@@ -1588,71 +1376,3 @@ test.describe("card dive (pass 9)", () => {
   });
 });
 
-// Hotfix 2026-12-09: a fast touch fling on a phone must not make the snake field jitter.
-// Each frame (rAF) compares where the field draws its page content with where the page
-// is. A fixed canvas that the main thread redraws for each scroll position lags the page
-// in a fling; on a phone the canvas now scrolls with the page. Gate: band error at most
-// 1 device px, the field never moves against the scroll. Chromium only (CDP gestures);
-// the iPhone profile is the iPhone size and touch in Chromium.
-test.describe("field: fast fling on a phone (hotfix)", () => {
-  const profiles = {
-    android: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
-    iphone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
-  };
-  const pages = ["/", ...hidden.map((v) => `/r/${v.slug}/`)];
-  for (const [name, profile] of Object.entries(profiles))
-    for (const path of pages)
-      test(`${name} ${path}: the field stays in step with the page`, async ({ browser, browserName }) => {
-        test.skip(browserName !== "chromium", "CDP scroll gestures");
-        const ctx = await browser.newContext(profile);
-        await ctx.addInitScript(() => {
-          const rec = (window.__rec = { frames: [], drawScroll: null, off: null, on: false });
-          const P = WebGL2RenderingContext.prototype;
-          const u2 = P.uniform2i;
-          P.uniform2i = function (loc, x, y) { if (this.canvas.id === "field") rec.off = y; return u2.call(this, loc, x, y); };
-          const da = P.drawArrays;
-          P.drawArrays = function (...a) { if (this.canvas.id === "field") rec.drawScroll = scrollY; return da.apply(this, a); };
-          const loop = () => {
-            const c = document.getElementById("field");
-            if (c && rec.on) {
-              const r = c.getBoundingClientRect();
-              rec.frames.push({ sy: scrollY, top: r.top, off: rec.off, ds: rec.drawScroll, paged: c.classList.contains("paged"), cell: parseFloat(c.style.width) / c.width });
-            }
-            requestAnimationFrame(loop);
-          };
-          requestAnimationFrame(loop);
-        });
-        const page = await ctx.newPage();
-        await page.goto(`${path}?gl=1`);
-        await page.waitForFunction(() => document.getElementById("field")?.classList.contains("on"), null, { timeout: 20000 });
-        await page.waitForTimeout(800);
-        const cdp = await ctx.newCDPSession(page);
-        const fling = (dy, speed) => cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 600, yDistance: dy, speed, gestureSourceType: "default", preventFling: false });
-        await page.evaluate(() => (window.__rec.on = true));
-        await fling(-500, 3000);
-        await fling(-1400, 6000);
-        await fling(1400, 5000); // a reverse fling
-        const mid = fling(-1200, 4500);
-        await page.waitForTimeout(100);
-        await page.setViewportSize({ width: profile.viewport.width, height: profile.viewport.height - 55 }); // the URL bar collapses
-        await mid;
-        await page.waitForTimeout(300);
-        const frames = await page.evaluate(() => window.__rec.frames);
-        await ctx.close();
-        const H = profile.viewport.height;
-        let maxErr = 0, flips = 0, moving = 0, prev = null;
-        for (const f of frames.filter((f) => f.sy < H)) {
-          const err = f.paged ? f.top + f.sy : f.sy - (f.ds ?? f.sy);
-          maxErr = Math.max(maxErr, Math.abs(err) * profile.deviceScaleFactor);
-          const pos = f.paged ? f.top : -(f.off ?? 0) * f.cell;
-          if (prev && Math.abs(f.sy - prev.sy) > 0.5) {
-            moving++;
-            if ((pos - prev.pos) * (f.sy - prev.sy) > 0) flips++;
-          }
-          prev = { ...f, pos };
-        }
-        expect(moving, "frames with scroll in the hero").toBeGreaterThan(1);
-        expect(maxErr, "band error in device px").toBeLessThanOrEqual(1);
-        expect(flips, "the field moves against the scroll").toBe(0);
-      });
-});

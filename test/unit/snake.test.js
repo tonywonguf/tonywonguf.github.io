@@ -1,10 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { buildGraph, largestComponent, decodeTiles, tileCenter } from "../../src/lib/graph.js";
-import { Snake, rng, frameDelta, MAX_CATCHUP_MS } from "../../src/lib/snake.js";
+import { patch } from "../../src/lib/spectre.js";
+import { buildGraph, largestComponent, tileCenter } from "../../src/lib/graph.js";
+import { Snake, rng } from "../../src/lib/snake.js";
 
-const field = JSON.parse(readFileSync(new URL("../../public/field.json", import.meta.url)));
-const tiles = decodeTiles(field.tiles);
+const tiles = patch(5, [-92, -58, 92, 100]);
 const full = buildGraph(tiles).adj;
 // The hero region the site uses: a box of about 60 x 40 units.
 const region = largestComponent(full, (i) => {
@@ -412,25 +411,42 @@ describe("snake start state (bug: the start body broke the invariant)", () => {
   });
 });
 
-describe("frameDelta: the snake clock for one frame", () => {
-  it("plays the real time of a normal and of a slow frame", () => {
-    expect(frameDelta(25, false)).toBe(25);
-    expect(frameDelta(900, false)).toBe(900);
+describe("food from a visitor", () => {
+  // A ring of 12 tiles.
+  const ring = Array.from({ length: 12 }, (_, i) => [(i + 11) % 12, (i + 1) % 12].sort((a, b) => a - b));
+  const start = () => new Snake(ring, { body: [2, 1, 0], food: 5, startLen: 3, maxLen: 6 });
+  it("takes the place of food that the snake found itself", () => {
+    const s = start();
+    expect(s.given).toBe(false);
+    expect(s.feed(8)).toBe(true);
+    expect([s.food, s.given, s.wanted]).toEqual([8, true, []]);
   });
-  it("keeps the time of a stall of more than a second (card shaders compile on a slow page)", () => {
-    expect(frameDelta(1300, false)).toBe(1300);
-    expect(frameDelta(1001, false)).toBe(1001);
+  it("more food waits its turn, and no tile gets food two times", () => {
+    const s = start();
+    s.feed(5);
+    expect(s.feed(5)).toBe(false);
+    expect(s.feed(7)).toBe(true);
+    expect(s.feed(7)).toBe(false);
+    expect(s.feed(1)).toBe(false); // on the snake
+    const ate = [];
+    for (let n = 0; n < 5; n++) if (s.step().ate) ate.push(s.head);
+    expect(ate).toEqual([5, 7]);
+    expect([s.given, s.wanted.length, s.eaten]).toEqual([false, 0, 2]);
   });
-  it("caps a very long stall, so it cannot play a long run of moves at once", () => {
-    expect(frameDelta(MAX_CATCHUP_MS, false)).toBe(MAX_CATCHUP_MS);
-    expect(frameDelta(MAX_CATCHUP_MS + 1, false)).toBe(MAX_CATCHUP_MS);
-    expect(frameDelta(60000, false)).toBe(MAX_CATCHUP_MS);
+  it("eats food that is on the way to other food", () => {
+    const s = start();
+    s.feed(7);
+    s.feed(4);
+    s.step();
+    expect(s.step()).toMatchObject({ to: 4, ate: true, grow: true });
+    expect([s.food, s.wanted]).toEqual([7, []]);
   });
-  it("counts the first frame as 100 ms, whatever the gap", () => {
-    expect(frameDelta(123456789, true)).toBe(100);
-    expect(frameDelta(5, true)).toBe(100);
+  it("distances: the moves from the head over free tiles, or -1", () => {
+    expect(start().distances()).toEqual([-1, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
-  it("never goes below zero", () => {
-    expect(frameDelta(-5, false)).toBe(0);
+  it("starts with a body that is given only when its head can get to its tail", () => {
+    const line = [[1], [0, 2], [1, 3], [2, 4], [3, 5], [4]];
+    expect(() => new Snake(line, { body: [2, 1, 0] })).toThrow("too small");
+    expect(start().body).toEqual([2, 1, 0]);
   });
 });
