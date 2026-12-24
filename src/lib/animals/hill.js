@@ -6,8 +6,8 @@ import { bark, grass } from "./land.js";
 import { columnOf } from "../board.js";
 
 export const HILL = {
-  wide: { w: 460, h: 212, xs: [212, 306, 400], top: (x) => 98 - 12 * Math.exp(-(((x - 318) / 90) ** 2)) + 34 / (1 + Math.exp((x - 150) / 13)), deep: 60, room: [36, 17] },
-  narrow: { w: 216, h: 202, xs: [44, 108, 172], top: (x) => 108 - 7 * Math.cos((x - 108) / 46), deep: 50, room: [27, 16] },
+  wide: { w: 460, h: 176, xs: [212, 306, 400], top: (x) => 89 - 12 * Math.exp(-(((x - 318) / 90) ** 2)) + 34 / (1 + Math.exp((x - 150) / 13)), deep: 46, room: [36, 17] },
+  narrow: { w: 216, h: 186, xs: [46, 108, 170], top: (x) => 95 - 5 * Math.cos((x - 108) / 46), deep: 43, room: [27, 16] },
 };
 const PH = MARMOT.h;
 const RISE = 62; // cells each second in the shaft
@@ -40,7 +40,7 @@ function earth({ L, ground, m }) {
     }
   }
   dither(g, 0, 0, L.w, L.h, T.g3, (x, y) => (y - ground(x) > 4 ? 0.55 - (y - ground(x)) / 34 : 0));
-  dither(g, 0, 0, L.w, L.h, T.g1, (x, y) => (y - ground(x) - 26) / 60);
+  dither(g, 0, 0, L.w, L.h, T.g1, (x, y) => (y - ground(x) - 22) / 50);
   // The ground goes out in a dither at the lower edge, so the page begins again.
   dither(g, 0, 0, L.w, L.h, 0, (x, y) => (y - (L.h - 20)) / 19);
   dither(g, 0, 0, L.w, L.h, 0, (x, y) => (y > ground(x) - 6 ? (Math.abs(x - cx) - half) / 22 : 0));
@@ -107,7 +107,9 @@ function earth({ L, ground, m }) {
 export function bubbles(h, board) {
   return h.m.map((m, i) => {
     const mine = board.tasks.filter((t) => home(h, board, t) === i);
-    return mine.find((t) => columnOf(t) === "needs-you") ?? mine.find((t) => columnOf(t) === "review") ?? mine.find((t) => columnOf(t) === "ready") ?? null;
+    const first = (col) => mine.find((t) => columnOf(t) === col);
+    // The words of a new task stay in view until its marmot has the slip.
+    return first("needs-you") ?? first("review") ?? first("ready") ?? mine.find((t) => columnOf(t) === "progress" && m.hold !== t.id) ?? null;
   });
 }
 export const working = (h, board, i) => board.tasks.find((t) => board.agents[i].task === t.id) ?? null;
@@ -168,9 +170,17 @@ export function stepHill(h, board, dt, { jump = false } = {}) {
     else if (col === "needs-you") { goal = m.up; next = "whistle"; }
     else if (col === "progress") { goal = m.room; next = "work"; }
     else if (!task && m.hold !== null) { goal = m.up; next = "lay"; }
+    else if (!jump) {
+      next = idle(h.t, i);
+      if (next === "dig") goal = m.room;
+      if (next === "wave") goal = m.up;
+      // It looks to one side, then to the other.
+      m.look = next === "peek" ? [0, 1, 1, 0, -1, -1][Math.floor(h.t * 1.3 + i * 2) % 6] : 0;
+    }
+    if (task) m.look = 0;
     m.mode = next;
     const d = goal - m.y;
-    const v = jump ? 1e5 : RISE * (next === "peek" ? 0.7 : 2.2);
+    const v = jump ? 1e5 : RISE * (next === "peek" || next === "dig" ? 0.8 : 2.2);
     m.moving = Math.abs(d) > 0.5;
     m.y = m.moving ? m.y + Math.sign(d) * Math.min(Math.abs(d), v * dt) : goal;
     const there = Math.abs(goal - m.y) < 0.5;
@@ -191,8 +201,18 @@ export function stepHill(h, board, dt, { jump = false } = {}) {
       h.dust.push({ x: m.x + 12, y: m.y - 11, vx: 10 + ((h.t * 91) % 14), vy: -26, t: 0.3, c: T.light });
     }
   });
+  h.m.forEach((m) => {
+    if (m.mode !== "dig" || m.moving || Math.floor(h.t * 7) === Math.floor((h.t - dt) * 7)) return;
+    const side = Math.floor(h.t * 7) % 2 ? 1 : -1;
+    h.dust.push({ x: m.x + side * 9, y: m.y - 4, vx: side * (16 + ((h.t * 53) % 16)), vy: -40, t: 0.36, c: T.g5 });
+  });
   for (const p of h.dust) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt; p.t -= dt; }
   h.dust = h.dust.filter((p) => p.t > 0);
+}
+/** What a marmot does with no task: it looks around, digs its room deeper, and waves. */
+export function idle(t, i) {
+  const at = (t + i * 3.7) % 11;
+  return at < 4.6 ? "peek" : at < 9 ? "dig" : at < 10.6 ? "wave" : "peek";
 }
 const step = (v, to, dt, jump) => (jump ? to : v < to ? Math.min(to, v + 34 * dt) : Math.max(to, v - 34 * dt));
 
@@ -211,7 +231,10 @@ function paintMarmot(g, h, m) {
   stamp(box, s, bx, top - lift);
   const hy = top - lift + (blow ? 1 : 0);
   if (!blow && m.blink < 0) for (const e of [5, 14]) { rect(box, bx + e, hy + 6, 2, 3, T.body); rect(box, bx + e, hy + 7, 2, 1, T.ink); }
-  else if (!blow) for (const e of [5, 14]) put(box, bx + e + (m.look > 0 ? 1 : 0), hy + 6, T.light);
+  else if (!blow) for (const e of [5, 14]) {
+    if (m.look) { rect(box, bx + e, hy + 6, 2, 3, T.body); rect(box, bx + e + m.look, hy + 6, 2, 3, T.ink); }
+    put(box, bx + e + m.look, hy + 6, T.light);
+  }
   // The arms: on the belly, up with a slip, or at the work.
   const arm = (side, x1, y1) => {
     const x0 = bx + 10 + side * 8;
@@ -226,6 +249,11 @@ function paintMarmot(g, h, m) {
     const hit = Math.floor(h.t * 6 + m.i) % 2;
     arm(-1, -5, 20); arm(1, 5, hit ? 13 : 19);
     limb(box, bx + 15, top + (hit ? 12 : 18), 0.8, bx + 12, top + (hit ? 7 : 21), 0.8, [T.mark]);
+  } else if (m.mode === "dig" && !m.moving) {
+    const k = Math.floor(h.t * 7) % 2;
+    arm(-1, -7, k ? 25 : 17); arm(1, 7, k ? 17 : 25);
+  } else if (m.mode === "wave" && !m.moving) {
+    arm(-1, -4, 20); arm(1, 11, Math.floor(h.t * 7) % 2 ? 5 : 8);
   } else if (blow || cheer) { arm(-1, -9, 11); arm(1, 9, 11); }
   else { arm(-1, -4, 19 + breath); arm(1, 4, 19 + breath); }
   outline(box);
@@ -255,7 +283,7 @@ export function paintHill(h, board, g) {
     if (n > 0) stamp(g, FLOWER, f.x - 3, y - n, { clipY: y });
   }
   for (const m of h.m) {
-    if (m.mode !== "work" || m.moving) continue;
+    if ((m.mode !== "work" && m.mode !== "dig") || m.moving) continue;
     // A lamp on the wall lights the room while the marmot works.
     const [rw] = h.L.room, y = m.y - 20 + (Math.floor(h.t * 5) % 7 === 0 ? 1 : 0);
     dither(g, m.x - rw + 1, m.y - 25, rw * 2 - 2, 26, T.g3, (X, Y) => (g.a[Y * g.w + X] === T.hole ? 1.02 - Math.hypot(X - m.x + rw - 8, (Y - y) * 1.3) / 34 : 0));

@@ -1,26 +1,28 @@
 {
-  "_doc": "Text and start data of the three animal scenes in the work section. The tasks are examples. The prompts are checked against public/work/skills.json.",
+  "_doc": "Text and start data of the three animal scenes in the work section. The tasks are examples. The prompts are checked against public/work/skills.json; known are skills that show their name when no prompt fits.",
   "kumodesu": {
-    "line": "A small spider that picks the right skill for each prompt.",
+    "line": "Each square is one of 156 skills. The spider picks what fits.",
     "button": "Try one",
+    "none": "nothing fits, so it stays put",
+    "known": ["pdf", "xlsx", "pptx", "skill-creator", "emil-design-eng", "research", "hallmark"],
     "prompts": [
       "merge these three PDF files into one",
       "why is this spreadsheet formula wrong",
-      "design a landing page for a bakery, make it feel warm",
+      "design a landing page, make it feel warm",
       "hello",
       "the animations feel slow, can you review them",
-      "make a powerpoint about running local models, eight slides"
+      "make a powerpoint about local models"
     ]
   },
   "murmel": {
     "line": "A task board that many coding agents share. Only you accept work.",
     "button": "Drop it",
+    "empty": "Give them a task",
     "agents": ["one", "two", "three"],
     "startMs": 3600,
     "tasks": [
-      { "title": "rename the config file", "parts": 2, "ask": "Keep the old name working?" },
-      { "title": "fix the flaky test", "parts": 3 },
-      { "title": "tidy the README", "parts": 1 }
+      { "title": "rename the config file", "parts": 2, "ask": "Keep the old name?" },
+      { "title": "fix the flaky test", "parts": 4 }
     ],
     "more": [
       { "title": "speed up the search", "parts": 3 },
@@ -28,7 +30,8 @@
       { "title": "write the release notes", "parts": 3 },
       { "title": "add a dark mode", "parts": 2, "ask": "Dark by default?" },
       { "title": "update the packages", "parts": 2 }
-    ]
+    ],
+    "typed": { "parts": 2, "ask": "Ship it when done?" }
   },
   "saola": {
     "line": "Hold a key and talk. It types clean text.",

@@ -3,12 +3,13 @@
 import data from "../content/animals.json";
 import demo from "../content/work-demo.json";
 import { TONES, grid } from "../lib/animals/pixel.js";
-import { ask, busy, landed, nodeOf, paintWeb, ripple, skillAt, stepWeb } from "../lib/animals/web.js";
+import { ask, busy, landed, nodeOf, paintWeb, ripple, skillAt, stepWeb, tags } from "../lib/animals/web.js";
+import { chosen, label, spoken } from "../lib/animals/picks.js";
 import { bubbles, paintHill, puff, stepHill, working } from "../lib/animals/hill.js";
 import { createDesk, hear, hit, paintDesk, stepDesk } from "../lib/animals/desk.js";
 import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
 import { accept, addTask, answer, columnOf, tick } from "../lib/board.js";
-import { buildIndex, route, tokens } from "../lib/router.js";
+import { buildIndex, route } from "../lib/router.js";
 import { RULES, applyRules, parseRules } from "../lib/phrases.js";
 
 const el = (tag, props = {}, ...kids) => {
@@ -38,7 +39,9 @@ class Scene {
     this.wait = 0;
   }
   $(sel) { return this.root.querySelector(sel); }
-  mount(kind) {
+  /** Build the canvas: near the view, or at once when somebody uses a control before that. */
+  mount(kind = this.kind ?? layout()) {
+    if (this.canvas && this.kind === kind) return;
     this.kind = kind;
     this.build(kind);
     const { w, h } = this.size();
@@ -80,10 +83,10 @@ class Web extends Scene {
     this.list = this.$("[data-picks]");
     this.none = this.$("[data-none]");
     this.tip = this.$("[data-tip]");
+    this.names = this.$("[data-tags]");
     this.n = 1;
-    this.picks = [];
+    this.hits = [];
     this.shown = null;
-    this.maybe = new Set();
     const next = this.$("[data-next]");
     next.addEventListener("click", () => {
       this.used = true;
@@ -91,6 +94,7 @@ class Web extends Scene {
     });
     this.box2.addEventListener("input", () => {
       this.used = true;
+      this.mount();
       this.script = null;
       this.words();
       this.due = 0.16;
@@ -103,15 +107,21 @@ class Web extends Scene {
       this.go();
     });
     this.$("form").addEventListener("submit", (e) => e.preventDefault());
-    fetch("/work/skills.json").then((r) => r.json()).then((j) => {
-      this.ix = buildIndex(j);
-      this.go(true);
-    }).catch(() => {});
   }
   size() { return this.w.L; }
+  get picks() { return this.hits.map((h) => h.index); }
+  get chars() { return Math.max(0, ...this.hits.map((h) => label(h).length)); }
   build(kind) {
-    this.w = startWeb(kind, this.picks, this.score ?? []);
+    this.w = startWeb(kind, this.picks, this.score ?? [], this.chars);
     this.shown = null;
+    this.tagged = null;
+    if (this.ix || this.asked) return;
+    this.asked = true;
+    fetch("/work/skills.json").then((r) => r.json()).then((j) => {
+      this.ix = buildIndex(j);
+      this.known = data.kumodesu.known.map((n) => this.ix.names.indexOf(n));
+      this.go(!this.script);
+    }).catch(() => {});
   }
   wire(c) {
     c.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") this.look(e); });
@@ -149,6 +159,20 @@ class Web extends Scene {
     ripple(this.w, dx, dy, key !== this.key ? 2.4 : 1.1);
     this.w.pulses.push({ t: this.w.t });
     this.key = key;
+    this.tag();
+  }
+  /** The best matches say their name at their bundles while the words go in. */
+  tag() {
+    const list = tags(this.w, this.ix.names, this.known);
+    const key = `${this.kind}${list.map((t) => t.i).join()}`;
+    if (key === this.tagged) return;
+    this.tagged = key;
+    this.at = list;
+    this.names.replaceChildren(...list.map((t) => {
+      const e = el("span", { className: `at tag${this.w.heat[t.i] > 0.45 ? " hot" : ""}`, textContent: this.ix.names[t.i] });
+      e.style.cssText = `left:calc(50% + ${t.x - this.w.L.w / 2} * var(--c));top:calc(${t.y} * var(--c))`;
+      return e;
+    }));
   }
   /** Send the spider for the skills that fit. */
   go(jump = false) {
@@ -156,17 +180,17 @@ class Web extends Scene {
     this.due = null;
     const text = this.box2.value;
     const r = route(this.ix, text);
-    const hits = [...r.sure, ...r.possible].slice(0, 3);
-    this.maybe = new Set(r.possible.map((h) => h.index));
+    this.hits = chosen(r);
     this.score = r.score;
-    this.picks = hits.map((h) => h.index);
-    ask(this.w, r.score, this.picks, { jump: jump || this.reduced, amp: 3 });
-    this.none.hidden = hits.length > 0 || !tokens(text).length && !text.trim();
-    if (!jump) this.say = hits.length ? `Picked ${hits.map((h) => (this.maybe.has(h.index) ? `maybe ${h.name}` : h.name)).join(", ")}.` : "Nothing fits, so it picks none.";
+    ask(this.w, r.score, this.picks, { jump: jump || this.reduced, chars: this.chars });
+    this.tag();
+    this.none.hidden = this.hits.length > 0 || !text.trim();
+    if (!jump) this.say = spoken(this.hits);
     if (this.reduced) this.draw();
     this.labels();
   }
   play() {
+    this.mount();
     const list = data.kumodesu.prompts;
     const text = list[this.n++ % list.length];
     if (this.reduced) {
@@ -179,19 +203,19 @@ class Web extends Scene {
   }
   labels() {
     const on = landed(this.w).filter((i) => this.picks.includes(i));
-    const key = `${this.kind}${on.join()}|${[...this.maybe].join()}`;
+    const key = `${this.kind}${on.join()}|${this.hits.map(label).join()}`;
     if (key === this.shown || !this.ix) return;
     this.shown = key;
     const keep = new Map([...this.list.children].map((li) => [li.dataset.i, li]));
-    const L = this.w.L;
+    const { w, rows } = this.w.L;
     this.list.replaceChildren(...on.map((i) => {
       const p = this.w.picks.find((q) => q.i === i && !q.up);
-      const maybe = this.maybe.has(i);
+      const { maybe } = this.hits.find((h) => h.index === i);
       const li = keep.get(String(i)) ?? el("li");
-      li.replaceChildren(this.ix.names[i], ...(maybe ? [el("small", { textContent: "maybe" })] : []));
+      li.replaceChildren(this.ix.names[i], ...(maybe ? [el("small", { textContent: " maybe" })] : []));
       li.dataset.i = i;
       li.className = `at${maybe ? " maybe" : ""}`;
-      li.style.cssText = `left:calc(50% + ${Math.round(p.slot - L.w / 2)} * var(--c));top:calc(${L.slotY + 12} * var(--c))`;
+      li.style.cssText = `left:calc(50% + ${p.slot.x - w / 2} * var(--c));top:calc(${p.slot.y} * var(--c))`;
       return li;
     }));
     if (on.length === this.picks.length && this.say) { setText(this.$("[data-say]"), this.say); this.say = null; }
@@ -212,6 +236,9 @@ class Web extends Scene {
     if (this.off > 0 && (this.off -= dt) <= 0) this.name(-1);
     stepWeb(this.w, dt);
     this.labels();
+    // The spider walks over a name, so the name goes out of its way.
+    const { x, y } = this.w.sp;
+    this.at?.forEach((t, k) => this.names.children[k].classList.toggle("under", Math.abs(t.x - x) < t.half + 24 && Math.abs(t.y + 4 - y) < 24));
   }
   lively() { return busy(this.w) || this.script; }
   paint(g) { paintWeb(this.w, g); }
@@ -235,12 +262,13 @@ class Hill extends Scene {
   size() { return this.h.L; }
   build(kind) { this.h = startHill(kind, this.b); this.keys = []; }
   drop() {
-    const more = data.murmel.more;
-    const title = this.input.value.trim();
-    if (!title) return this.input.focus();
-    const known = more.find((t) => t.title === title);
-    addTask(this.b, known ?? { title, parts: 2, ask: "Ship it when it works?" });
-    this.input.value = more[++this.n % more.length].title;
+    this.mount();
+    // An empty field drops the idea that it shows; then it shows the next idea.
+    const { more, typed } = data.murmel;
+    const title = this.input.value.trim() || this.input.placeholder;
+    addTask(this.b, more.find((t) => t.title === title) ?? { title, ...typed });
+    if (!this.input.value.trim()) this.input.placeholder = more[++this.n % more.length].title;
+    this.input.value = "";
     this.after();
   }
   act(fn, focus) {
@@ -259,21 +287,24 @@ class Hill extends Scene {
     this.labels();
   }
   labels() {
-    const ready = this.b.tasks.filter((t) => columnOf(t) === "ready").length;
-    this.$("form button").disabled = ready > 4;
+    const cols = this.b.tasks.map(columnOf);
+    const go = this.$("form button");
+    go.disabled = cols.filter((c) => c === "ready").length > 4;
+    setText(go, cols.every((c) => c === "done") ? data.murmel.empty : data.murmel.button);
     bubbles(this.h, this.b).forEach((t, i) => {
       const m = this.h.m[i];
       const job = working(this.h, this.b, i);
-      const inRoom = job && !job.ask && (m.mode === "work" || this.reduced);
+      const inRoom = job && !job.ask && (m.hold === job.id || t?.id !== job.id || this.reduced);
       setText(this.$(`[data-job="${i}"] p`), inRoom ? job.title : "");
       const ticks = this.$(`[data-ticks="${i}"]`);
-      const tk = inRoom && !m.moving ? `${job.id}:${job.done}` : "";
+      const tk = inRoom && m.mode === "work" && !m.moving ? `${job.id}:${job.done}` : "";
       if (ticks.dataset.k !== tk) {
         ticks.dataset.k = tk;
         ticks.setAttribute("aria-label", tk ? `${job.done} of ${job.parts} criteria done` : "");
         ticks.replaceChildren(...(tk ? Array.from({ length: job.parts }, (_, k) => el("i", { className: k < job.done ? "on" : "" })) : []));
       }
-      const col = t && columnOf(t);
+      // A task whose marmot is on its way shows as a new one.
+      const col = t && columnOf(t).replace("progress", "ready");
       // A bubble waits until its marmot stands on the grass.
       const there = this.reduced || col === "ready" || (col === "needs-you" ? m.mode === "whistle" && !m.moving : m.hold !== t?.id);
       const key = t && there ? `${t.id}:${col}` : "";
@@ -332,7 +363,7 @@ class Desk extends Scene {
     const key = this.$("[data-talk]");
     let byHand = false;
     const down = () => { byHand = true; this.used = true; key.classList.add("down"); this.begin(true); };
-    const up = () => { key.classList.remove("down"); this.held = false; };
+    const up = () => { key.classList.remove("down"); this.root.parentNode.classList.remove("talking"); this.held = false; };
     key.addEventListener("pointerdown", (e) => { if (e.button === 0) down(); });
     for (const t of ["pointerup", "pointercancel", "pointerleave"]) key.addEventListener(t, up);
     key.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -352,6 +383,8 @@ class Desk extends Scene {
   size() { return this.d.L; }
   build(kind) { this.d = createDesk(kind); }
   begin(held) {
+    this.mount();
+    this.root.parentNode.classList.toggle("talking", held);
     const list = demo.dictations;
     this.cur = list[this.n++ % list.length];
     this.parts = applyRules(this.cur.heard, this.rules).parts;
@@ -429,16 +462,47 @@ class Desk extends Scene {
 
 const KIND = { kumodesu: Web, murmel: Hill, saola: Desk };
 
+const layout = () => (matchMedia("(min-width: 76rem)").matches ? "wide" : "narrow");
+
 export function start(host, { reduced = false } = {}) {
   readTones();
-  const wide = matchMedia("(min-width: 76rem)");
   const scenes = [...host.querySelectorAll("[data-wild]")].map((e) => new KIND[e.dataset.wild](e, reduced));
-  const mount = () => scenes.forEach((s) => s.mount(wide.matches ? "wide" : "narrow"));
-  mount();
-  wide.addEventListener("change", mount);
-  for (const ev of ["palette", "season"]) addEventListener(ev, () => { readTones(); scenes.forEach((s) => s.draw()); });
-  if (reduced) return;
+  const drawn = () => scenes.filter((s) => s.canvas);
+  matchMedia("(min-width: 76rem)").addEventListener("change", () => drawn().forEach((s) => s.mount(layout())));
+  for (const ev of ["palette", "season"]) addEventListener(ev, () => { readTones(); drawn().forEach((s) => s.draw()); });
 
+  // Each scene is built in its own task when it comes near, so no task is long.
+  const near = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      const s = scenes.find((x) => x.box === e.target);
+      const go = () => { s.mount(); run(); };
+      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 300 });
+      else setTimeout(go, 0); // Safari has no idle callback: a new task does the same here
+    }
+  }, { rootMargin: "300px" });
+  scenes.forEach((s) => near.observe(s.box));
+
+  let raf = 0, last = 0;
+  const loop = (now) => {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    raf = 0;
+    for (const s of drawn()) {
+      if (!s.on) continue;
+      // A scene that nobody uses plays one time, a moment after it is in full view.
+      if (s.full && !s.seen && !s.used && s.demo && (s.wait += dt) > 1.4) { s.seen = true; s.demo(); }
+      s.frame(dt);
+    }
+    run();
+  };
+  function run() {
+    if (reduced || raf || document.hidden || !scenes.some((s) => s.on && s.canvas)) return;
+    if (performance.now() - last > 200) last = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
+  if (reduced) return;
   const io = new IntersectionObserver((es) => {
     for (const e of es) {
       const s = scenes.find((x) => x.box === e.target);
@@ -448,23 +512,5 @@ export function start(host, { reduced = false } = {}) {
     run();
   }, { threshold: [0, 0.7] });
   scenes.forEach((s) => io.observe(s.box));
-  let raf = 0, last = 0;
-  const loop = (now) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    raf = 0;
-    for (const s of scenes) {
-      if (!s.on) continue;
-      // A scene that nobody uses plays one time, a moment after it is in full view.
-      if (s.full && !s.seen && !s.used && s.demo && (s.wait += dt) > 1.4) { s.seen = true; s.demo(); }
-      s.frame(dt);
-    }
-    run();
-  };
-  function run() {
-    if (raf || document.hidden || !scenes.some((s) => s.on)) return;
-    if (performance.now() - last > 200) last = performance.now();
-    raf = requestAnimationFrame(loop);
-  }
   document.addEventListener("visibilitychange", run);
 }

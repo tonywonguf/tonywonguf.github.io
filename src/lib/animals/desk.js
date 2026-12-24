@@ -6,8 +6,8 @@ import { grass, leaves, bark } from "./land.js";
 
 export const DESK = {
   // x: the left edge of the stump; screen: [x, y, w, h] of the glass in cells.
-  wide: { w: 460, h: 214, x: 196, floor: 200, screen: [258, 22, 162, 92], desk: [244, 424] },
-  narrow: { w: 216, h: 206, x: 14, floor: 196, screen: [59, 12, 140, 98], desk: [60, 205] },
+  wide: { w: 460, h: 182, x: 196, floor: 172, screen: [258, 10, 162, 84], desk: [244, 424] },
+  narrow: { w: 216, h: 188, x: 14, floor: 179, screen: [59, 8, 140, 92], desk: [60, 205] },
 };
 const COATS = [T.deep, T.shade, T.shade];
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
@@ -105,7 +105,7 @@ function forest(L, kb) {
   cap(b, 2);
   outline(b);
   stamp(g, b, 0, 0);
-  if (L.w > 300) leaves(g, [[22, 10, 12], [70, 10, 9], [96, 24, 8], [138, 9, 11], [188, 9, 9]], 3);
+  if (L.w > 300) leaves(g, [[22, 11, 10], [70, 11, 8], [96, 24, 8], [138, 11, 9], [188, 10, 8]], 3);
   else leaves(g, [[12, 10, 9], [40, 8, 7]], 3);
   return g;
 }
@@ -134,7 +134,6 @@ export function stepDesk(d, dt) {
   d.sparks = d.sparks.filter((s) => s.u < 1);
   for (const [k, t] of d.keys) if (d.t - t > 0.16) d.keys.delete(k);
 }
-export const calm = (d) => d.sparks.length === 0 && d.keys.size === 0;
 
 function horn(g, x0, y0, x1, y1, bend) {
   const N = 40;

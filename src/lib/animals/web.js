@@ -11,10 +11,14 @@ const RUN = 320; // cells each second
 const REST = [[-13, 21], [-25, 10], [-27, -7], [-17, -22], [13, 21], [25, 10], [27, -7], [17, -22]];
 const HIP = [[-5, 5], [-7, 3], [-7, 0], [-5, -3], [5, 5], [7, 3], [7, 0], [5, -3]];
 
+// rows: the place of the first picked bundle and the step to the next one. On a phone the picked
+// bundles hang on one thread below the web, with the name at the right. On a desktop they come to
+// the words of the visitor, with the name at the left.
 export const LAYOUT = {
-  wide: { w: 460, h: 212, hub: [306, 93], rx: 104, ry: 83, door: [168, 93], slotY: 184, slots: 58 },
-  narrow: { w: 216, h: 194, hub: [108, 92], rx: 93, ry: 80, door: [108, 0], slotY: 170, slots: 62 },
+  wide: { w: 460, h: 176, hub: [306, 90], rx: 104, ry: 76, door: [168, 90], rows: { x: 174, y: 113, step: 14 } },
+  narrow: { w: 216, h: 180, hub: [108, 88], rx: 93, ry: 69, door: [108, 0], rows: { x: null, y: 159, step: 12 } },
 };
+const CHAR = { wide: 2.35, narrow: 3.45 }; // cells for one letter of a small label
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const out3 = (u) => 1 - (1 - u) ** 3;
@@ -30,20 +34,21 @@ function wood(kind, L) {
     limb(g, 380, 14, 7, 300, 9, 5, ramp);
     limb(g, 300, 9, 5, 224, 14, 3, ramp);
     limb(g, 224, 14, 3, 188, 11, 1.6, ramp);
-    limb(g, 432, 168, 9, 408, 184, 4, ramp);
-    limb(g, 408, 184, 4, 394, 182, 1.6, ramp);
+    limb(g, 432, 136, 9, 412, 150, 4, ramp);
+    limb(g, 412, 150, 4, 400, 148, 1.6, ramp);
   } else {
-    limb(g, 226, -4, 13, 176, 4, 7, ramp);
-    limb(g, 176, 4, 7, 128, 2, 4, ramp);
+    // The branches leave air below the field with the words; only the thread goes up to it.
+    limb(g, 226, 12, 9, 176, 16, 4, ramp);
+    limb(g, 176, 16, 4, 146, 14, 1.6, ramp);
     limb(g, 226, 40, 12, 210, 200, 7, ramp);
-    limb(g, -8, -2, 10, 34, 5, 5, ramp);
-    limb(g, 34, 5, 5, 74, 2, 2, ramp);
-    limb(g, -4, 0, 9, 4, 200, 4, ramp);
+    limb(g, -8, 13, 7, 34, 17, 3.4, ramp);
+    limb(g, 34, 17, 3.4, 64, 15, 1.4, ramp);
+    limb(g, -4, 20, 9, 4, 200, 4, ramp);
   }
   bark(g, 5);
   cap(g, 2, T.snow, 60);
   outline(g);
-  leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [398, 181, 7]] : [[10, 11, 11], [44, 9, 8], [168, 9, 9], [204, 15, 12]], 7);
+  leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [404, 147, 7]] : [[14, 18, 9], [46, 15, 7], [168, 15, 7], [200, 19, 10]], 7);
   // On a phone the trees go out before the next scene. On a desktop the tree goes on into it.
   if (kind === "narrow") dither(g, 0, L.h - 24, L.w, 24, 0, (x, y) => (y - L.h + 24) / 22);
   return g;
@@ -94,7 +99,36 @@ export function ripple(w, x, y, amp) {
   if (w.ripples.length > 5) w.ripples.shift();
 }
 
-const slotX = (w, i, n) => w.L.hub[0] + (i - (n - 1) / 2) * (n === 2 ? w.L.slots * 1.1 : w.L.slots);
+/** The place of the picked bundle k. chars: the length of the longest name below the web. */
+export function spot(w, k, chars = 8) {
+  const { rows, hub } = w.L;
+  return { x: rows.x ?? Math.round(Math.max(hub[0] - 72, hub[0] - (chars * CHAR.narrow) / 2 - 5)), y: rows.y + k * rows.step };
+}
+
+/**
+ * Names that show at their bundles, so that a square reads as a skill: the best scores first, then
+ * some known ones. A name that would cover the spider, the wood or an other name stays away.
+ */
+export function tags(w, names, rest, n = w.kind === "wide" ? 5 : 4) {
+  const { hub, h, rows } = w.L;
+  const side = w.kind === "wide" ? 126 : 78; // inside a screen of 320 px on a phone
+  const tall = w.kind === "wide" ? 7 : 10;
+  const gone = new Set([...w.picks.filter((p) => !p.up).map((p) => p.i), ...w.queue.map((q) => q.i)]);
+  const order = [...w.heat.keys()].filter((i) => w.heat[i] > 0.45).sort((a, b) => w.heat[b] - w.heat[a] || a - b);
+  const out = [];
+  for (const i of [...order, ...rest]) {
+    if (out.length === n) break;
+    if (i < 0 || gone.has(i) || out.some((t) => t.i === i)) continue;
+    const at = nodeOf(w, i);
+    const half = (names[i].length * CHAR[w.kind]) / 2 + 2;
+    const y = at.y + 4;
+    const free = Math.abs(at.x - hub[0]) + half < side && at.y > hub[1] - w.L.ry + 10 && y + tall < Math.min(h, rows.x ? h : rows.y) - 2 &&
+      (Math.abs(at.x - hub[0]) > 27 + half || Math.abs(y + tall / 2 - hub[1]) > 25 + tall / 2) &&
+      out.every((t) => Math.abs(t.x - at.x) > half + t.half + 2 || Math.abs(t.y - y) > tall + 3);
+    if (free) out.push({ i, x: at.x, y, half });
+  }
+  return out;
+}
 
 function pathTo(w, x, y) {
   const { hub, rx, ry } = w.L;
@@ -107,18 +141,16 @@ function pathTo(w, x, y) {
 
 /**
  * A new prompt. score: one number for each skill, picks: the skills to get, in order.
- * jump: no motion, the result is there at once.
+ * jump: no motion, the result is there at once. chars: the length of the longest name.
  */
-export function ask(w, score, picks, { jump = false, amp = 3 } = {}) {
+export function ask(w, score, picks, { jump = false, amp = 3, chars = 8 } = {}) {
   let top = 0;
   for (const v of score) top = Math.max(top, v);
   for (let i = 0; i < COUNT; i++) w.heat[i] = top > 0 ? score[i] / top : 0;
   const keep = new Set(picks);
   for (const p of w.picks) if (!keep.has(p.i)) p.up = true;
   w.picks = w.picks.filter((p) => !p.up || !jump);
-  // The places below the web go from left to right as the bundles do, so no two threads cross.
-  const byX = picks.slice().sort((a, b) => nodeOf(w, a).x - nodeOf(w, b).x);
-  const slot = (i) => slotX(w, byX.indexOf(i), picks.length);
+  const slot = (i) => spot(w, picks.indexOf(i), chars);
   for (const p of w.picks) if (!p.up) p.slot = slot(p.i);
   w.queue = picks.filter((i) => !w.picks.some((p) => p.i === i && !p.up)).map((i) => ({ i, slot: slot(i) }));
   const [dx, dy] = w.L.door;
@@ -130,7 +162,7 @@ export function ask(w, score, picks, { jump = false, amp = 3 } = {}) {
     w.sp.path = w.queue.length ? [] : pathTo(w, ...w.L.hub);
     return;
   }
-  for (const q of w.queue) w.picks.push({ i: q.i, x: q.slot, slot: q.slot, u: 1, up: false });
+  for (const q of w.queue) w.picks.push({ i: q.i, slot: q.slot, u: 1, up: false });
   w.queue = [];
 }
 
@@ -148,7 +180,7 @@ function stepSpider(w, dt) {
       s.grab = null;
       if (q) {
         const n = nodeOf(w, q.i);
-        w.picks.push({ i: q.i, x: n.x, slot: q.slot, u: 0, up: false });
+        w.picks.push({ i: q.i, slot: q.slot, u: 0, up: false });
         ripple(w, n.x, n.y, 2);
       }
       if (!w.queue.length) { s.path = pathTo(w, ...w.L.hub); s.wait = 0.25; }
@@ -209,7 +241,6 @@ export function stepWeb(w, dt) {
   }
   for (const p of w.picks) p.u = clamp(p.u + (p.up ? -dt / 0.22 : dt / 0.5), 0, 1);
   w.picks = w.picks.filter((p) => !p.up || p.u > 0);
-  for (const p of w.picks) p.x += (p.slot - p.x) * Math.min(1, dt * 9);
   stepSpider(w, dt);
 }
 
@@ -271,7 +302,7 @@ export function paintWeb(w, g) {
     // The frame threads go on to the wood or out of the picture.
     const far = s % 2 ? 1.12 : 1.34;
     // Below the web they end above the names of the picked skills.
-    const reach = Math.sin(a) > 0 ? Math.min(far, Math.max(1, (L.slotY + 6 - hy) / (Math.sin(a) * L.ry))) : far;
+    const reach = Math.sin(a) > 0 ? Math.min(far, Math.max(1, ((L.rows.x ? L.h : L.rows.y - 2) - hy) / (Math.sin(a) * L.ry))) : far;
     line(g, px, py, hx + Math.cos(a) * L.rx * reach, hy + Math.sin(a) * L.ry * reach, T.g3);
   });
   for (let k = 0; k < RINGS; k++)
@@ -291,7 +322,7 @@ export function paintWeb(w, g) {
     const n = nodeOf(w, i), h = w.heat[i];
     let x = X(n), y = Y(n);
     if (down.has(i)) { put(g, x, y, T.g5); continue; }
-    if (h > 0.12) x += Math.round(Math.sin(w.t * 46 + i * 2.1) * Math.min(1.4, h * 1.6) * (w.still ? 0 : w.calm ?? 1));
+    if (h > 0.12) x += Math.round(Math.sin(w.t * 46 + i * 2.1) * Math.min(1.4, h * 1.6) * (w.still ? 0 : 1));
     x = Math.round(x) - 1; y = Math.round(y) - 1;
     const hot = want.has(i);
     const a = hot ? T.mark : h > 0.45 ? T.light : h > 0.12 ? T.body : T.silk;
@@ -308,11 +339,16 @@ export function paintWeb(w, g) {
     const x = door[0] + (X(edge) - door[0]) * u, y = door[1] + (Y(edge) - door[1]) * u;
     rect(g, x - 1, y - 1, 3, 3, T.mark);
   }
-  for (const p of w.picks) {
+  for (const p of w.picks.slice().reverse()) {
     const n = nodeOf(w, p.i);
     const u = p.up ? p.u : out3(p.u);
-    const x = p.x, y = n.y + (L.slotY - n.y) * u;
-    line(g, X(n), Y(n), x, y, T.g5);
+    // On a phone the thread bends at the lower edge of the web and then goes straight down.
+    const bend = L.rows.x ? p.slot.y : L.rows.y - 4;
+    const cut = L.rows.x ? 1 : 0.7;
+    const v = Math.min(1, u / cut), v2 = cut < 1 ? Math.max(0, (u - cut) / (1 - cut)) : 0;
+    const x = n.x + (p.slot.x - n.x) * v, y = n.y + (bend - n.y) * v + (p.slot.y - bend) * v2;
+    line(g, X(n), Y(n), x, Math.min(y, bend), T.g5);
+    if (y > bend) line(g, x, bend, x, y, T.g5);
     const big = grid(8, 11);
     stamp(big, COCOON, 1, 1);
     outline(big);
