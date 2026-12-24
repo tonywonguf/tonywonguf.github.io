@@ -11,6 +11,8 @@ Pure logic of the site, with no browser needed. It holds the snake engine and th
 - `spectre.js`, `template.js`, `graph.js`, `snake.js`: the tiling, the tile shape, the adjacency graph and the snake engine.
 - `floor.js`, `dither.js`, `fx.js`: the floor of the first screen (layouts, tiles, drawing, the face of the snake), the Bayer dither, and the seasonal pixels.
 - `color.js`, `season.js`, `seasonpick.js`, `cardcolors.js`, `headscript.js`: contrast math, season and mode choice, card colors, and the small script that sets the palette before the first paint.
+- `animals/`: the three animal scenes. `pixel.js` (grid and drawing), `tones.js` (tones from the palette), `sprites.js`, `land.js` (trees, leaves), `web.js` (spider), `hill.js` (marmots), `desk.js` (saola), `picks.js` (router result to picks), `stills.js` and `png.js` (first pictures as files), `first.js` (first prompt, build only).
+- `router.js`, `board.js`, `phrases.js`: the rules of the three tools, for the scenes.
 - `worlds.js`, `visuals.js`, `dive.js`: the scene of each work card, its particle picture, and the dive geometry.
 - `load.js`, `variants.js`, `repos.js`, `fetch-repos.js`, `source.js`: build-time loading of content, role variants, public repositories and proof labels.
 - `email.js`, `privacy.js`, `analytics.js`: the obfuscated contact address, the phone number pattern, and the page counter.

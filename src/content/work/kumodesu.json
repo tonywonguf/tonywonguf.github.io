@@ -3,7 +3,7 @@
   "kind": "software",
   "title": "Kumodesu",
   "oneLine": "A local skill router for Claude Code. Skills are instruction files; before each prompt, it picks the two or three that fit, out of 162.",
-  "problem": "Claude Code puts every installed skill into every session. With 162 skills, that list costs 20,689 tokens, and Claude Haiku still loaded the right skill in only 52% of test tasks.",
+  "problem": "Claude Code puts every installed skill into every session. With 162 skills, that list costs 20,689 tokens.",
   "built": "A prompt hook and a warm Rust daemon that search a local SQLite index and pass the agent only the skills that match.",
   "how": [
     "Hybrid search: BM25 keywords, MiniLM vectors and example prompts for each skill, fused into one ranking.",

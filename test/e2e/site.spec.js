@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import sharp from "sharp";
 import { cardFails, cardColors } from "../../src/lib/cardcolors.js";
 import { contrast, rgbToHex } from "../../src/lib/color.js";
+import { sceneOf } from "../../src/lib/worlds.js";
 import { watchErrors } from "./helpers.js";
 
 const palettes = JSON.parse(readFileSync("src/content/palettes.json", "utf8"));
@@ -12,6 +13,14 @@ const variants = readdirSync("src/variants").map((f) => JSON.parse(readFileSync(
 const work = Object.fromEntries(readdirSync("src/content/work").map((f) => { const w = JSON.parse(readFileSync(`src/content/work/${f}`, "utf8")); return [w.id, w]; }));
 const main = variants.find((v) => v.id === "main");
 const hidden = variants.filter((v) => v.slug);
+// A project with a working scene shows the scene on each page; the others show their card. The
+// tests of the cards run on the role page with the most cards.
+const SCENES = ["kumodesu", "murmel", "saola"];
+const cardsOf = (v) => v.work.filter((id) => !SCENES.includes(id));
+const cardVariant = hidden.reduce((a, b) => (cardsOf(b).length > cardsOf(a).length ? b : a));
+const cardIds = cardsOf(cardVariant);
+const CARDS = cardIds.length;
+const cardPage = `/r/${cardVariant.slug}/`;
 const reviewSlug = readdirSync("src/pages/p")[0].replace(".astro", "");
 const manifest = JSON.parse(readFileSync("public/resume/manifest.json", "utf8"));
 const resumeFile = (id) => manifest.versions.find((v) => v.id === id).file;
@@ -151,8 +160,28 @@ test.describe("resume sheet (G5)", () => {
 
 test.describe("work cards and case studies (G4)", () => {
   for (const id of main.work) {
-    test(`card ${id} opens its case study and returns focus`, async ({ page }) => {
+    test(`the name ${id} opens its case study and returns focus`, async ({ page }) => {
       await page.goto("/");
+      const btn = page.getByRole("button", { name: work[id].title, exact: true });
+      await btn.click();
+      const d = page.locator(`dialog#case-${id}`);
+      await expect(d).toBeVisible();
+      await opaque(d);
+      await expect(d.getByRole("heading", { level: 2 })).toHaveText(work[id].title);
+      await expect(d.locator(".case-sum")).toHaveText(work[id].oneLine);
+      // The page shows the project at work, so its sheet has the full case study open.
+      for (const h of ["Problem", "What I built", "How it works"]) await expect(d.getByRole("heading", { name: h })).toBeVisible();
+      await expect(d.locator(".case-more ul").first().locator("li")).toHaveCount(work[id].how.length);
+      if (work[id].depth?.length) await expect(d.locator(".case-more ul").nth(1).locator("li")).toHaveText(work[id].depth);
+      if (work[id].repo) await expect(d.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute("href", work[id].repo);
+      await page.keyboard.press("Escape");
+      await expect(d).toBeHidden({ timeout: 10000 });
+      await expect(btn).toBeFocused();
+    });
+  }
+  for (const id of cardIds) {
+    test(`card ${id} opens its case study and returns focus`, async ({ page }) => {
+      await page.goto(cardPage);
       const btn = page.getByRole("button", { name: work[id].title, exact: true });
       await btn.click();
       const d = page.locator(`dialog#case-${id}`);
@@ -201,15 +230,15 @@ test.describe("work cards and case studies (G4)", () => {
     await expect(d).toBeHidden({ timeout: 10000 });
   });
   test("cards switch to three.js after load (GPU path)", async ({ page }) => {
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
   });
   test("cosmos foil and world: coloured pixels on the plate that change with the tilt", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
     // Coloured pixels (a channel spread above 40) inside the middle of the first plate.
     const colours = () =>
       page.evaluate(() => {
@@ -254,7 +283,9 @@ test.describe("keyboard (G10)", () => {
     // Pass 9: no season switcher; the light and dark button follows the nav.
     expect(names[4]).toMatch(/^Switch to (light|dark) mode$/);
     expect([...names.slice(0, 4), ...names.slice(5, 10)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email", "Feed the snake"]);
-    expect(names.slice(10, 13)).toEqual(main.work.map((id) => work[id].title));
+    // The first project: its name, its repository, and then the text box to try it.
+    const { title } = work[main.work[0]];
+    expect(names.slice(10, 13)).toEqual([title, `${title} on GitHub`, "A prompt for the spider"]);
     expect(order.every((s) => s.endsWith("|true"))).toBe(true);
   });
   test("skip link moves to the work section", async ({ page }) => {
@@ -344,8 +375,9 @@ test.describe("variants (G6)", () => {
       await expect(page.locator(".line")).toHaveText(v.hero);
       await expect(page.locator(".hero a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(v.resume)}`);
       await expect(page.locator(".about-text p").first()).toHaveText(v.about[0]);
-      const titles = await page.locator(".card h3").allTextContents();
-      expect(titles.map((t) => t.trim())).toEqual(v.work.map((id) => work[id].title));
+      // The scenes come first, then the cards.
+      const titles = await page.locator("#work h3").getByRole("button").allTextContents();
+      expect(titles.map((t) => t.trim())).toEqual([...v.work.filter((id) => SCENES.includes(id)), ...cardsOf(v)].map((id) => work[id].title));
     });
   }
   test("main page, sitemap and robots name no hidden path", async ({ request }) => {
@@ -372,7 +404,7 @@ test.describe("no GPU", () => {
     });
     const page = await ctx.newPage();
     const errs = watchErrors(page);
-    await page.goto("/");
+    await page.goto(cardPage);
     await page.locator("#work").scrollIntoViewIfNeeded();
     await page.waitForTimeout(2500);
     await expect(page.locator(".card .dots").first()).toBeVisible();
@@ -385,7 +417,7 @@ test.describe("no GPU", () => {
     test.skip(browserName === "webkit", "WebKit hides the name of the GPU, so the page cannot see a software GPU");
     const urls = [];
     page.on("request", (r) => urls.push(r.url()));
-    await page.goto("/");
+    await page.goto(cardPage);
     await expect(page.locator("html")).toHaveAttribute("data-gpu", "soft");
     await page.locator("#work").scrollIntoViewIfNeeded();
     await page.waitForTimeout(1500);
@@ -393,7 +425,7 @@ test.describe("no GPU", () => {
     expect(urls.some((u) => /cards\./.test(u))).toBe(false);
     // Pass 9: each card shows a still frame of its world (raw WebGL, no three.js): many
     // colors, and the most common color of the art window is the card face.
-    await expect(page.locator(".card.drawn")).toHaveCount(3, { timeout: 10000 });
+    await expect(page.locator(".card.drawn")).toHaveCount(CARDS, { timeout: 10000 });
     const read = () =>
       page.evaluate(() => {
         const face = getComputedStyle(document.documentElement).getPropertyValue("--card-face").trim();
@@ -437,10 +469,10 @@ test.describe("cards: contrast in all 8 combinations (pass 6)", () => {
         const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: mode });
         const page = await ctx.newPage();
         const errs = watchErrors(page);
-        await page.goto(`/?gl=1&season=${season}`);
+        await page.goto(`${cardPage}?gl=1&season=${season}`);
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         await page.locator("#work").scrollIntoViewIfNeeded();
-        await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+        await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
         await page.waitForTimeout(2500);
         const t = palettes[season][mode];
         // The CSS vars are the measured card colors.
@@ -451,9 +483,9 @@ test.describe("cards: contrast in all 8 combinations (pass 6)", () => {
         });
         expect(vars).toEqual(cardColors(t));
         expect(cardFails(t, vars)).toEqual([]);
-        // The drawn pixels of each card (pass 8: all three worlds): the most common color of
+        // The drawn pixels of each card (pass 8: all worlds): the most common color of
         // the window is the face, and enough marks have 3:1 or more against the face.
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < CARDS; k++) {
           const plate = await page.locator(".card .plate").nth(k).boundingBox();
           const shot = await page.screenshot({ clip: { x: plate.x - 24, y: plate.y - 24, width: plate.width + 48, height: plate.height + 48 } });
           await info.attach(`cards-${season}-${mode}-${k}`, { body: shot, contentType: "image/png" });
@@ -520,6 +552,8 @@ test.describe("phones (G9)", () => {
     await page.goto("/");
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(sw).toBeLessThanOrEqual(390);
+    await page.goto(cardPage);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const boxes = await page.locator(".card").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
     expect(new Set(boxes.map(Math.round)).size).toBe(1);
     await ctx.close();
@@ -775,11 +809,11 @@ test.describe("palette review page (G7)", () => {
 });
 
 test.describe("card worlds (pass 8)", () => {
-  const ready = async (page, url = "/?gl=1") => {
+  const ready = async (page, url = `${cardPage}?gl=1`) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(url);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
   };
   const pixels = (page, k = 0) =>
     page.evaluate((k) => {
@@ -787,7 +821,7 @@ test.describe("card worlds (pass 8)", () => {
       return Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 16 === 0)).join(",");
     }, k);
 
-  test("one shared WebGL context draws all three cards", async ({ page }) => {
+  test("one shared WebGL context draws all cards", async ({ page }) => {
     await page.addInitScript(() => {
       window.__gl = [];
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -798,12 +832,12 @@ test.describe("card worlds (pass 8)", () => {
       };
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
     await page.waitForTimeout(1500);
-    // The field and the pond draw on canvases in the page; the GPU check loses its context.
-    // What stays is the one off-page context that the three cards share.
+    // The pond draws on a canvas in the page; the GPU check loses its context.
+    // What stays is the one off-page context that the cards share.
     const live = await page.evaluate(() => window.__gl.filter((e) => !e.c.isConnected && !e.g.isContextLost()).length);
     expect(live).toBe(1);
     // Each card draws into a 2D canvas (a copy), never into its own WebGL context.
@@ -811,11 +845,11 @@ test.describe("card worlds (pass 8)", () => {
     expect(own).toBe(0);
   });
 
-  test("the worlds travel on screen, pause off screen, and each card has its own scene", async ({ page }) => {
+  test("the worlds travel on screen, pause off screen, and each card has the scene of its kind", async ({ page }) => {
     await ready(page);
     const travel = () => page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.travel));
     const scenes = await page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.plateMat.uniforms.uScene.value));
-    expect(scenes).toEqual([0, 1, 2]);
+    expect(scenes).toEqual(cardIds.map((id) => sceneOf(work[id].visual.type)));
     const a = await travel();
     const pa = await pixels(page);
     await page.waitForTimeout(1000);
@@ -833,11 +867,11 @@ test.describe("card worlds (pass 8)", () => {
   test("reduced motion: one still frame that does not change", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const page = await ctx.newPage();
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
     const t = await page.evaluate(() => document.querySelector(".cards").worlds.cards.map((c) => c.travel));
-    expect(t).toEqual([21, 21, 21]);
+    expect(t).toEqual(cardIds.map(() => 21));
     // The first draws come while the page settles (fonts, size); wait for two equal reads.
     let a = await pixels(page, 1);
     await expect.poll(async () => { const b = await pixels(page, 1); const same = b === a; a = b; return same; }, { intervals: [700], timeout: 10000 }).toBe(true);
@@ -846,8 +880,8 @@ test.describe("card worlds (pass 8)", () => {
     await ctx.close();
   });
 
-  // Hotfix 2026-12-09 (CI, software GL): a slow page must not starve the field. The worlds
-  // back off (half rate, then a still frame), and the snake keeps time, not frames.
+  // Hotfix 2026-12-09 (CI, software GL): on a slow page the worlds back off (half rate, then
+  // a still frame).
   test("a slow page: the worlds back off to a still frame", async ({ page }) => {
     await page.addInitScript(() => {
       // Each browser frame takes at least 250 ms (4 fps), as on a very slow software GPU.
@@ -916,7 +950,7 @@ test.describe("card worlds (pass 8)", () => {
     // offset. A real seam changes most of the picture.
     const limit = browserName === "webkit" ? 0.0001 : 0;
     await ready(page);
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < CARDS; k++) {
       const diff = await page.evaluate(async (k) => {
         const { cards, render } = document.querySelector(".cards").worlds;
         const c = cards[k];
@@ -951,11 +985,13 @@ test.describe("card worlds (pass 8)", () => {
 
 // Pass 9: a click on a card dives into its world (src/scripts/dive.js, src/lib/dive.js).
 test.describe("card dive (pass 9)", () => {
-  const ready = async (page, url = "/?gl=1") => {
+  const ready = async (page, url = `${cardPage}?gl=1`) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(url);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
+    // The cards come after the animal scenes, so a click would scroll the page. Go there first.
+    await page.locator(".card").nth(1).evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
   };
   const state = (page) =>
     page.evaluate(() => {
@@ -963,7 +999,7 @@ test.describe("card dive (pass 9)", () => {
       const s = w.dive.state;
       return { on: !!s.c, k: w.cards.indexOf(s.c), log: s.log.slice(), cols: s.cols, rows: s.rows, travel: w.cards.map((c) => c.travel) };
     });
-  const id = main.work[1];
+  const id = cardIds[1];
 
   test("the card grows into its own live world, then Escape returns to the card", async ({ page, browserName }) => {
     await page.addInitScript(() => {
@@ -1123,9 +1159,9 @@ test.describe("card dive (pass 9)", () => {
   test("reduced motion: a fade, no grow, and a still world", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const page = await ctx.newPage();
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator("#work").scrollIntoViewIfNeeded();
-    await expect(page.locator(".card.gl")).toHaveCount(3, { timeout: 15000 });
+    await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
     await page.getByRole("button", { name: work[id].title, exact: true }).click();
     const d = page.locator(`dialog#case-${id}`);
     await expect(d).toBeVisible();
@@ -1148,7 +1184,7 @@ test.describe("card dive (pass 9)", () => {
   test("phone: the dive fills the screen and the panel sits at the bottom", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator(".card").nth(1).scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl").nth(1)).toHaveCount(1, { timeout: 15000 });
     await page.getByRole("button", { name: work[id].title, exact: true }).tap();
@@ -1313,7 +1349,7 @@ test.describe("card dive (pass 9)", () => {
     test.skip(browserName !== "chromium", "CDP touch gestures");
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     await page.locator(".card").nth(1).scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl").nth(1)).toHaveCount(1, { timeout: 15000 });
     const y0 = await page.evaluate(() => scrollY);

@@ -1,0 +1,573 @@
+/* The animal scenes of the work section. One cell is 3 px on a desktop and 2 px on a phone.
+   The --pw-* colors come from the season tokens (src/lib/animals/tones.js). */
+main {
+  container-type: inline-size;
+}
+.wilds {
+  /* The scenes reach past the text column to the edges of the page (main is the container). */
+  margin-inline: calc(50% - 50cqw);
+  margin-top: var(--space-3);
+  overflow-x: clip;
+}
+.wild {
+  --c: 2px;
+  --h: var(--hn);
+  position: relative;
+}
+.wild + .wild {
+  margin-top: var(--space-3);
+}
+/* The web keeps room for three names, so the next scene can come nearer. */
+.wild-kumodesu + .wild-murmel {
+  margin-top: var(--space-1);
+}
+.wild-scene {
+  position: relative;
+  height: calc(var(--h) * var(--c));
+}
+.wild-scene canvas,
+.still {
+  --w: 216;
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--w) * var(--c) / 2);
+  left: round(calc(50% - var(--w) * var(--c) / 2), 1px);
+  width: calc(var(--w) * var(--c));
+  height: calc(var(--h) * var(--c));
+  max-width: none;
+  image-rendering: pixelated;
+}
+.wild canvas {
+  touch-action: pan-y;
+}
+.moving .still {
+  display: none;
+}
+.at {
+  --x: var(--xn);
+  --y: var(--yn);
+  position: absolute;
+  left: calc(50% + var(--x) * var(--c));
+  top: calc(var(--y) * var(--c));
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wild [hidden] {
+  display: none;
+}
+
+/* Name, one line, one control. */
+.wild-side {
+  position: relative;
+  z-index: 1;
+}
+.wild-text h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wild-name {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--step-2);
+  letter-spacing: -0.02em;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  transition: text-decoration-color 160ms var(--ease-out);
+}
+.wild-name:hover {
+  text-decoration-color: var(--accent);
+}
+.wild-gh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2.75rem;
+  color: var(--muted);
+  font-size: var(--step--1);
+  font-weight: 400;
+  text-decoration: none;
+}
+.wild-gh:hover {
+  color: var(--content);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.wild-text p {
+  color: var(--muted);
+  text-wrap: balance;
+}
+.ctl {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.ctl :is(textarea, input) {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--pw-g4);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--content);
+  font: inherit;
+  line-height: 1.3;
+  resize: none;
+  caret-color: var(--accent);
+}
+.ctl :is(textarea, input)::placeholder {
+  color: var(--muted);
+}
+.ctl :is(textarea, input):focus-visible {
+  outline-offset: 0;
+  border-radius: 0;
+}
+/* A key of an old keyboard: one cell of depth, stepped corners. */
+.key {
+  --p: 3px;
+  position: relative;
+  flex: none;
+  min-height: 3rem;
+  padding: 0 1.1rem var(--p);
+  border: 0;
+  background: linear-gradient(var(--accent), var(--accent)) top / 100% calc(100% - var(--p)) no-repeat var(--pw-deep);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  clip-path: polygon(0 var(--p), var(--p) var(--p), var(--p) 0, calc(100% - var(--p)) 0, calc(100% - var(--p)) var(--p), 100% var(--p), 100% calc(100% - var(--p)), calc(100% - var(--p)) calc(100% - var(--p)), calc(100% - var(--p)) 100%, var(--p) 100%, var(--p) calc(100% - var(--p)), 0 calc(100% - var(--p)));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-mode="light"] .key {
+  background-color: var(--content);
+}
+.key:active,
+.key.down {
+  padding: var(--p) 1.1rem 0;
+  background-position: bottom;
+  background-color: transparent;
+}
+/* The clip would cut an outline, so the focus ring is inside. */
+.key:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: -8px;
+}
+
+/* While the key is held, a long touch must not select the text around it. */
+.wilds.talking {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Kumodesu. A picked name is one line beside its bundle. */
+.picks li {
+  height: calc(11 * var(--c));
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  margin-left: calc(8 * var(--c));
+  font-weight: 700;
+  font-size: var(--step--1);
+  line-height: 1;
+}
+.picks li.maybe {
+  font-weight: 400;
+}
+/* The longest name of the index is on one line on the smallest phones too. */
+@media (max-width: 22rem) {
+  .picks li {
+    letter-spacing: -0.02em;
+  }
+}
+.picks small {
+  color: var(--muted);
+  font-size: inherit;
+}
+.js .moving .picks li {
+  animation: land 200ms var(--ease-out);
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+/* A name at its square in the web. */
+.tag {
+  padding-inline: 0.25rem;
+  transform: translateX(-50%);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.tag.under {
+  opacity: 0;
+}
+.tag.hot {
+  color: var(--content);
+}
+.only-wide {
+  display: none;
+}
+.none {
+  width: max-content;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.tip {
+  position: absolute;
+  padding: 0.15rem 0.5rem;
+  background: var(--content);
+  color: var(--surface);
+  font-size: var(--step--1);
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+
+/* Murmel */
+/* A bubble and a room name stay inside a narrow screen; the tail stays above the marmot. */
+.bub,
+.job {
+  --col: calc(50cqw + var(--x) * var(--c));
+  --half: min(28 * var(--c), 15cqw);
+  --mid: clamp(var(--half) + 0.4rem, var(--col), 100cqw - var(--half) - 0.4rem);
+  left: var(--mid);
+  transform: translateX(-50%);
+}
+.bub {
+  --p: var(--c);
+  width: max-content;
+  max-width: calc(2 * var(--half));
+  padding: 0.35rem 0.15rem 0.15rem;
+  transform: translate(-50%, -100%);
+  background: var(--raised);
+  box-shadow: 0 0 0 var(--p) var(--pw-g4);
+  color: var(--content);
+  font-size: var(--step--1);
+  line-height: 1.25;
+  text-align: center;
+}
+/* The tail: three steps of one cell. */
+.bub::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--col) - var(--mid) - 3 * var(--c));
+  top: 100%;
+  width: calc(6 * var(--c));
+  height: calc(4 * var(--c));
+  background: var(--pw-g4);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 83% 50%, 83% 75%, 66% 75%, 66% 100%, 34% 100%, 34% 75%, 17% 75%, 17% 50%, 0 50%);
+}
+.bub p {
+  padding-inline: 0.35rem;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.bub.quiet p {
+  color: var(--muted);
+}
+.bub.asks {
+  box-shadow: 0 0 0 var(--p) var(--signal);
+}
+.bub.asks::after {
+  background: var(--signal);
+}
+.js .moving .bub.pop {
+  animation: pop 180ms var(--ease-out);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 8px)) scale(0.96);
+  }
+}
+.acts {
+  display: flex;
+  gap: 0.2rem;
+  margin-top: 0.35rem;
+}
+.acts button {
+  flex: 1;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: var(--content);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.acts button + button {
+  background: var(--pw-g3);
+  color: var(--content);
+}
+.acts button:active {
+  transform: translateY(2px);
+}
+.job {
+  width: calc(2 * var(--half));
+  font-size: var(--step--1);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+.ticks {
+  display: grid;
+  gap: var(--c);
+}
+.ticks i {
+  display: block;
+  width: calc(5 * var(--c));
+  height: calc(5 * var(--c));
+  box-shadow: inset 0 0 0 var(--c) var(--pw-g5);
+}
+.ticks i.on {
+  background: var(--pw-body);
+  box-shadow: inset 0 0 0 var(--c) var(--pw-light);
+}
+
+/* saola: the text on the glass of the old screen. */
+.glass {
+  --gw: var(--bwn);
+  --gh: var(--bhn);
+  /* On a very narrow screen the right side of the monitor is out of view, and the text is not. */
+  width: min(calc(var(--gw) * var(--c)), calc(50cqw - var(--x) * var(--c) - 0.25rem));
+  height: calc(var(--gh) * var(--c));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  overflow: hidden;
+}
+.heard {
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.35;
+}
+.heard del {
+  text-decoration-thickness: 1px;
+}
+.heard ins {
+  color: var(--content);
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.typed {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.typed .caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.1em;
+  vertical-align: -0.14em;
+  background: var(--accent);
+}
+/* On the frame of the screen, between the vents and the knobs. */
+.rec {
+  height: calc(11 * var(--c));
+  display: grid;
+  align-items: center;
+  transform: translateX(-100%);
+  font-size: var(--step--1);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (max-width: 75.99rem) {
+  /* On a phone the hand is below the scene, so the key to hold is there too. */
+  .wild-saola {
+    display: flex;
+    flex-direction: column;
+  }
+  .wild-saola .wild-side {
+    display: contents;
+  }
+  .wild-saola .wild-text {
+    padding-inline: var(--gutter);
+    margin-bottom: var(--space-2);
+  }
+  .wild-saola .ctl {
+    order: 2;
+    margin: var(--space-1) var(--gutter) 0;
+  }
+  .key-talk {
+    flex: 1;
+    min-height: 3.75rem;
+  }
+}
+@media (min-width: 37.5rem) {
+  .wild {
+    --c: 3px;
+  }
+}
+@media (min-width: 37.5rem) and (max-width: 75.99rem) {
+  .bub {
+    padding: 0.7rem 0.8rem;
+  }
+}
+@media (min-width: 76rem) {
+  .wild {
+    --h: var(--hw);
+  }
+  .wild-scene canvas,
+  .still {
+    --w: 460;
+  }
+  .at {
+    --x: var(--xw);
+    --y: var(--yw);
+  }
+  /* The text stands in the scene, at the left edge of the page text. */
+  .wild-side {
+    position: absolute;
+    inset: 0 0 auto;
+    margin-inline: auto;
+    pointer-events: none;
+  }
+  .wild-side > * {
+    pointer-events: auto;
+    /* The column ends where the first thread of the web begins. */
+    width: calc(min(50cqw, var(--wrap) / 2 + var(--gutter)) - var(--gutter) - 62 * var(--c));
+  }
+  .wild-text h3 {
+    justify-content: flex-start;
+    gap: var(--space-3);
+  }
+  .wild-name {
+    font-size: clamp(2.5rem, 4vw, 3.25rem);
+    letter-spacing: -0.035em;
+  }
+  .wild-gh {
+    font-size: var(--step-0);
+  }
+  .wild-text p {
+    margin-top: var(--space-1);
+    font-size: var(--step-1);
+    line-height: 1.35;
+  }
+  .ctl :is(textarea, input),
+  .key {
+    min-height: 3.75rem;
+  }
+  .wild-kumodesu .wild-side {
+    top: calc(26 * var(--c));
+  }
+  .wild-kumodesu .ctl {
+    margin-top: var(--space-2);
+  }
+  .wild-murmel .wild-side {
+    top: calc(12 * var(--c));
+  }
+  /* The tree of the web goes on into the hill, so there is no gap between these two. */
+  .wild-kumodesu + .wild-murmel {
+    margin-top: 0;
+  }
+  .wild-saola .wild-side {
+    top: calc(44 * var(--c));
+  }
+  .wild-saola .wild-side > * {
+    width: 24rem;
+  }
+  .key-talk {
+    min-height: 4.5rem;
+    padding-inline: 2.2rem;
+    font-size: var(--step-1);
+  }
+  /* Here the names stand at the left of the bundles, below the words of the visitor. */
+  .picks li {
+    margin-left: calc(-8 * var(--c));
+    translate: -100%;
+    font-size: var(--step-1);
+  }
+  .none {
+    transform: translateX(-100%);
+    font-size: var(--step-0);
+  }
+  .only-wide {
+    display: block;
+  }
+  .only-narrow {
+    display: none;
+  }
+  .bub,
+  .job {
+    --half: calc(31 * var(--c));
+  }
+  .bub {
+    padding: 0.7rem 0.8rem;
+    font-size: var(--step-0);
+  }
+  .bub p {
+    padding: 0;
+  }
+  .job {
+    font-size: var(--step-0);
+  }
+  .glass {
+    --gw: var(--bw);
+    --gh: var(--bh);
+    gap: 0.7rem;
+    padding: 1rem 1.25rem;
+  }
+  .heard {
+    font-size: var(--step-0);
+  }
+  .typed {
+    font-size: var(--step-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js .moving .picks li,
+  .js .moving .bub.pop {
+    animation: none;
+  }
+}
+
+/* The case study of a project with a scene is a plain sheet, as tall as its text. */
+.sheet.case:not(.dive) {
+  height: fit-content;
+}
+.case-sum + .case-links {
+  margin-top: var(--space-3);
+}
+/* On the smallest phones a prompt needs three lines. */
+@media (max-width: 23.4rem) {
+  .ctl textarea {
+    min-height: 5.6rem;
+  }
+}

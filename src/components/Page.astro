@@ -1,6 +1,7 @@
 ---
 // One full page for one variant. The main page and every role variant use it.
 import Base from "../layouts/Base.astro";
+import Animals from "./Animals.astro";
 import Icon from "./Icon.astro";
 import Fruit from "./Fruit.astro";
 import site from "../content/site.json";
@@ -33,6 +34,10 @@ interface Props { variant: any }
 const { variant } = Astro.props;
 const { items, resume } = variantData(variant);
 const isMain = variant.id === "main";
+// A project with a working scene shows the scene; each other project shows its card.
+const SCENES = ["kumodesu", "murmel", "saola"];
+const scenes = items.filter((w: any) => SCENES.includes(w.id));
+const cards = items.filter((w: any) => !SCENES.includes(w.id));
 const email = encodeEmail(site.email.user, site.email.domain);
 const resumeUrl = `/resume/${resume.file}`;
 
@@ -121,25 +126,28 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
 
     <section id="work" class="work wrap" aria-labelledby="work-h">
       <h2 id="work-h">Selected work</h2>
-      <ul class="cards" role="list">
-        {items.map((w: any, i: number) => (
-          <li class="card" data-kind={w.visual.type} data-seed={i + 1} data-title={w.title} data-tag={w.stack?.[0]} data-commit={w.proof?.source?.commit?.slice(0, 7)} data-no={`${String(i + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}`}>
-            <div class="plate" aria-hidden="true">
-              <svg class="dots" viewBox={`-100 -${vbH} 200 ${(PLATE_H * 200).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" set:html={svgDots(w, i)} />
-              <canvas class="plate-gl"></canvas>
-            </div>
-            <div class="card-text">
-              <h3>
-                <button type="button" class="card-hit" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog" aria-describedby={`sum-${w.id}`}>
-                  {w.title}
-                </button>
-              </h3>
-              <p class="card-sum" id={`sum-${w.id}`}>{w.oneLine}</p>
-              <p class="proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {scenes.length > 0 && <Animals items={scenes} />}
+      {cards.length > 0 && (
+        <ul class="cards" role="list">
+          {cards.map((w: any, i: number) => (
+            <li class="card" data-kind={w.visual.type} data-seed={i + 1} data-title={w.title} data-tag={w.stack?.[0]} data-commit={w.proof?.source?.commit?.slice(0, 7)} data-no={`${String(i + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`}>
+              <div class="plate" aria-hidden="true">
+                <svg class="dots" viewBox={`-100 -${vbH} 200 ${(PLATE_H * 200).toFixed(1)}`} preserveAspectRatio="xMidYMid meet" set:html={svgDots(w, i)} />
+                <canvas class="plate-gl"></canvas>
+              </div>
+              <div class="card-text">
+                <h3>
+                  <button type="button" class="card-hit" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog" aria-describedby={`sum-${w.id}`}>
+                    {w.title}
+                  </button>
+                </h3>
+                <p class="card-sum" id={`sum-${w.id}`}>{w.oneLine}</p>
+                <p class="proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {more.length > 0 && (
         <div class="more">
@@ -189,7 +197,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
   </main>
 
   <footer class="foot wrap">
-    <p>Built with Astro and three.js. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023). <a href="/THIRD-PARTY-NOTICES.txt">Third-party notices</a></p>
+    <p>Built with Astro{cards.length > 0 && " and three.js"}. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023). <a href="/THIRD-PARTY-NOTICES.txt">Third-party notices</a></p>
   </footer>
 
   <dialog id="resume" class="sheet resume" closedby="any" aria-labelledby="resume-h">
@@ -221,8 +229,8 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       </div>
       <div class="case-body">
         <p class="case-sum">{w.oneLine}</p>
-        <p class="case-proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>
-        {w.proof.source?.url && (
+        {!SCENES.includes(w.id) && <p class="case-proof"><span class="proof-v">{w.proof.value}</span> <span class="proof-l">{w.proof.label}</span></p>}
+        {!SCENES.includes(w.id) && w.proof.source?.url && (
           <p class="case-src">Source: <a href={w.proof.source.url}>{sourceLabel(w.proof.source)}</a></p>
         )}
         <div class="case-links">
@@ -233,7 +241,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
           )}
           {w.demo && <a class="act" href={w.demo}><Icon name="external" />Demo</a>}
         </div>
-        <details class="case-more">
+        <details class="case-more" open={SCENES.includes(w.id)}>
           <summary>The full case study</summary>
           <h3>Problem</h3>
           <p>{w.problem}</p>

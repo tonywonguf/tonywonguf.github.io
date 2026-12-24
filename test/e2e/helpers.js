@@ -1,6 +1,6 @@
-// Helpers for the browser tests.
+// Parts that more than one browser test file uses.
 
-/** The errors of a page, from its scripts and from the console. */
+/** Collects each script error and each console error of a page. */
 export function watchErrors(page) {
   const errs = [];
   page.on("pageerror", (e) => errs.push(String(e)));

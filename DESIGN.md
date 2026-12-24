@@ -17,7 +17,7 @@ The site is one pixel world. The same dither, the same cell and the same season 
 
 - The snake moves on Spectre tiles, an aperiodic tiling.
 - The koi grows from the GitHub activity of Tony.
-- The projects have their own small worlds.
+- The main projects are animals that do the work of the tool: a spider, marmots and a saola. The picture shows the rule of the tool. The words are page text beside it.
 - The season comes from the date of the visitor. Light and dark mode come from the system.
 
 A new picture uses the same language: whole pixels, a 1 px outline, 2 or 3 solid tones and an 8 by 8 Bayer dither for depth. It never uses a soft blur, a gradient glow or an emoji.
