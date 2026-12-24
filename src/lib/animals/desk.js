@@ -1,6 +1,6 @@
 // The desk of saola: an antelope with two long horns that listens, then types with its hooves
 // on a big old keyboard. State and picture only; the text itself is page text on the screen.
-import { grid, put, rect, line, limb, stamp, outline, dither, rng, T } from "./pixel.js";
+import { cap, grid, put, rect, line, limb, stamp, outline, dither, rng, T } from "./pixel.js";
 import { SAOLA_FRONT, SAOLA_SIDE, EAR_OUT, EAR_UP, EAR_BACK } from "./sprites.js";
 import { grass, leaves, bark } from "./land.js";
 
@@ -40,7 +40,7 @@ function forest(L, kb) {
   }
   for (let x = 0; x < L.w; x++) {
     const y0 = ground(x);
-    for (let y = y0; y < L.h; y++) put(g, x, y, y - y0 < 2 ? T.g4 : T.g2);
+    for (let y = y0; y < L.h; y++) put(g, x, y, y - y0 < 2 ? T.snow : T.g2);
   }
   dither(g, 0, f, L.w, L.h - f, 0, (x, y) => (y - f - 3) / (L.h - f - 3));
   grass(g, (x) => ground(x) - 1, 0, L.w, 5, T.g4);
@@ -62,6 +62,7 @@ function forest(L, kb) {
   for (let y = f + 1; y < L.h; y++) rect(wood, 0, y, L.w, 1, 0);
   rect(wood, 0, 0, L.w, f - 24, 0);
   bark(wood, 9);
+  cap(wood, 2);
   outline(wood);
   stamp(g, wood, 0, 0);
   // The desk.
@@ -94,8 +95,18 @@ function forest(L, kb) {
   rect(t, sx, sy, sw, sh, T.g1);
   for (const [x, y] of [[sx, sy], [sx + sw - 1, sy], [sx, sy + sh - 1], [sx + sw - 1, sy + sh - 1]]) put(t, x, y, T.ink);
   stamp(g, t, 0, 0);
-  if (L.w > 300) leaves(g, [[8, 6, 12], [60, 0, 13], [128, 2, 12], [186, 0, 12], [446, 8, 14]], 3);
-  else leaves(g, [[2, 6, 12], [30, 0, 10], [210, 2, 10]], 3);
+  const b = grid(L.w, L.h);
+  const ramp = [T.g2, T.g3, T.g4];
+  if (L.w > 300) {
+    limb(b, 14, 11, 6, 96, 12, 4, ramp);
+    limb(b, 96, 12, 4, 190, 8, 1.6, ramp);
+    limb(b, 60, 11, 3, 92, 24, 1.4, ramp);
+  } else limb(b, -6, 8, 5, 44, 5, 1.6, ramp);
+  cap(b, 2);
+  outline(b);
+  stamp(g, b, 0, 0);
+  if (L.w > 300) leaves(g, [[22, 10, 12], [70, 10, 9], [96, 24, 8], [138, 9, 11], [188, 9, 9]], 3);
+  else leaves(g, [[12, 10, 9], [40, 8, 7]], 3);
   return g;
 }
 

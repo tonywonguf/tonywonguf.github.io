@@ -2,8 +2,8 @@
 // draws the still pictures with the same code that draws the moving ones in the browser.
 import { threshold } from "../dither.js";
 
-// The tones, in the order of the --pw-* colors in animals.css. 0 is clear.
-export const TONES = ["ink", "deep", "shade", "body", "light", "mark", "g1", "g2", "g3", "g4", "g5", "paper"];
+// The tones, in the order of the palette of a still picture; tones.js gives the colors. 0 is clear.
+export const TONES = ["ink", "deep", "shade", "body", "light", "mark", "g1", "g2", "g3", "g4", "g5", "paper", "snow", "bloom", "hole", "ring", "silk"];
 export const T = Object.fromEntries(TONES.map((n, i) => [n, i + 1]));
 const CHAR = { k: T.ink, d: T.deep, s: T.shade, b: T.body, l: T.light, m: T.mark, 1: T.g1, 2: T.g2, 3: T.g3, 4: T.g4, 5: T.g5, p: T.paper };
 
@@ -105,29 +105,21 @@ export function outline(g, t = T.ink) {
   return g;
 }
 
+/** The upper edge of a shape, n cells deep: snow in winter, a lit edge in the other seasons. */
+export function cap(g, n, t = T.snow, below = Infinity) {
+  for (let x = 0; x < g.w; x++)
+    for (let y = 0; y < Math.min(g.h, below); y++) {
+      if (!g.a[y * g.w + x] || (y && g.a[(y - 1) * g.w + x])) continue;
+      const deep = n - (threshold(x, y) > 0.62 ? 1 : 0);
+      for (let k = 0; k < deep && y + k < g.h && g.a[(y + k) * g.w + x]; k++) g.a[(y + k) * g.w + x] = t;
+      y += deep;
+    }
+}
+
 /** Fill an area by a density function: density 0 to 1 becomes a Bayer dither. */
 export function dither(g, x0, y0, w, h, t, density) {
   for (let y = Math.max(0, y0); y < Math.min(g.h, y0 + h); y++)
     for (let x = Math.max(0, x0); x < Math.min(g.w, x0 + w); x++) if (density(x, y) > threshold(x, y)) g.a[y * g.w + x] = t;
-}
-
-/** One SVG path for each tone, made of runs: the still picture in the HTML. */
-export function toPaths(g) {
-  const d = {};
-  const pen = {};
-  for (let y = 0; y < g.h; y++)
-    for (let x = 0; x < g.w; ) {
-      const t = g.a[y * g.w + x];
-      let n = 1;
-      while (x + n < g.w && g.a[y * g.w + x + n] === t) n++;
-      if (t) {
-        const p = pen[t];
-        d[t] = (d[t] ?? "") + (p && p[1] === y ? `m${x - p[0]} 0h${n}` : p ? `M${x} ${y}h${n}` : `M${x} ${y}h${n}`);
-        pen[t] = [x + n, y];
-      }
-      x += n;
-    }
-  return Object.entries(d).map(([t, path]) => ({ tone: TONES[t - 1], d: path }));
 }
 
 /** A small fixed random source, so each build gives the same picture. */

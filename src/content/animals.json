@@ -1,7 +1,7 @@
 {
   "_doc": "Text and start data of the three animal scenes in the work section. The tasks are examples. The prompts are checked against public/work/skills.json.",
   "kumodesu": {
-    "line": "A small spider that finds the right skill for each prompt.",
+    "line": "A small spider that picks the right skill for each prompt.",
     "button": "Try one",
     "prompts": [
       "merge these three PDF files into one",
@@ -32,7 +32,7 @@
     ]
   },
   "saola": {
-    "line": "Hold a key, talk, and clean text is typed for you.",
+    "line": "Hold a key and talk. It types clean text.",
     "button": "Hold to talk"
   }
 }

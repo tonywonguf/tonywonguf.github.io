@@ -1,6 +1,6 @@
-// The first picture of each scene, before a script runs: the build writes it as SVG, and the
-// browser starts from the same state, so nothing jumps when the canvas takes over.
-import { grid, toPaths } from "./pixel.js";
+// The first picture of each scene, before a script runs: the build writes it as a PNG, and
+// the browser starts from the same state, so nothing jumps when the canvas takes over.
+import { grid } from "./pixel.js";
 import { ask, createWeb, paintWeb } from "./web.js";
 import { createHill, paintHill, stepHill } from "./hill.js";
 import { createDesk, paintDesk } from "./desk.js";
@@ -24,8 +24,4 @@ const PAINT = {
   murmel: (kind) => { const b = startBoard(); const h = startHill(kind, b); const g = grid(h.L.w, h.L.h); paintHill(h, b, g); return g; },
   saola: (kind) => { const d = createDesk(kind); const g = grid(d.L.w, d.L.h); paintDesk(d, g); return g; },
 };
-export function stillSvg(id, kind, picks) {
-  const g = PAINT[id](kind, picks);
-  const body = toPaths(g).map((p) => `<path fill="var(--pw-${p.tone})" d="${p.d}"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.w} ${g.h}" shape-rendering="crispEdges"><g id="s">${body}</g></svg>`;
-}
+export const still = (id, kind, picks) => PAINT[id](kind, picks);

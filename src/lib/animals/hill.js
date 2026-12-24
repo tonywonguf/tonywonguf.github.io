@@ -2,11 +2,11 @@
 // The board (src/lib/board.js) decides what each marmot does; this file only shows it.
 import { grid, put, rect, limb, line, stamp, outline, dither, rng, T } from "./pixel.js";
 import { MARMOT, MARMOT_WHISTLE, MARMOT_TAIL, SLIP, STUMP, FLOWER } from "./sprites.js";
-import { grass } from "./land.js";
+import { bark, grass } from "./land.js";
 import { columnOf } from "../board.js";
 
 export const HILL = {
-  wide: { w: 460, h: 212, xs: [178, 284, 390], top: (x) => 96 - 14 * Math.exp(-(((x - 300) / 120) ** 2)) + 34 / (1 + Math.exp((x - 118) / 13)) + Math.max(0, x - 400) * 0.12, deep: 60, room: [38, 17] },
+  wide: { w: 460, h: 212, xs: [212, 306, 400], top: (x) => 98 - 12 * Math.exp(-(((x - 318) / 90) ** 2)) + 34 / (1 + Math.exp((x - 150) / 13)), deep: 60, room: [36, 17] },
   narrow: { w: 216, h: 202, xs: [44, 108, 172], top: (x) => 108 - 7 * Math.cos((x - 108) / 46), deep: 50, room: [27, 16] },
 };
 const PH = MARMOT.h;
@@ -18,7 +18,7 @@ export function createHill(kind) {
   const h = {
     kind, L, t: 0, ground,
     m: L.xs.map((x, i) => ({
-      x, i, y: ground(x) + 22, dx: 0, blink: 1 + i * 1.3, mode: "peek", hold: null, look: 0,
+      x, i, y: ground(x) + 22, dx: 0, blink: 1 + i * 1.3, mode: "peek", dir: i === L.xs.length - 1 ? -1 : 1, hold: null, look: 0,
       up: ground(x), room: ground(x) + L.deep + L.room[1] - 5,
     })),
     slips: new Map(), dust: [], notes: [], flowers: [],
@@ -36,7 +36,7 @@ function earth({ L, ground, m }) {
     const y0 = ground(x);
     for (let y = y0; y < L.h; y++) {
       const d = y - y0;
-      put(g, x, y, d < 2 ? T.g5 : d < 5 ? T.g3 : T.g2);
+      put(g, x, y, d < 2 ? T.snow : d < 5 ? T.g3 : T.g2);
     }
   }
   dither(g, 0, 0, L.w, L.h, T.g3, (x, y) => (y - ground(x) > 4 ? 0.55 - (y - ground(x)) / 34 : 0));
@@ -66,11 +66,38 @@ function earth({ L, ground, m }) {
     };
     for (let y = y0 - 2; y < ry + rh + 3; y++)
       for (let x = q.x - rw - 3; x <= q.x + rw + 3; x++) {
-        if (inside(x, y)) { put(g, x, y, T.ink); continue; }
+        if (inside(x, y)) { put(g, x, y, T.hole); continue; }
         if (y > y0 && (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1))) put(g, x, y, inside(x, y - 1) ? T.g5 : T.g4);
       }
+    // A bed of hay, a lamp that is out, and food for the winter.
+    const floor = ry + rh - 2;
+    for (let k = 0; k < 46; k++) {
+      const x = q.x - rw + 6 + r() * 15, y = floor - r() * 5 * (1 - Math.abs(x - q.x + rw - 13) / 11);
+      line(g, x, y, x + 3, y - 1 + Math.round(r() * 2), k % 3 ? T.g3 : T.g4);
+    }
+    rect(g, q.x - rw + 7, ry - 6, 2, 3, T.g4);
+    put(g, q.x - rw + 7, ry - 7, T.g3);
+    for (const [dx, dy] of [[12, 0], [16, 0], [14, -3]]) { rect(g, q.x + dx, floor - 2 + dy, 3, 3, T.g4); put(g, q.x + dx + 1, floor - 3 + dy, T.g5); put(g, q.x + dx, floor - 2 + dy, T.g5); }
     // The mound of earth beside the hole.
     for (const s of [-1, 1]) limb(g, q.x + s * 16, y0 + 1, 3.6, q.x + s * 24, y0 + 2, 1.8, [T.g2, T.g3, T.g4, T.g5], 0.8);
+  }
+  // The tree of the web stands on this hill.
+  if (L.w > 300) {
+    const t = grid(L.w, L.h);
+    const ramp = [T.g2, T.g3, T.g3, T.g4];
+    limb(t, 440, -30, 15, 440, ground(440) - 8, 17, ramp);
+    limb(t, 432, ground(432) - 9, 7, 423, ground(423), 2.4, ramp);
+    bark(t, 6);
+    outline(t);
+    for (let x = 0; x < L.w; x++) for (let y = ground(x) + 2; y < L.h; y++) t.a[y * L.w + x] = 0;
+    stamp(g, t, 0, 0);
+  }
+  for (let i = 0; i < L.w / 26; i++) {
+    const x = Math.floor(r() * L.w);
+    if (m.some((q) => Math.abs(q.x - x) < 28) || x > 420) continue;
+    put(g, x, ground(x) - 2, T.g5); put(g, x, ground(x) - 1, T.g5);
+    rect(g, x - 1, ground(x) - 5, 3, 3, T.bloom);
+    put(g, x, ground(x) - 4, T.g2);
   }
   grass(g, (x) => (m.some((q) => Math.abs(q.x - x) < 27) ? -9 : ground(x) - 1), 0, L.w, 31);
   return g;
@@ -95,6 +122,9 @@ export function home(h, board, t) {
   return load.indexOf(Math.min(...load));
 }
 
+/** Where a slip lies: beside the hole, on the side of the middle of the picture. */
+const lie = (m, t) => m.x + m.dir * (20 + ((t.id * 5) % 8));
+
 export function puff(h, x, y, n, t = T.g5) {
   for (let i = 0; i < n; i++) h.dust.push({ x, y, vx: (i / Math.max(1, n - 1) - 0.5) * 46, vy: -18 - ((i * 37) % 26), t: 0.42, c: t });
 }
@@ -107,12 +137,12 @@ export function stepHill(h, board, dt, { jump = false } = {}) {
     let s = h.slips.get(t.id);
     if (!s) {
       const i = home(h, board, t);
-      s = { i, x: h.m[i].x + 19 + ((t.id * 5) % 9), y: jump ? h.m[i].up : -12, vy: 0 };
+      s = { i, x: lie(h.m[i], t), y: jump ? h.m[i].up : -12, vy: 0 };
       h.slips.set(t.id, s);
     }
     if (t.agent) {
       const k = board.agents.findIndex((a) => a.name === t.agent);
-      if (k !== s.i) { s.i = k; s.x = h.m[k].x + 19 + ((t.id * 5) % 9); }
+      if (k !== s.i) { s.i = k; s.x = lie(h.m[k], t); }
     }
     s.show = col === "ready" || col === "review" || (col === "progress" && h.m[s.i].hold !== t.id && h.m[s.i].mode === "fetch");
     const floor = h.ground(s.x) + 1;
@@ -125,7 +155,7 @@ export function stepHill(h, board, dt, { jump = false } = {}) {
     if (col === "done" && !s.done) {
       s.done = true;
       const n = h.flowers.filter((f) => f.i === s.i).length;
-      h.flowers.push({ i: s.i, x: h.m[s.i].x + [28, -29, 34, -35, 31, -32][n % 6], t: jump ? -9 : h.t });
+      h.flowers.push({ i: s.i, x: h.m[s.i].x + h.m[s.i].dir * [28, -29, 34, -35, 31, -32][n % 6], t: jump ? -9 : h.t });
     }
   }
   h.m.forEach((m, i) => {
@@ -202,7 +232,7 @@ function paintMarmot(g, h, m) {
   const hop = cheer ? -Math.round(Math.sin(((h.t - m.cheer) / 0.5) * Math.PI) * 5) : 0;
   const y = Math.round(m.y) - PH - top + 1 + (walk ? Math.floor(h.t * 9) % 2 : 0) + hop;
   const work = m.mode === "work" && !m.moving;
-  stamp(g, box, Math.round(m.x + m.dx) - 25, y, work ? { clipY: Math.round(m.y) - 7 } : {});
+  stamp(g, box, Math.round(m.x + m.dx * m.dir) - 25, y, work ? { clipY: Math.round(m.y) - 7 } : {});
   if (work) {
     stamp(g, STUMP, m.x - 11, m.y - 9);
     stamp(g, SLIP, m.x - 5, m.y - 13);
@@ -228,16 +258,11 @@ export function paintHill(h, board, g) {
     if (m.mode !== "work" || m.moving) continue;
     // A lamp on the wall lights the room while the marmot works.
     const [rw] = h.L.room, y = m.y - 20 + (Math.floor(h.t * 5) % 7 === 0 ? 1 : 0);
-    dither(g, m.x - rw + 1, m.y - 25, rw * 2 - 2, 26, T.g3, (X, Y) => (g.a[Y * g.w + X] === T.ink ? 1.02 - Math.hypot(X - m.x + rw - 8, (Y - y) * 1.3) / 34 : 0));
+    dither(g, m.x - rw + 1, m.y - 25, rw * 2 - 2, 26, T.g3, (X, Y) => (g.a[Y * g.w + X] === T.hole ? 1.02 - Math.hypot(X - m.x + rw - 8, (Y - y) * 1.3) / 34 : 0));
     rect(g, m.x - rw + 6, y - 2, 4, 5, T.ink);
     rect(g, m.x - rw + 7, y - 1, 2, 3, T.light);
   }
   for (const m of h.m) paintMarmot(g, h, m);
-  // The front lip of a hole hides the feet of a marmot that looks out.
-  for (const m of h.m) {
-    const y0 = h.ground(m.x);
-    for (let x = m.x - 13; x <= m.x + 13; x++) if (m.y > m.up + 3 && m.y < m.up + 34) for (let k = 0; k < 3; k++) if ((x + k) % 5 && k < 2 + ((x * 7) % 3)) put(g, x, y0 + 3 + k - ((x * 5) % 2), k ? T.g3 : T.g5);
-  }
   for (const [id, s] of h.slips) {
     if (!s.show || h.m.some((m) => m.hold === id)) continue;
     const l = grid(SLIP.w + 2, SLIP.h + 2);

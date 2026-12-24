@@ -1,13 +1,13 @@
 // The web of Kumodesu: 156 bundles (one skill each) on the threads, and the spider that gets
 // the ones that fit. State and picture only; the caller gives the scores.
-import { grid, put, line, curve, limb, rect, stamp, outline, dither, rng, T } from "./pixel.js";
+import { cap, grid, put, line, curve, limb, rect, stamp, outline, dither, rng, T } from "./pixel.js";
 import { SPIDER_ABDOMEN, SPIDER_HEAD, COCOON } from "./sprites.js";
 import { bark, leaves } from "./land.js";
 
 const SPOKES = 20;
 const RINGS = 8;
 export const COUNT = 156;
-const RUN = 250; // cells each second
+const RUN = 320; // cells each second
 const REST = [[-13, 21], [-25, 10], [-27, -7], [-17, -22], [13, 21], [25, 10], [27, -7], [17, -22]];
 const HIP = [[-5, 5], [-7, 3], [-7, 0], [-5, -3], [5, 5], [7, 3], [7, 0], [5, -3]];
 
@@ -23,15 +23,14 @@ function wood(kind, L) {
   const g = grid(L.w, L.h);
   const ramp = [T.g2, T.g3, T.g3, T.g4];
   if (kind === "wide") {
-    limb(g, 452, 230, 22, 446, 90, 17, ramp);
-    limb(g, 446, 90, 17, 452, -10, 14, ramp);
-    limb(g, 446, 46, 11, 380, 14, 7, ramp);
-    limb(g, 380, 14, 7, 300, 7, 5, ramp);
-    limb(g, 300, 7, 5, 224, 13, 3, ramp);
-    limb(g, 224, 13, 3, 188, 9, 1.6, ramp);
-    limb(g, 340, 9, 4, 318, -6, 2, ramp);
-    limb(g, 250, 11, 3, 236, 0, 1.6, ramp);
-    limb(g, 440, 168, 9, 404, 184, 4, ramp);
+    limb(g, 440, 260, 15, 438, 90, 15, ramp);
+    limb(g, 438, 90, 15, 442, 14, 12, ramp);
+    limb(g, 442, 14, 12, 446, -10, 6, ramp);
+    limb(g, 438, 46, 11, 380, 14, 7, ramp);
+    limb(g, 380, 14, 7, 300, 9, 5, ramp);
+    limb(g, 300, 9, 5, 224, 14, 3, ramp);
+    limb(g, 224, 14, 3, 188, 11, 1.6, ramp);
+    limb(g, 432, 168, 9, 404, 184, 4, ramp);
     limb(g, 404, 184, 4, 378, 182, 1.6, ramp);
   } else {
     limb(g, 226, -4, 13, 176, 4, 7, ramp);
@@ -42,8 +41,11 @@ function wood(kind, L) {
     limb(g, -4, 0, 9, 4, 200, 4, ramp);
   }
   bark(g, 5);
+  cap(g, 2, T.snow, 60);
   outline(g);
-  leaves(g, kind === "wide" ? [[196, 10, 9], [232, 4, 10], [316, 0, 12], [392, 14, 13], [438, 20, 14], [382, 182, 8]] : [[8, 6, 11], [44, 5, 9], [170, 4, 10], [206, 10, 13], [210, 182, 9]], 7);
+  leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [382, 182, 8]] : [[10, 11, 11], [44, 9, 8], [168, 9, 9], [204, 15, 12]], 7);
+  // On a phone the trees go out before the next scene. On a desktop the tree goes on into it.
+  if (kind === "narrow") dither(g, 0, L.h - 24, L.w, 24, 0, (x, y) => (y - L.h + 24) / 22);
   return g;
 }
 
@@ -156,7 +158,7 @@ function stepSpider(w, dt) {
     while (left > 0 && s.path.length) {
       const [x, y] = s.path[0];
       const d = Math.hypot(x - s.x, y - s.y);
-      const go = s.path.length === 1 ? Math.min(left, Math.max(d * dt * 11, 24 * dt)) : left;
+      const go = s.path.length === 1 ? Math.min(left, Math.max(d * dt * 14, 24 * dt)) : left;
       if (d <= go || d < 0.7) { s.x = x; s.y = y; s.path.shift(); left -= d; }
       else { s.x += ((x - s.x) / d) * go; s.y += ((y - s.y) / d) * go; left = 0; }
     }
@@ -290,11 +292,12 @@ export function paintWeb(w, g) {
     if (h > 0.12) x += Math.round(Math.sin(w.t * 46 + i * 2.1) * Math.min(1.4, h * 1.6) * (w.still ? 0 : w.calm ?? 1));
     x = Math.round(x) - 1; y = Math.round(y) - 1;
     const hot = want.has(i);
-    const a = hot ? T.mark : h > 0.45 ? T.light : h > 0.12 ? T.body : T.g5;
+    const a = hot ? T.mark : h > 0.45 ? T.light : h > 0.12 ? T.body : T.silk;
     const b = hot ? T.light : h > 0.45 ? T.body : h > 0.12 ? T.shade : T.g3;
+    const edge = h > 0.12 || hot ? T.ink : T.ring;
     const big = hot || h > 0.45 ? 1 : 0;
-    rect(g, x - 1 - big, y, 5 + 2 * big, 4 + big, T.ink);
-    rect(g, x - big, y - 1, 3 + 2 * big, 6 + big, T.ink);
+    rect(g, x - 1 - big, y, 5 + 2 * big, 4 + big, edge);
+    rect(g, x - big, y - 1, 3 + 2 * big, 6 + big, edge);
     rect(g, x - big, y, 3 + 2 * big, 4 + big, a);
     put(g, x + 1, y + 1, b); put(g, x + 2, y + 1, b); put(g, x, y + 2, b); put(g, x + 1, y + 3, b);
   }

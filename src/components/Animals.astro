@@ -11,6 +11,8 @@ import { LAYOUT } from "../lib/animals/web.js";
 import { HILL, bubbles, working } from "../lib/animals/hill.js";
 import { DESK } from "../lib/animals/desk.js";
 import { startBoard, startHill } from "../lib/animals/stills.js";
+import { toneCss } from "../lib/animals/tones.js";
+import palettes from "../content/palettes.json";
 import "../styles/animals.css";
 
 interface Props { items: any[] }
@@ -27,6 +29,8 @@ const size = (id: string) => `--hw:${L[id].wide.h};--hn:${L[id].narrow.h}`;
 // A place in cells for each layout: x from the middle of the scene, y from its top.
 const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
 ---
+<style is:inline set:html={toneCss(palettes)} />
+<noscript><style is:inline>.ctl, .acts { display: none !important; }</style></noscript>
 <div class="wilds">
   {items.map((w: any) => {
     const t = (data as any)[w.id];
@@ -55,9 +59,11 @@ const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230}
           {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
         </div>
         <div class="wild-scene">
-          {["wide", "narrow"].map((kind) => (
-            <svg class={`still still-${kind}`} viewBox={`0 0 ${L[w.id][kind].w} ${L[w.id][kind].h}`} aria-hidden="true"><use href={`/work/${w.id}-${kind}.svg#s`} /></svg>
-          ))}
+          {/* Winter dark is the set of the page with no script; boot.js puts in the set of the visitor. */}
+          <picture data-still>
+            <source media="(min-width: 76rem)" srcset={`/work/${w.id}-wide-winter-dark.png`} />
+            <img class="still" src={`/work/${w.id}-narrow-winter-dark.png`} alt="" width="216" height={L[w.id].narrow.h} loading="lazy" decoding="async" />
+          </picture>
           {w.id === "kumodesu" && (<>
             <ul class="picks" role="list" aria-label="Picked skills" data-picks>
               {picks.map((p: any) => <li class="at" style={at(306, 197, 108, 182)}>{p.name}</li>)}
@@ -70,7 +76,7 @@ const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230}
             const job: any = working(hill, board, i);
             const nx = HILL.narrow.xs[i];
             return (<>
-              <div class="bub at" data-bub={i} style={at(x, Math.round(HILL.wide.top(x)) - 37, nx, Math.round(HILL.narrow.top(nx)) - 36)} hidden={!b}>
+              <div class={`bub at${b?.ask ? " asks" : ""}`} data-bub={i} style={at(x, Math.round(HILL.wide.top(x)) - 37, nx, Math.round(HILL.narrow.top(nx)) - 36)} hidden={!b}>
                 {b && <p>{b.ask ?? b.title}</p>}
                 {b?.ask && <span class="acts"><button type="button">Yes</button><button type="button">No</button></span>}
                 {b?.review && <span class="acts"><button type="button">Accept</button></span>}
@@ -85,9 +91,9 @@ const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230}
             <div class="glass" data-glass>
               <p class="heard" data-heard>{heard.map((p: any, i: number) => <>{i > 0 && " "}{p.fixed ? <><del>{p.heard}</del> <ins>{p.text}</ins></> : <span>{p.text}</span>}</>)}</p>
               <p class="typed" data-typed>{first.clean}</p>
-              <p class="rec" data-rec>recorded, {first.ms} ms</p>
             </div>
           )}
+          {w.id === "saola" && <p class="rec" data-rec>recorded, {first.ms} ms</p>}
           <p class="sr" aria-live="polite" data-say></p>
         </div>
       </article>

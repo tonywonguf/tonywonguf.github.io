@@ -1,5 +1,5 @@
 // Small parts of the landscape that more than one scene uses.
-import { at, grid, outline, put, stamp, sprite, rng, T } from "./pixel.js";
+import { at, cap, grid, outline, put, stamp, sprite, rng, T } from "./pixel.js";
 
 const LEAF = [
   sprite(`
@@ -37,6 +37,11 @@ export function leaves(g, bunches, seed) {
     // The lower side of a bunch is in shadow.
     for (let j = Math.round(y + R * 0.15); j < l.h; j++)
       for (let i = 0; i < l.w; i++) if (l.a[j * l.w + i]) l.a[j * l.w + i] = Math.max(T.g2, l.a[j * l.w + i] - 1);
+    cap(l, 1, T.snow, y);
+    for (let i = 0; i < R * 0.6; i++) {
+      const X = Math.round(x + (r() - 0.5) * R * 2.2), Y = Math.round(y + (r() - 0.5) * R);
+      if (at(l, X, Y) && at(l, X + 1, Y + 1)) { put(l, X, Y, T.bloom); put(l, X + 1, Y, T.bloom); put(l, X, Y + 1, T.bloom); }
+    }
     outline(l);
     stamp(g, l, 0, 0);
   }

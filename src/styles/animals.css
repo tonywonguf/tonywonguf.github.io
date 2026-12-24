@@ -1,36 +1,11 @@
 /* The animal scenes of the work section. One cell is 3 px on a desktop and 2 px on a phone.
-   The tones of the pictures come from the season tokens, so each palette has its own set. */
-:root {
-  --pw-tint: color-mix(in srgb, var(--content), var(--accent));
-  --pw-ink: color-mix(in srgb, var(--surface) 55%, black);
-  --pw-deep: color-mix(in srgb, var(--accent) 32%, var(--surface));
-  --pw-shade: color-mix(in srgb, var(--accent) 60%, var(--surface));
-  --pw-body: var(--accent);
-  --pw-light: var(--content);
-  --pw-mark: var(--signal);
-  --pw-g1: color-mix(in srgb, var(--pw-tint) 7%, var(--surface));
-  --pw-g2: color-mix(in srgb, var(--pw-tint) 13%, var(--surface));
-  --pw-g3: color-mix(in srgb, var(--pw-tint) 22%, var(--surface));
-  --pw-g4: color-mix(in srgb, var(--pw-tint) 36%, var(--surface));
-  --pw-g5: color-mix(in srgb, var(--pw-tint) 55%, var(--surface));
-  --pw-paper: color-mix(in srgb, var(--content) 86%, var(--surface));
+   The --pw-* colors come from the season tokens (src/lib/animals/tones.js). */
+main {
+  container-type: inline-size;
 }
-[data-mode="light"] {
-  --pw-ink: var(--content);
-  --pw-deep: color-mix(in srgb, var(--accent) 62%, var(--content));
-  --pw-shade: var(--accent);
-  --pw-body: color-mix(in srgb, var(--accent) 58%, var(--surface));
-  --pw-light: color-mix(in srgb, var(--surface) 35%, white);
-  --pw-g2: color-mix(in srgb, var(--pw-tint) 14%, var(--surface));
-  --pw-g3: color-mix(in srgb, var(--pw-tint) 25%, var(--surface));
-  --pw-g4: color-mix(in srgb, var(--pw-tint) 42%, var(--surface));
-  --pw-g5: color-mix(in srgb, var(--pw-tint) 62%, var(--surface));
-  --pw-paper: color-mix(in srgb, var(--surface) 50%, white);
-}
-
 .wilds {
-  /* The scenes reach past the text column to the edges of the page. */
-  margin-inline: calc(50% - 50vw);
+  /* The scenes reach past the text column to the edges of the page (main is the container). */
+  margin-inline: calc(50% - 50cqw);
   margin-top: var(--space-3);
   overflow-x: clip;
 }
@@ -56,12 +31,10 @@
   height: calc(var(--h) * var(--c));
   max-width: none;
   image-rendering: pixelated;
-  shape-rendering: crispEdges;
 }
 .wild canvas {
   touch-action: pan-y;
 }
-.still-wide,
 .moving .still {
   display: none;
 }
@@ -130,6 +103,7 @@
 }
 .wild-text p {
   color: var(--muted);
+  text-wrap: balance;
 }
 .ctl {
   display: flex;
@@ -239,8 +213,8 @@
   --p: var(--c);
   width: max-content;
   /* On a narrow phone the outer bubbles stay inside the screen. */
-  max-width: min(calc(60 * var(--c)), calc(100vw - 130 * var(--c)));
-  padding: 0.5rem;
+  max-width: min(calc(60 * var(--c)), calc(100cqw - 130 * var(--c)));
+  padding: 0.35rem;
   transform: translate(-50%, -100%);
   background: var(--raised);
   box-shadow: 0 0 0 var(--p) var(--pw-g4);
@@ -283,7 +257,7 @@
 }
 .acts {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.25rem;
   margin-top: 0.4rem;
 }
 .acts button {
@@ -374,13 +348,23 @@
   vertical-align: -0.14em;
   background: var(--accent);
 }
+/* On the frame of the screen, between the vents and the knobs. */
 .rec {
-  margin-top: auto;
-  color: var(--muted);
-  font-size: 0.75rem;
+  --x: 58;
+  --y: 112;
+  position: absolute;
+  left: calc(50% + var(--x) * var(--c));
+  top: calc(var(--y) * var(--c));
+  height: calc(11 * var(--c));
+  display: grid;
+  align-items: center;
+  transform: translateX(-100%);
+  font-size: var(--step--1);
+  line-height: 1;
+  white-space: nowrap;
 }
 
-@media (max-width: 69.99rem) {
+@media (max-width: 75.99rem) {
   /* On a phone the hand is below the scene, so the key to hold is there too. */
   .wild-saola {
     display: flex;
@@ -407,31 +391,17 @@
     --c: 3px;
   }
 }
-@media (min-width: 37.5rem) and (max-width: 69.99rem) {
-  .wild-side {
-    max-width: 45rem;
-  }
-  .wild-saola .wild-text,
-  .wild-saola .ctl {
-    width: min(100%, 45rem);
-    margin-inline: auto;
-  }
-  .wild-saola .ctl {
-    padding-inline: var(--gutter);
+@media (min-width: 37.5rem) and (max-width: 75.99rem) {
+  .bub {
+    padding: 0.7rem 0.8rem;
   }
 }
-@media (min-width: 70rem) {
+@media (min-width: 76rem) {
   .wild {
     --h: var(--hw);
   }
-  .still-wide {
-    display: block;
-    --w: 460;
-  }
-  .still-narrow {
-    display: none;
-  }
-  .wild-scene canvas {
+  .wild-scene canvas,
+  .still {
     --w: 460;
   }
   .at {
@@ -448,7 +418,7 @@
   .wild-side > * {
     pointer-events: auto;
     /* The column ends where the first thread of the web begins. */
-    width: calc(min(50vw, var(--wrap) / 2 + var(--gutter)) - var(--gutter) - 62 * var(--c));
+    width: calc(min(50cqw, var(--wrap) / 2 + var(--gutter)) - var(--gutter) - 62 * var(--c));
   }
   .wild-text h3 {
     justify-content: flex-start;
@@ -466,6 +436,10 @@
   .wild-murmel .wild-side {
     top: calc(14 * var(--c));
   }
+  /* The tree of the web goes on into the hill, so there is no gap between these two. */
+  .wild-kumodesu + .wild-murmel {
+    margin-top: 0;
+  }
   .wild-saola .wild-side {
     top: calc(58 * var(--c));
   }
@@ -481,7 +455,7 @@
     font-size: var(--step-0);
   }
   .bub {
-    max-width: calc(78 * var(--c));
+    max-width: calc(62 * var(--c));
     padding: 0.7rem 0.8rem;
     font-size: var(--step-0);
   }
@@ -496,6 +470,10 @@
     --hh: 92;
     gap: 0.8rem;
     padding: 1.1rem 1.3rem;
+  }
+  .rec {
+    --x: 172;
+    --y: 116;
   }
   .heard {
     font-size: var(--step-0);

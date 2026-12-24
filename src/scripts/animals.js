@@ -18,21 +18,14 @@ const el = (tag, props = {}, ...kids) => {
 };
 const setText = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
 
-// The tones as pixels. The probe lets the browser work out each color-mix().
+// The tones as pixels (ABGR), from the --pw-* colors of the season.
 let lut = new Uint32Array(TONES.length + 1);
-function readTones(host) {
-  const p = el("i", { hidden: true });
-  host.append(p);
-  const next = new Uint32Array(TONES.length + 1);
-  TONES.forEach((t, i) => {
-    p.style.color = `var(--pw-${t})`;
-    const c = getComputedStyle(p).color;
-    const n = c.match(/-?[\d.]+(e-?\d+)?/g).map(Number);
-    const [r, g, b] = c.startsWith("rgb") ? n : n.map((v) => v * 255);
-    next[i + 1] = (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
-  });
-  p.remove();
-  lut = next;
+function readTones() {
+  const css = getComputedStyle(document.documentElement);
+  lut = Uint32Array.of(0, ...TONES.map((t) => {
+    const n = parseInt(css.getPropertyValue(`--pw-${t}`).trim().slice(1), 16);
+    return ((255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+  }));
 }
 
 class Scene {
@@ -304,7 +297,7 @@ class Hill extends Scene {
           accept(this.b, t.id);
           if (this.reduced) return;
           m.cheer = this.h.t;
-          puff(this.h, m.x + 24, m.up - 2, 8, 6);
+          puff(this.h, m.x + m.dir * 24, m.up - 2, 8, 6);
         }));
       bub.replaceChildren(el("p", { textContent: t.ask ?? t.title }), ...(acts.childElementCount ? [acts] : []));
       if (had) acts.firstChild?.focus({ preventScroll: true });
@@ -435,13 +428,13 @@ class Desk extends Scene {
 const KIND = { kumodesu: Web, murmel: Hill, saola: Desk };
 
 export function start(host, { reduced = false } = {}) {
-  readTones(host);
-  const wide = matchMedia("(min-width: 70rem)");
+  readTones();
+  const wide = matchMedia("(min-width: 76rem)");
   const scenes = [...host.querySelectorAll("[data-wild]")].map((e) => new KIND[e.dataset.wild](e, reduced));
   const mount = () => scenes.forEach((s) => s.mount(wide.matches ? "wide" : "narrow"));
   mount();
   wide.addEventListener("change", mount);
-  for (const ev of ["palette", "season"]) addEventListener(ev, () => { readTones(host); scenes.forEach((s) => s.draw()); });
+  for (const ev of ["palette", "season"]) addEventListener(ev, () => { readTones(); scenes.forEach((s) => s.draw()); });
   if (reduced) return;
 
   const io = new IntersectionObserver((es) => {
@@ -455,7 +448,7 @@ export function start(host, { reduced = false } = {}) {
   scenes.forEach((s) => io.observe(s.box));
   let raf = 0, last = 0;
   const loop = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     raf = 0;
     for (const s of scenes) {
