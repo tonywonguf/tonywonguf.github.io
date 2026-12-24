@@ -2,7 +2,7 @@
 // visitors, and the way to the store. docs/guest-book.md is the contract. Nothing here throws:
 // a store that does not answer only means that a mark waits. `wait` says why: "away" (no answer),
 // "slow" (too many marks from this network today) or "full" (the book is full for today).
-import { VERSION, readMark } from "./mark.js";
+import { VERSION, fileName, fileOf, readMark } from "./mark.js";
 import { solve } from "./pow.js";
 
 const KEY = "guest";
@@ -66,12 +66,13 @@ export function createGuestbook({
     }
   }
 
+  /** Keeps the good marks of an answer and gives them, or null when it is not a list of marks. */
   function take(answer) {
-    if (answer?.status !== 200 || answer.body?.v !== VERSION || !Array.isArray(answer.body.marks)) return 0;
+    if (answer?.status !== 200 || answer.body?.v !== VERSION || !Array.isArray(answer.body.marks)) return null;
     const marks = answer.body.marks.map((row) => (Array.isArray(row) ? rowToMark(row) : null)).filter(Boolean);
     for (const m of marks) known.set(m.id, m);
     total = Math.max(total, Number(answer.body.total) || 0, known.size);
-    return marks.length;
+    return marks;
   }
 
   /** Marks of this device that the lists show: the answer of the store was lost, or a person showed them. */
@@ -92,6 +93,9 @@ export function createGuestbook({
     adopt();
     return { total, marks: [...known.values()].sort((a, b) => b.id - a.id) };
   }
+
+  /** The marks of the file that holds this id, or null when it does not come. */
+  const older = async (id) => take(await ask(`/guest/all/${fileName(fileOf(id))}`));
 
   async function newPass() {
     const answer = await ask(`${store}/v1/ticket`);
@@ -151,6 +155,7 @@ export function createGuestbook({
   return {
     mine: () => own.map((m) => ({ ...m })),
     load,
+    older,
     /** Get the ticket and solve it while the visitor paints. */
     prepare: async () => void (await prepare()),
     /** Keep a mark on this device and send it. Gives null when the mark has a fault. */

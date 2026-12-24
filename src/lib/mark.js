@@ -10,6 +10,11 @@ export const NAME_MAX = 12;
 export const TEXT_MAX = 80;
 export const MIN_CELLS = 3;
 
+/** The file of the site that holds a mark: /guest/all/000.json has the ids 1 to 1,000. */
+export const PER_FILE = 1000;
+export const fileOf = (id) => Math.floor((id - 1) / PER_FILE);
+export const fileName = (index) => `${String(index).padStart(3, "0")}.json`;
+
 // Cells that a visitor can paint: "#" yes, "." no. A cell out of the mask stays empty.
 export const MASK = Array(ROWS).fill("#".repeat(COLS));
 

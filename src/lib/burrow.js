@@ -16,9 +16,9 @@ const SEED = 58;
 
 export const TONES = [
   "none", "earth", "earthl", "earthd", "rock", "hollow", "lit", "edge", "tunnel",
-  "ink1", "ink2", "ink3", "dim1", "dim2", "dim3",
-  "grass", "grassd", "stone", "stonel", "bone", "root", "lamp",
-  "fur", "furd", "furl", "ol", "tooth", "bloom", "plot",
+  "ink1", "ink2", "ink3",
+  "grass", "grassd", "stone", "stonel", "bone", "root", "lamp", "water", "waterl",
+  "fur", "furd", "furl", "ol", "tooth", "bloom",
 ];
 export const T = Object.fromEntries(TONES.map((n, i) => [n, i]));
 
@@ -73,6 +73,10 @@ export function floorAt(level, x, cols, pitch) {
 }
 
 export const shaftX = (level, cols, pitch) => (gapOf(level, cols) + 1) * pitch;
+
+/** Where the marmot stands to show a room: in the passage on the side of the shaft, so it hides no painting. */
+export const doorX = (level, slot, cols, pitch) =>
+  roomAt(level, slot, pitch).x + (slot <= gapOf(level, cols) ? 1 : -1) * Math.round(pitch / 2);
 
 /** The way of the marmot: points { level, x } or { level: null } for the grass. */
 export function route(from, to, top, cols, pitch) {
@@ -176,6 +180,25 @@ const BONES = {
   cup: pic("bbbbbb..", "bbbbbbb.", "bbbbbb.b", "bbbbbbb.", ".bbbb..."),
   rock: pic("...ssss....", ".ssSSssss..", "sSSssssssss", "sSsssssssss", ".sssssssss."),
 };
+// Below the first rooms: a marmot that sleeps, and large stones.
+const SLEEPER = pic(
+  "......oooooooo..........",
+  "....ooffffffffoo..oo....",
+  "...offffffffffffooddoo..",
+  "..offfffffffffffffffffo.",
+  ".offfffffffffffffoooffo.",
+  ".offffffffffffdfffffflno",
+  "odffffffffffffdfffllllno",
+  "oddffffffffffffdlllllloo",
+  "odddfffffffffffoooooool.",
+  ".oodddddddddddddddollo..",
+  "...ooooooooooooooooooo..",
+);
+const STRAW = pic("..r...r...r..r....r...r...", "r.rr.r.rr.r.rr.rr.r.rr.r.r", "rrrrrrrrrrrrrrrrrrrrrrrrrr");
+const BOULDERS = [
+  pic("....SSSSSS......", "..SSssssssSs....", ".SSsssssssssss..", "SSssssssssssssE.", "SssssssssEssssEE", "ssssssssEEsssEEE", ".EsssssEEEEEEEE.", "...EEEEEEEEE...."),
+  pic("...SSSS...", ".SSsssss..", "SSssssssE.", "SssssssEEE", ".EssEEEEE."),
+];
 const PEBBLES = [pic(".ss.", "sSss", "ssss"), pic("sS", "ss"), pic(".sSs.", "sSsss", ".sss."), pic("s"), pic("ss")];
 // Things on the floor of a room, near the left wall.
 const THINGS = [pic(".aaa.", "aaaaa", "..w..", "..w.."), pic("bbb.", "bbbb", "bbb."), pic("aaa", "www", "aaa"), pic(".g.g", "..g.", ".rrr", ".rrr"), null];
@@ -199,8 +222,8 @@ export function stamp(buf, w, p, x, y, flip = false, tone = 0) {
 const FONT = {
   0: "### #.# #.# #.# ###", 1: ".# ## .# .# .#", 2: "### ..# ### #.. ###", 3: "### ..# .## ..# ###", 4: "#.# #.# ### ..# ..#",
   5: "### #.. ### ..# ###", 6: "### #.. ### #.# ###", 7: "### ..# ..# .#. .#.", 8: "### #.# ### #.# ###", 9: "### #.# ### ..# ###",
-  ",": ".. .. .. .# .# #.", " ": ".. .. .. .. ..", r: "... ### #.. #.. #..", o: "... ### #.# #.# ###", m: "..... ##### #.#.# #.#.# #.#.#",
-  s: "... .## #.. .## ##.", d: "..# ### #.# #.# ###", i: "# . # # #", g: "... ### #.# ### ..# ##.", h: "#.. #.. ### #.# #.#", e: "... ### #.# #.. ###".replace("#.. ###", "### ##."),
+  ",": ".. .. .. .# .# #.", r: "... ### #.. #.. #..", o: "... ### #.# #.# ###", m: "..... ##### #.#.# #.#.# #.#.#",
+  s: "... .## #.. .## ##.", g: "... ### #.# ### ..# ##.", e: "... ### #.# ### ##.", u: "... #.# #.# #.# ###", t: ".#. ### .#. .#. .##", b: "#.. ### #.# #.# ###", k: "#.. #.# ##. ##. #.#",
 };
 const glyphs = Object.fromEntries(Object.entries(FONT).map(([k, v]) => [k, v.split(" ")]));
 export const textWidth = (s) => [...s].reduce((n, c) => n + (glyphs[c]?.[0].length ?? 0) + 1, -1);
@@ -236,13 +259,26 @@ export function roomHalf(dy, hw, hh, floor = 14 / 17) {
   return Math.round(hw * Math.pow(1 - Math.pow(Math.abs(f), n), 1 / n));
 }
 
+/** The room of a mark as a shape: dx and dy from its middle. */
+const inRoom = (dx, dy) => dy >= -17 && dy < 14 && Math.abs(dx) <= roomHalf(dy, 24, 17);
+/** The ring around a room with open words. Its middle is the middle of the room. */
+export const RING = (() => {
+  const near = [-2, -1, 0, 1, 2];
+  const at = (dx, dy) => !inRoom(dx, dy) && near.some((i) => near.some((j) => Math.abs(i * j) < 4 && inRoom(dx + i, dy + j)));
+  return { w: 53, h: 35, rows: Array.from({ length: 35 }, (_, y) => Array.from({ length: 53 }, (_, x) => (at(x - 26, y - 19) ? T.ink1 : 0))) };
+})();
+
+/** The water under the first rooms: the y of its surface in the band of level -1, and its depth. */
+export const waterAt = (x) => ({ y: 33 + Math.round(1.8 * Math.sin(x * 0.031) + 1.2 * Math.sin(x * 0.083 + 1)), deep: 4 + Math.round(3 * Math.max(0, Math.sin(x * 0.021 + 2))) });
+
 const wobble = (abs) => Math.round(1.6 * Math.sin(abs * 0.17) + 0.8 * Math.sin(abs * 0.41));
 
 /**
  * The earth of one level with its rooms, still empty: { buf, hole }, w x LEVEL_H tones.
  * o: { w, ox, cols, pitch, level, top, rooms: [{ slot, id, cells, light, mine }], plot, plain }
  * ox is the left side of the house. A room with cells = null is not loaded: it stays dark.
- * light is 0 to 1 and is for drawRooms(). plain gives no texture (the still picture in the HTML).
+ * plot is the slot of the next room, or null. light is 0 to 1 and is for drawRooms(). plain gives
+ * no texture (the still picture in the HTML).
  */
 export function earthBand(o) {
   const { w, ox, cols, pitch, level, top, rooms, plain } = o;
@@ -279,6 +315,10 @@ export function earthBand(o) {
       }
     }
   }
+
+  // Under the first rooms nobody digs. A marmot sleeps there, over the water.
+  const den = level === -1 ? { x: ox + Math.round((cols === 3 ? 0.62 : 4.1) * pitch), y: 15 } : null;
+  if (den) for (let dy = -10; dy < 9; dy++) for (let dx = -20; dx <= 20; dx++) if (Math.abs(dx) <= roomHalf(dy, 20, 10, 0.86)) carve(den.x + dx, den.y + dy, 2);
 
   const free = (x, y, pw, ph) => {
     for (let j = -2; j < ph + 2; j++)
@@ -341,18 +381,44 @@ export function earthBand(o) {
     const y = 14 + Math.floor(h(level * 53 + s, 34) * 18);
     if (s !== o.plot && free(x, y, p.w, p.h)) stamp(buf, w, p, x, y, h(level * 53 + s, 35) < 0.5);
   }
+  if (level < 0)
+    for (let i = 0; i < Math.round(w / 90); i++) {
+      const p = BOULDERS[i % 2];
+      const x = Math.floor(h(level * 71 + i, 24) * (w - p.w));
+      const y = (level === -1 ? 1 : 8) + Math.floor(h(level * 71 + i, 25) * 18);
+      if (free(x, y, p.w, p.h)) stamp(buf, w, p, x, y);
+    }
+  if (den) {
+    stamp(buf, w, STRAW, den.x - 14, den.y + 6);
+    stamp(buf, w, SLEEPER, den.x - 12, den.y - 3);
+    for (let x = 0; x < w; x++) {
+      const { y, deep } = waterAt(x - ox);
+      for (let k = -1; k <= deep; k++) buf[(y + k) * w + x] = k < 0 || k === deep ? T.edge : k === 0 ? T.waterl : T.water;
+    }
+  }
+  if (level >= 0 && typeof o.plot === "number") {
+    // The next room is only marked on the earth, with a line of small cuts.
+    const c = roomAt(level, o.plot, pitch);
+    for (let dy = -17; dy < 14; dy++)
+      for (let dx = -25; dx <= 25; dx++) {
+        const i = (c.y + dy) * w + ox + c.x + dx;
+        if (!inRoom(dx, dy) || hole[i]) continue;
+        const rim = !inRoom(dx - 1, dy) || !inRoom(dx + 1, dy) || !inRoom(dx, dy - 1) || !inRoom(dx, dy + 1);
+        buf[i] = rim && (dx + dy + 64) % 5 < 3 ? T.edge : T.earthd;
+      }
+  }
 
   return { buf, hole };
 }
 
 /** The paintings, the lamps and the things in the rooms, on a copy of the earth. */
-export function drawRooms({ buf, hole }, { w, ox, level, top, pitch, rooms }) {
+export function drawRooms({ buf, hole }, { w, ox, level, pitch, rooms }) {
   const out = buf.slice();
-  for (const r of rooms) drawRoom(out, w, ox, level, top, pitch, r, hole);
+  for (const r of rooms) drawRoom(out, w, ox, level, pitch, r, hole);
   return out;
 }
 
-function drawRoom(buf, w, ox, level, top, pitch, r, hole) {
+function drawRoom(buf, w, ox, level, pitch, r, hole) {
   const c = roomAt(level, r.slot, pitch);
   const X = ox + c.x;
   const light = r.light ?? 0;
@@ -368,15 +434,14 @@ function drawRoom(buf, w, ox, level, top, pitch, r, hole) {
     }
   if (!r.cells) {
     // Somebody is home, but the light is off.
-    for (const dx of [-3, -2, 2, 3]) buf[(c.y - 2) * w + X + dx] = T.dim1;
+    for (const dx of [-3, -2, 2, 3]) buf[(c.y - 2) * w + X + dx] = T.stonel;
     return;
   }
-  const dim = light < 0.5 && top - level > 1;
   r.cells.forEach((ink, i) => {
     if (!ink) return;
     const x = X - (COLS * CELL) / 2 + (i % COLS) * CELL;
     const y = c.y - 14 + Math.floor(i / COLS) * CELL;
-    for (let j = 0; j < CELL; j++) for (let k = 0; k < CELL; k++) if (x + k >= 0 && x + k < w) buf[(y + j) * w + x + k] = (dim ? T.dim1 : T.ink1) + ink - 1;
+    for (let j = 0; j < CELL; j++) for (let k = 0; k < CELL; k++) if (x + k >= 0 && x + k < w) buf[(y + j) * w + x + k] = T.ink1 + ink - 1;
   });
   const thing = THINGS[Math.floor(h(r.id, 41) * THINGS.length)];
   if (thing) stamp(buf, w, thing, X - 23, c.y + 14 - thing.h);
@@ -390,7 +455,7 @@ export const wallAt = (level, slot, pitch) => {
   return { x: c.x - (COLS * CELL) / 2, y: c.y - 14, w: COLS * CELL, h: ROWS * CELL };
 };
 
-export const signText = (total) => (total === 0 ? ["dig", "here"] : [total.toLocaleString("en-US"), total === 1 ? "room" : "rooms"]);
+export const signText = (total) => (total === 0 ? ["guest", "book"] : [total.toLocaleString("en-US"), total === 1 ? "room" : "rooms"]);
 
 /** The y of the grass at the house position x. */
 export const groundAt = (x, shaft) => {
@@ -464,13 +529,16 @@ export function surfaceBand({ w, ox, cols, pitch, top, total, season, plain, sid
 /** Where the marmot sits on the grass. */
 export const seat = (top, cols, pitch, side = 1) => shaftX(Math.max(0, top), cols, pitch) - side * 27;
 
+/** The height at rest: three levels on a phone, two on a desktop, then the rock with the buttons. */
+export const REST = { 3: 214, 6: 166 };
+
 /** The measures of the scene for a width in CSS pixels. */
 export function measure(width, wrap) {
   const px = width >= 1000 ? 3 : 2;
   const cols = width >= 640 ? 6 : 3;
   const w = Math.ceil(width / px);
   const pitch = clamp(Math.floor((Math.min(wrap, width) / px - (cols === 3 ? 2 : 0)) / cols), 52, 70);
-  return { px, cols, w, pitch, ox: Math.round((w - cols * pitch) / 2) };
+  return { px, cols, w, pitch, ox: Math.round((w - cols * pitch) / 2), solid: Math.ceil(52 / px), H: REST[cols] };
 }
 
 /** The bottom of the section: the earth goes into the rock. 1 = rock. */

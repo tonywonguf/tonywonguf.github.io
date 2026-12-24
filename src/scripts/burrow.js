@@ -1,10 +1,10 @@
 // The live burrow: it connects src/lib/burrow.js (the plan and the pixels) and
 // src/lib/guestbook.js (the marks) to the page.
 import {
-  LEVEL_H, MARMOT, ROOM_W, SHOVEL, T, TONES, TOP, drawRooms, earthBand, floorAt, groundAt, idsOf, intoRock,
-  measure, roomAt, roomHalf, route, seat, shaftX, spot, surfaceBand, wallAt,
+  LEVEL_H, MARMOT, RING, ROOM_W, SHOVEL, T, TONES, TOP, doorX, drawRooms, earthBand, floorAt, groundAt, idsOf, intoRock,
+  measure, roomAt, roomHalf, route, seat, shaftX, spot, surfaceBand, wallAt, waterAt,
 } from "../lib/burrow.js";
-import { CELLS, COLS, NAME_MAX, ROWS, TEXT_MAX, MIN_CELLS, canPaint, cleanName, decodeArt, encodeArt, textFault, tidyText } from "../lib/mark.js";
+import { CELLS, COLS, NAME_MAX, ROWS, TEXT_MAX, MIN_CELLS, canPaint, cleanName, decodeArt, encodeArt, fileOf, textFault, tidyText } from "../lib/mark.js";
 import { rand } from "../lib/fx.js";
 import { createGuestbook } from "../lib/guestbook.js";
 
@@ -29,16 +29,19 @@ const make = (tag, props = {}, ...kids) => {
   e.append(...kids);
   return e;
 };
-/** A pixel icon as an SVG. */
+/** A pixel icon as an SVG, with one path for each sign in the rows. */
 const icon = (rows) => {
   const ns = "http://www.w3.org/2000/svg";
   const s = document.createElementNS(ns, "svg");
   s.setAttribute("viewBox", `0 0 ${rows[0].length} ${rows.length}`);
   s.setAttribute("shape-rendering", "crispEdges");
   s.setAttribute("aria-hidden", "true");
-  const p = document.createElementNS(ns, "path");
-  p.setAttribute("d", rows.flatMap((r, y) => [...r].map((c, x) => (c === "#" ? `M${x} ${y}h1v1h-1z` : ""))).join(""));
-  s.append(p);
+  for (const sign of new Set(rows.join("").replaceAll(".", ""))) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("data-c", sign);
+    p.setAttribute("d", rows.flatMap((r, y) => [...r].map((c, x) => (c === sign ? `M${x} ${y}h1v1h-1z` : ""))).join(""));
+    s.append(p);
+  }
   return s;
 };
 const UP = ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."];
@@ -46,6 +49,7 @@ const DOWN = [...UP].reverse();
 const UNDO = ["..#....", ".##....", "######.", ".##...#", "..#...#", "......#", "..####."];
 const EMPTY = ["..###..", "#######", ".#####.", ".#.#.#.", ".#.#.#.", ".#.#.#.", ".#####."];
 const CROSS = ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"];
+const POT = ["..ppppp..", ".ppppppp.", "jpppppppj", "jjppjppjj", "jjppjjpjj", ".jjpjjjj.", ".jjjjjjj.", "..jjjjj.."];
 const HOME = ["##.....", "#####..", "#######", "#####..", "##.....", "##.....", "##....."];
 
 export function start(root, { still = false } = {}) {
@@ -53,16 +57,19 @@ export function start(root, { still = false } = {}) {
   const canvas = root.querySelector(".burrow-world");
   const g = canvas.getContext("2d");
   const contact = document.querySelector(".contact");
-  const book = createGuestbook({ store: root.dataset.guest });
+  // The live store answers only the live site. On each other address (a preview, the speed gate) it
+  // gives 403, and that is an error in the console. There the page has the files of the site only.
+  const { guest, home: only } = root.dataset;
+  const book = createGuestbook({ store: !only || only === location.origin ? guest : "" });
 
   let M; // the measures of the scene
   let H; // the height in world pixels
-  let solid;
   let grown = 0;
   let total = 0; // the number on the sign
   let loaded = { total: 0, newest: 0 };
   let marks = new Map(); // id -> { id, art, name, text, day, state?, mine?, cells }
-  let loadedFrom = Infinity;
+  let loadedFrom = Infinity; // each room from this id is known
+  const files = new Set(); // and each room of these files of the site
   let nextId = 1;
   let top = 0;
   let cam = 0;
@@ -77,7 +84,9 @@ export function start(root, { still = false } = {}) {
   let rgba = [];
   let pictures = new Map();
   let bits = []; // the earth that flies
-  let blob = null; // the big room: { x, y, w, h, art }
+  let blob = null; // the big room: { x, y, w, h }
+  let fly = null; // the painting on its way to the room: { x, y, w, cells }
+  let shake = 0;
   let plotHole = 0; // how much of the free plot is dug, 0 to 1
   let showPlot = true;
   let hot = false;
@@ -152,7 +161,7 @@ export function start(root, { still = false } = {}) {
       ? []
       : idsOf(level, M.cols)
           .map((id, slot) => ({ id, slot, mark: marks.get(id) }))
-          .filter((r) => r.id < nextId && (r.mark || r.id < loadedFrom) && total > 0 || r.mark)
+          .filter((r) => r.mark || (r.id < loadedFrom && loadedFrom < Infinity && !files.has(fileOf(r.id))))
           .map((r) => ({ id: r.id, slot: r.slot, cells: r.mark?.cells ?? null, mine: r.mark?.mine, light: light.get(r.id) ?? (lit(r.id) ? 1 : 0) }));
 
   /* Places in the world, in world pixels from the top of the stage */
@@ -174,9 +183,7 @@ export function start(root, { still = false } = {}) {
     const wrap = contact.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     const before = M?.cols;
     M = measure(root.clientWidth, M?.cols === 3 || root.clientWidth < 640 ? root.clientWidth : wrap);
-    solid = Math.ceil(52 / M.px);
-    const rest = M.cols === 3 ? 252 : 196;
-    H = Math.max(rest, grown);
+    H = Math.max(M.H, grown);
     stage.style.height = `${H * M.px}px`;
     canvas.width = M.w;
     canvas.height = H;
@@ -189,14 +196,15 @@ export function start(root, { still = false } = {}) {
     if (!man.way && man.at.level === null) man.at.x = seat(top, M.cols, M.pitch);
     camTo = cam = Math.min(cam, maxCam());
   }
-  const maxCam = () => Math.max(0, TOP + (top + 1) * LEVEL_H + 8 - (H - solid));
-  const visibleLevels = () => Math.max(1, Math.floor((H - solid - TOP + 14) / LEVEL_H));
+  /** The way down ends at the water under the first rooms. */
+  const maxCam = () => Math.max(0, TOP + (top + 2) * LEVEL_H + 8 - (H - M.solid));
+  const visibleLevels = () => Math.max(1, Math.floor((H - M.solid - TOP + 14) / LEVEL_H));
 
   /* Drawing */
   function band(level) {
     const rooms = roomsOf(level);
     const plot = plotSpot();
-    const o = { ...M, level, top, rooms, plot: plot.level === level ? plot.slot : null };
+    const o = { ...M, level, top, rooms, plot: showPlot && phase !== "paint" && plot.level === level ? plot.slot : null };
     const earth = `${top}|${o.plot}|${rooms.map((r) => r.id)}`;
     const key = rooms.map((r) => `${Math.round(r.light * 5)}${r.cells ? 1 : 0}${r.mine ? 1 : 0}`).join();
     let old = bands.get(level);
@@ -217,7 +225,7 @@ export function start(root, { still = false } = {}) {
       if (half >= 0) fill(tone, x - half, y + dy, half * 2 + 1);
     }
   }
-  function drawBlob({ x, y, w, h, art }) {
+  function drawBlob({ x, y, w, h }) {
     const X = Math.round(x);
     const Y = Math.round(y);
     const W = Math.round(w);
@@ -231,16 +239,30 @@ export function start(root, { still = false } = {}) {
         const i = inset(Math.min(k, N - 1 - k)) + rough(k >> 2) - o;
         fill(tone, X + i, Y + j, W - 2 * i);
       }
-    if (!art) return;
-    const s = art.w / COLS;
-    if (art.w > 60) fill("lit", Math.round(art.x), Math.round(art.y), Math.round(art.w), Math.round(s * ROWS));
+  }
+  function drawFly({ x, y, w, cells: c }) {
+    const s = w / COLS;
+    const at = (v, k) => Math.round(v + k * s);
+    if (w > 40) {
+      fill("edge", at(x, 0) - 1, at(y, 0) - 1, at(x, COLS) - at(x, 0) + 2, at(y, ROWS) - at(y, 0) + 2);
+      fill("lit", at(x, 0), at(y, 0), at(x, COLS) - at(x, 0), at(y, ROWS) - at(y, 0));
+    }
     for (let i = 0; i < CELLS; i++) {
-      if (!art.cells[i]) continue;
+      if (!c[i]) continue;
       const cx = i % COLS;
       const cy = Math.floor(i / COLS);
-      const x0 = Math.round(art.x + cx * s);
-      const y0 = Math.round(art.y + cy * s);
-      fill(`ink${art.cells[i]}`, x0, y0, Math.round(art.x + (cx + 1) * s) - x0, Math.round(art.y + (cy + 1) * s) - y0);
+      fill(`ink${c[i]}`, at(x, cx), at(y, cy), at(x, cx + 1) - at(x, cx), at(y, cy + 1) - at(y, cy));
+    }
+  }
+  /** Light on the water: short dashes that go with it. */
+  function drawWater() {
+    const y0 = levelY(-1);
+    if (y0 > H - M.solid || y0 < -LEVEL_H) return;
+    const now = still ? 0 : performance.now();
+    for (let i = 0; i < M.w / 22; i++) {
+      const x = Math.floor((rand(5, i) * M.w + (now / 1000) * (4 + 5 * rand(6, i))) % M.w);
+      const { y, deep } = waterAt(x - M.ox);
+      fill("waterl", x, y0 + y + 1 + (i % Math.max(1, deep - 1)), 3 + (i % 3));
     }
   }
   function drawMan() {
@@ -260,27 +282,27 @@ export function start(root, { still = false } = {}) {
   function draw() {
     if (!M) return;
     g.clearRect(0, 0, M.w, H);
+    g.setTransform(1, 0, 0, 1, 0, Math.round(shake));
     for (let l = firstLevel(); levelY(l) < H; l--) g.drawImage(band(l), 0, levelY(l));
     if (cam < TOP) {
       ground ??= toCanvas(surfaceBand({ ...M, top, total, season: document.documentElement.dataset.season, side: 1 }), M.w);
       g.drawImage(ground, 0, -Math.round(cam));
     }
-    if (showPlot && phase !== "paint") {
+    if (plotHole > 0 && phase !== "paint") {
       const p = plotAt();
-      if (plotHole < 1) {
-        chamber(p.x, p.y, 25, 18, "edge", 0.84);
-        chamber(p.x, p.y, 24, 17, "plot", 14 / 17);
-        
-      }
-      if (plotHole > 0) chamber(p.x, p.y + Math.round(8 * (1 - plotHole)), Math.round(24 * plotHole), Math.round(17 * plotHole), "hollow", 14 / 17);
+      const y = p.y + Math.round(8 * (1 - plotHole));
+      chamber(p.x, y, Math.round(24 * plotHole) + 1, Math.round(17 * plotHole) + 1, "edge", 0.84);
+      chamber(p.x, y, Math.round(24 * plotHole), Math.round(17 * plotHole), "hollow", 14 / 17);
     }
+    drawWater();
     if (blob) drawBlob(blob);
     rock ??= (() => {
-      const buf = new Uint8Array(M.w * (solid + 18));
-      for (let y = 0; y < solid + 18; y++) for (let x = 0; x < M.w; x++) if (intoRock(x - M.ox + 1024, y, solid + 18, solid)) buf[y * M.w + x] = T.rock;
+      const buf = new Uint8Array(M.w * (M.solid + 18));
+      for (let y = 0; y < M.solid + 18; y++) for (let x = 0; x < M.w; x++) if (intoRock(x - M.ox + 1024, y, M.solid + 18, M.solid)) buf[y * M.w + x] = T.rock;
       return toCanvas(buf, M.w);
     })();
-    g.drawImage(rock, 0, H - solid - 18);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(rock, 0, H - M.solid - 18);
     if (cam > 2) {
       // Under the grass the section has no upper edge, so the earth ends in the same dither.
       g.globalCompositeOperation = "destination-out";
@@ -289,7 +311,13 @@ export function start(root, { still = false } = {}) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = "source-over";
     }
+    if (open !== null) {
+      const s = spot(open, M.cols);
+      const c = roomAt(s.level, s.slot, M.pitch);
+      g.drawImage(picture(RING), M.ox + c.x - 26, levelY(s.level) + c.y - 19);
+    }
     drawMan();
+    if (fly) drawFly(fly);
     for (const b of bits) fill(b.tone, Math.round(b.x), Math.round(b.y), b.s, b.s);
   }
 
@@ -350,7 +378,7 @@ export function start(root, { still = false } = {}) {
       const is = light.get(id) ?? 0;
       if (is === want) want || light.delete(id);
       else {
-        light.set(id, want ? Math.min(1, is + dt / 260) : Math.max(0, is - dt / 260));
+        light.set(id, want ? Math.min(1, is + dt / 260) : Math.max(0, is - dt / 520));
         busy = true;
       }
     }
@@ -432,10 +460,10 @@ export function start(root, { still = false } = {}) {
   async function stroll() {
     think = Infinity;
     const near = [];
-    for (let l = top; l > top - visibleLevels(); l--) near.push(...roomsOf(l).filter((r) => r.cells).map((r) => ({ level: l, ...r })));
+    for (let l = top; l > top - visibleLevels() && l >= 0; l--) near.push(...roomsOf(l).filter((r) => r.cells).map((r) => ({ level: l, ...r })));
     if (near.length) {
       const r = near[Math.floor(Math.random() * near.length)];
-      await walk({ level: r.level, x: roomAt(r.level, r.slot, M.pitch).x - 21 }, 0.075);
+      await walk({ level: r.level, x: doorX(r.level, r.slot, M.cols, M.pitch) }, 0.075);
       if (phase !== "rest" || man.way) return;
       visit = r.id;
       await rest(2600);
@@ -449,7 +477,7 @@ export function start(root, { still = false } = {}) {
 
   /* The buttons over the picture */
   const layer = make("div", { className: "rooms" });
-  const digBtn = make("button", { type: "button", className: "plot", textContent: "Dig a room" });
+  const digBtn = make("button", { type: "button", className: "key plot", textContent: "Dig a room" });
   const say = make("div", { className: "say", hidden: true, role: "status", "data-nosnippet": "" });
   const tip = make("div", { className: "say-tip", hidden: true, "aria-hidden": "true" });
   const lift = make("div", { className: "lift wrap" });
@@ -464,11 +492,11 @@ export function start(root, { still = false } = {}) {
   const box = (e, x, y, w, h) => Object.assign(e.style, { left: css(x), top: css(y), width: css(w), height: css(h) });
   function buttons() {
     const p = plotAt();
-    box(digBtn, p.x - 24, p.y - 17, ROOM_W, 31);
+    Object.assign(digBtn.style, { left: css(p.x), top: css(p.y - 1.5) });
     digBtn.hidden = !showPlot || phase !== "rest" || p.y - 17 < 0 || camTo !== cam;
     const rooms = [];
     if (phase === "rest" && camTo === cam)
-      for (let l = firstLevel(); levelY(l) + 40 < H - solid + 8; l--)
+      for (let l = firstLevel(); levelY(l) + 40 < H - M.solid + 8; l--)
         for (const r of roomsOf(l)) {
           const m = marks.get(r.id);
           if (!m) continue;
@@ -521,25 +549,20 @@ export function start(root, { still = false } = {}) {
   }
   mineBtn.addEventListener("click", goHome);
 
-  /** The marks of an older part of the burrow come from the store when somebody goes there. */
-  const asked = new Set();
+  /** The older rooms come from the files of the site when somebody goes there. */
   async function ask() {
-    const store = root.dataset.guest;
-    const low = Math.max(0, top - Math.floor(camTo / LEVEL_H) - visibleLevels()) * M.cols;
-    if (!store || low >= loadedFrom - 1 || loadedFrom === Infinity) return;
-    const page = Math.floor(low / 120) * 120;
-    if (asked.has(page)) return;
-    asked.add(page);
-    try {
-      const a = await (await fetch(`${store}/v1/marks?after=${page}&limit=240`)).json();
-      const own = loadedFrom;
-      take((a.marks ?? []).map(([id, art, name, text, day]) => ({ id, art, name, text, day })).filter((m) => decodeArt(m.art) && !textFault(m.text ?? "") && cleanName(m.name ?? "") !== null));
-      loadedFrom = own; // only this part is known, not all between
+    const newest = (top - Math.floor(camTo / LEVEL_H) + 1) * M.cols;
+    const oldest = Math.max(1, newest - (visibleLevels() + 2) * M.cols);
+    for (const id of [newest, oldest]) {
+      const file = fileOf(id);
+      if (id >= loadedFrom || files.has(file)) continue;
+      const list = await book.older(id);
+      if (!list) continue; // The rooms stay dark, and the next visit there asks again.
+      for (const m of list) if (!marks.get(m.id)?.mine) marks.set(m.id, { ...m, cells: decodeArt(m.art) });
+      files.add(file);
       bands.clear();
       buttons();
       draw();
-    } catch {
-      asked.delete(page); // The rooms stay dark, and the next visit there asks again.
     }
   }
 
@@ -557,13 +580,15 @@ export function start(root, { still = false } = {}) {
     say.append(make("p", { className: "who", textContent: `${m.name ? `${m.name}, ` : ""}${m.state === "waiting" ? "your room" : `room ${num(id)}`}, ${dayText(m.day)}` }));
     if (m.mine && m.state !== "shown") say.append(make("p", { className: "who", textContent: m.state === "held" ? WAITS.check : (WAITS[m.wait] ?? WAITS.check) }));
     say.hidden = tip.hidden = false;
+    // The words touch the ring of their room. Over the newest rooms there is only grass and sky, so
+    // there they go up and cover no painting.
+    const under = (y + 16 + 3) * M.px;
+    const above = (s.level === top && camTo === 0) || under + say.offsetHeight > (H - M.solid) * M.px + 20;
     const mid = (M.ox + c.x) * M.px;
-    const under = (y + 18) * M.px;
-    const above = under + say.offsetHeight + 12 > (H - solid) * M.px + 20;
     say.style.left = `${Math.max(16, Math.min(stage.clientWidth - 16 - say.offsetWidth, mid - say.offsetWidth / 2))}px`;
-    say.style.top = `${above ? (y - 19) * M.px - say.offsetHeight : under + 3 * M.px}px`;
+    say.style.top = `${above ? (y - 19 - 3) * M.px - say.offsetHeight : under}px`;
     tip.style.left = `${mid}px`;
-    tip.style.top = `${above ? (y - 19) * M.px : under}px`;
+    tip.style.top = `${(above ? y - 19 - 3 : y + 16) * M.px}px`;
     tip.classList.toggle("down", above);
     for (const b of layer.children) b.setAttribute("aria-expanded", String(Number(b.dataset.id) === id));
     if (still) draw();
@@ -594,7 +619,7 @@ export function start(root, { still = false } = {}) {
     const y = (e.clientY - r.top) / M.px;
     const m = man.free ?? { x: M.ox + man.at.x, y: footY(man.at) };
     if (Math.abs(x - m.x) < 14 && y < m.y + 6 && y > m.y - 24) return void (man.way || cheer(2));
-    if (y > TOP - cam && y < H - solid) {
+    if (y > TOP - cam && y < H - M.solid) {
       dust(x, y, 10);
       dig();
     }
@@ -612,11 +637,11 @@ export function start(root, { still = false } = {}) {
     const grid = make("canvas", { className: "wall-grid", width: COLS * c, height: ROWS * c, tabIndex: 0, role: "application", "aria-label": "The wall, 12 by 8 cells. Arrow keys move, space or 1, 2, 3 paint, 0 empties, Control Z takes back." });
     grid.style.width = css(COLS * c);
     const tools = make("div", { className: "wall-tools" });
-    const line = make("input", { type: "text", placeholder: "Write a line, or not", "aria-label": "A line of words, optional", autocomplete: "off", enterKeyHint: "done" });
+    const line = make("input", { type: "text", placeholder: "a line on the wall, or not", "aria-label": "A line of words, optional", autocomplete: "off", enterKeyHint: "done" });
     const left = make("output");
     const lineBox = make("div", { className: "wall-line" }, line, left);
-    const name = make("input", { type: "text", placeholder: "Name, or not", "aria-label": "Your name, optional", autocomplete: "nickname", enterKeyHint: "done", maxLength: 24 });
-    const go = make("button", { type: "submit", className: "btn", textContent: "Leave it" });
+    const name = make("input", { type: "text", placeholder: "a name, or not", "aria-label": "Your name, optional", autocomplete: "nickname", enterKeyHint: "done", maxLength: 24 });
+    const go = make("button", { type: "submit", className: "key", textContent: "Leave it" });
     const note = make("p", { className: "wall-note", textContent: NOTE, role: "status" });
     const live = make("p", { className: "vh", "aria-live": "polite" });
     const words = make("div", { className: "wall-form" }, tools, lineBox, make("div", { className: "wall-end" }, name, go), note);
@@ -628,21 +653,27 @@ export function start(root, { still = false } = {}) {
     let at = -1; // the cell of the keyboard
     let keys = false;
     const past = [];
+    // A stone wall: grains, a rough edge, and paint that does not reach each pore.
+    const W = grid.width;
+    const V = grid.height;
+    const dot = (tone, x, y, w = 1, h = 1) => {
+      p.fillStyle = colors[T[tone]];
+      p.fillRect(x, y, w, h);
+    };
     const paint = () => {
-      p.clearRect(0, 0, grid.width, grid.height);
-      p.fillStyle = colors[T.lit];
-      p.fillRect(0, 0, grid.width, grid.height);
+      dot("lit", 0, 0, W, V);
+      for (let i = 0; i < 90; i++) dot(i % 3 ? "hollow" : "root", Math.floor(rand(12, i) * W), Math.floor(rand(13, i) * V), 1 + (i % 2));
       for (let i = 0; i < CELLS; i++) {
         const X = (i % COLS) * c;
         const Y = Math.floor(i / COLS) * c;
-        if (cells[i]) {
-          p.fillStyle = colors[T.ink1 + cells[i] - 1];
-          p.fillRect(X, Y, c, c);
-        } else {
-          p.fillStyle = colors[T.edge];
-          p.fillRect(X + (c >> 1), Y + (c >> 1), 1, 1);
+        if (!cells[i]) dot("edge", X + (c >> 1), Y + (c >> 1));
+        else {
+          dot(`ink${cells[i]}`, X, Y, c, c);
+          for (let k = 0; k < 5; k++) dot("lit", X + Math.floor(rand(14, i, k) * c), Y + Math.floor(rand(15, i, k) * c));
         }
       }
+      for (let x = 0; x < W; x += 3) for (const [k, y] of [[16, 0], [17, V - 1]]) if (x < 3 || x > W - 4 || rand(k, x) < 0.3) dot("hollow", x, y, 3);
+      for (let y = 0; y < V; y += 3) for (const [k, x] of [[18, 0], [19, W - 1]]) if (rand(k, y) < 0.3) dot("hollow", x, y, 1, 3);
       if (keys && at >= 0 && document.activeElement === grid) {
         const X = (at % COLS) * c;
         const Y = Math.floor(at / COLS) * c;
@@ -654,9 +685,8 @@ export function start(root, { still = false } = {}) {
       }
     };
     const swatches = [1, 2, 3].map((n) => {
-      const i = make("i");
-      i.style.setProperty("--ink", `var(--g-ink${n})`);
-      const b = make("button", { type: "button", "aria-label": `Ink ${n}`, "aria-pressed": String(n === ink) }, i);
+      const b = make("button", { type: "button", className: "pot", "aria-label": `Ink ${n}`, "aria-pressed": String(n === ink) }, icon(POT));
+      b.style.setProperty("--ink", `var(--g-ink${n})`);
       b.addEventListener("click", () => pick(n));
       return b;
     });
@@ -831,12 +861,12 @@ export function start(root, { still = false } = {}) {
     camTo = cam = 0;
     const p = plotAt();
     const s = plotSpot();
-    dust(p.x, p.y, 14, ["plot", "earthl", "earth"]);
+    dust(p.x, p.y, 14);
     cells = new Uint8Array(CELLS);
     wall?.form.remove();
     wall = buildWall();
     big = wallBox();
-    const need = big.y + big.h + 10 + 18 + solid - 14;
+    const need = big.y + big.h + 10 + 18 + M.solid - 14;
     if (need > H) {
       grown = need;
       layout();
@@ -889,20 +919,15 @@ export function start(root, { still = false } = {}) {
     return y;
   }
 
-  /** The room goes down to its real size, in its real place. */
-  async function shrink(art, ms) {
+  /** The big room goes down to its real size and place. The marmot goes to `to`. */
+  function shrink(from, ms, to) {
     const room = roomBox();
-    const s = plotSpot();
-    const w = wallAt(s.level, s.slot, M.pitch);
-    const a = { x: wall.gridLeft, y: wall.gridTop, w: COLS * wall.c };
-    const b = { x: M.ox + w.x, y: levelY(s.level) + w.y, w: w.w };
-    const from = { ...man.free };
-    const to = { x: room.x + 4, y: room.y + 31 };
+    const at = { ...man.free };
     let n = 0;
-    await over(ms, (t) => {
+    return over(ms, (t) => {
       const e = inOut(t);
-      blob = { ...between(big, room, e), art: art && { cells: art, x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), w: lerp(a.w, b.w, e) } };
-      man.free = { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e) - Math.sin(e * Math.PI) * 10 };
+      blob = between(from, room, e);
+      man.free = { x: lerp(at.x, to.x, e), y: lerp(at.y, to.y, e) - Math.sin(e * Math.PI) * 22 };
       const k = Math.floor(t * 7);
       if (k > n && k < 7) {
         n = k;
@@ -910,8 +935,19 @@ export function start(root, { still = false } = {}) {
         dust(blob.x + blob.w - 4, blob.y + blob.h * 0.6, 4);
       }
     });
-    man.free = null;
-    man.at = { level: s.level, x: roomAt(s.level, s.slot, M.pitch).x - 21 };
+  }
+  /** A light that goes from the new room to its neighbors, one after the other. */
+  function wave(id) {
+    const here = spot(id, M.cols);
+    const from = roomAt(here.level, here.slot, M.pitch);
+    const list = [];
+    for (let l = top; l > top - visibleLevels() - 1 && l >= 0; l--)
+      for (const r of roomsOf(l)) if (r.id !== id) list.push({ id: r.id, at: Math.hypot(roomAt(l, r.slot, M.pitch).x - from.x, (here.level - l) * LEVEL_H) * 3.2 });
+    list.sort((a, b) => a.at - b.at);
+    const ms = (list.at(-1)?.at ?? 0) + 1;
+    return over(ms, (t) => {
+      while (!still && list.length && list[0].at <= t * ms) light.set(list.shift().id, 1);
+    });
   }
 
   async function leave(text, name) {
@@ -920,20 +956,38 @@ export function start(root, { still = false } = {}) {
     const done = book.leave({ art: encodeArt(art), name: cleanName(name), text: tidyText(text) });
     document.activeElement?.blur?.();
     wall.form.hidden = true;
-    await shrink(art, 520);
-    blob = null;
+    const s = plotSpot();
+    const place = wallAt(s.level, s.slot, M.pitch);
+    const door = { level: s.level, x: doorX(s.level, s.slot, M.cols, M.pitch) };
+    const a = { x: wall.gridLeft, y: wall.gridTop, w: COLS * wall.c };
+    const b = { x: M.ox + place.x, y: levelY(s.level) + place.y, w: place.w };
+    // The earth falls into the part under the painting at once, so no empty room is there to see.
+    for (let x = big.x + 8; x < big.x + big.w; x += 14) dust(x, a.y + (a.w * ROWS) / COLS + 14, 5);
+    shrink({ x: a.x - 5, y: a.y - 5, w: a.w + 10, h: (a.w * ROWS) / COLS + 10 }, 420, { x: M.ox + door.x, y: footY(door) });
+    // The painting jumps out of the painter and falls into its room.
+    await over(560, (t) => {
+      const e = t * t * (3 - 2 * t);
+      fly = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, t * t) - Math.sin(t * Math.PI) * 22, w: lerp(a.w, b.w, e), cells: art };
+    });
+    blob = fly = null;
+    man.free = null;
+    man.at = door;
     plotHole = 0;
     const wasTop = top;
-    const here = roomBox();
+    const here = plotAt();
     showPlot = false;
     takeMine();
     const id = [...marks.values()].find((m) => m.key === book.mine().at(-1)?.key)?.id;
-    light.set(id, 0.001);
+    light.set(id, 1);
     // The house grows a level: the earth moves down under the same view, and nothing jumps.
     if (top !== wasTop) cam = LEVEL_H;
-    dust(here.x + 44, here.y + 26, 12, ["lamp", "lamp", "ink1"], 0.8);
+    dust(here.x - 20, here.y + 12, 12, ["earthl", "lamp", "stonel"], 1.2);
+    dust(here.x + 20, here.y + 12, 12, ["earthl", "lamp", "stonel"], 1.2);
+    dust(here.x, here.y - 12, 14, ["lamp", "ink1", "ink2", "ink3"], 1.5);
+    over(200, (t) => (shake = t < 1 ? Math.cos(t * 12) * 3 * (1 - t) : 0));
+    wave(id);
     draw();
-    await cheer(2);
+    await cheer(3);
     camTo = 0;
     phase = "rest";
     man.shovel = null;
@@ -967,8 +1021,10 @@ export function start(root, { still = false } = {}) {
     if (phase !== "paint") return;
     phase = "leave";
     wall.form.hidden = true;
-    await shrink(null, 320);
-    blob = null;
+    const s = plotSpot();
+    man.at = { level: s.level, x: doorX(s.level, s.slot, M.cols, M.pitch) };
+    await shrink(big, 320, { x: M.ox + man.at.x, y: footY(man.at) });
+    blob = man.free = null;
     plotHole = 0;
     phase = "rest";
     buttons();

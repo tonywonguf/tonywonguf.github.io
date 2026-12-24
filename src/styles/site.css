@@ -890,7 +890,7 @@ h2 {
 }
 /* The page under an open dive does not scroll. The gutter of the scrollbar stays, so the
    lock moves nothing. A touch on the world does not pan the page. */
-html {
+html:has(.cards) {
   scrollbar-gutter: stable;
 }
 html.dive-open {

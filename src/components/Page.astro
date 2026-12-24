@@ -26,8 +26,9 @@ interface Props { variant: any }
 const { variant } = Astro.props;
 const { items, resume } = variantData(variant);
 const isMain = variant.id === "main";
-// The guest book is in the page only when it has a store.
-const guestStore = isMain ? (process.env.GUEST_STORE ?? (site as any).guestStore ?? "") : "";
+// The guest book is in the page only when it has a store. GUEST_STORE is for a local store.
+const guestStore = isMain ? process.env.GUEST_STORE ?? site.guestStore : "";
+const guestHome = process.env.GUEST_STORE ? undefined : new URL(site.siteUrl).origin;
 // A project with a working scene shows the scene; each other project shows its card.
 const SCENES = ["kumodesu", "murmel", "saola"];
 const scenes = items.filter((w: any) => SCENES.includes(w.id));
@@ -168,9 +169,9 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
         <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
       </div>
-      {guestStore && <p class="offer">Or dig a room under this page and paint its wall. It stays.</p>}
+      {guestStore && <p class="offer">This hill is my guest book. Visitors paint the rooms, and each room stays.</p>}
     </section>
-    {guestStore && <Burrow store={guestStore} />}
+    {guestStore && <Burrow store={guestStore} home={guestHome} />}
   </main>
 
   <footer class:list={["foot wrap", guestStore && "under-ground"]}>

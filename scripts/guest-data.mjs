@@ -5,16 +5,12 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { VERSION, readMark } from "../src/lib/mark.js";
+import { PER_FILE, VERSION, fileName, fileOf, readMark } from "../src/lib/mark.js";
 
 const NEWEST = 200;
-const PER_FILE = 1000;
 const PAGE = 500;
 const PATIENCE = 10_000;
 const LAST_ID = 1000 * PER_FILE; // a file name has three digits
-
-const fileName = (index) => `${String(index).padStart(3, "0")}.json`;
-const fileOf = (id) => Math.floor((id - 1) / PER_FILE);
 
 async function getMarks(base, path) {
   const response = await fetch(new URL(path, base.replace(/\/*$/, "/")), { signal: AbortSignal.timeout(PATIENCE) });
@@ -93,9 +89,9 @@ export async function guestData({ api, site, out, offline = false, warn = consol
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { guestBook, siteUrl } = JSON.parse(readFileSync(new URL("../src/content/site.json", import.meta.url), "utf8"));
+    const { guestStore, siteUrl } = JSON.parse(readFileSync(new URL("../src/content/site.json", import.meta.url), "utf8"));
     const out = fileURLToPath(new URL("../public/guest", import.meta.url));
-    const { source, count } = await guestData({ api: guestBook?.api, site: siteUrl, out, offline: Boolean(process.env.SITE_OFFLINE) });
+    const { source, count } = await guestData({ api: guestStore, site: siteUrl, out, offline: Boolean(process.env.SITE_OFFLINE) });
     console.info(`guest book: ${count} marks (${source})`);
   } catch (error) {
     console.warn(`guest book: no files: ${error.message}`);
