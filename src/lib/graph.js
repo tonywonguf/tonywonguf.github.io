@@ -38,12 +38,12 @@ export function buildGraph(tiles) {
   const grid = new Map();
   const mids = [];
   const users = [];
+  const key = (gx, gy) => gx * 65536 + gy;
   const find = (x, y) => {
-    const gx = Math.floor(x / CELL);
-    const gy = Math.floor(y / CELL);
-    for (let dx = -1; dx <= 1; dx++)
-      for (let dy = -1; dy <= 1; dy++) {
-        const cell = grid.get(`${gx + dx},${gy + dy}`);
+    // Only the cells within SAME of the point: nearly always one.
+    for (let gx = Math.floor((x - SAME) / CELL); gx <= (x + SAME) / CELL; gx++)
+      for (let gy = Math.floor((y - SAME) / CELL); gy <= (y + SAME) / CELL; gy++) {
+        const cell = grid.get(key(gx, gy));
         if (!cell) continue;
         for (const id of cell) {
           const m = mids[id];
@@ -53,7 +53,7 @@ export function buildGraph(tiles) {
     const id = mids.length;
     mids.push([x, y]);
     users.push([]);
-    const k = `${gx},${gy}`;
+    const k = key(Math.floor(x / CELL), Math.floor(y / CELL));
     const cell = grid.get(k);
     if (cell) cell.push(id);
     else grid.set(k, [id]);

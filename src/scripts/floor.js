@@ -50,6 +50,7 @@ async function measure(floor, before) {
   const tiles = before?.name === name ? before.tiles : F.allTiles(layout);
   await frameDone();
   const down = F.lay(layout, tiles, rows);
+  await frameDone();
   const ids = F.raster(tiles, left, cols, rows);
   await frameDone();
   const half = width / c / 2;
@@ -71,6 +72,7 @@ async function measure(floor, before) {
   const next = at.slice();
   const cells = new Int32Array(at[tiles.length]);
   each((k, i) => (cells[next[k]++] = i));
+  await frameDone();
   return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
 }
 

@@ -12,8 +12,9 @@ export function watchErrors(page) {
 export const floorIsLive = (page) => page.waitForSelector(".floor.live canvas", { state: "attached", timeout: 15000 });
 
 /**
- * The words of the first screen: for each text, its box and the number of drawn floor cells
- * in that box, read from the live canvas.
+ * The words of the first screen: for each line of text, the box of its ink (without the empty
+ * space that a font has above and below), and for each button its full box. tiles is the
+ * number of drawn floor cells in that box, read from the live canvas.
  */
 export const wordsOnFloor = (page) =>
   page.evaluate(() => {
@@ -21,16 +22,26 @@ export const wordsOnFloor = (page) =>
     const box = canvas.getBoundingClientRect();
     const cell = box.width / canvas.width;
     const px = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    const parts = document.querySelectorAll(".top a, .hero h1, .hero .line, .hero .sub, .hero .role, .hero .actions > *, .hero .feed > *");
-    return [...parts].flatMap((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return [...range.getClientRects()].map((r) => {
-        let tiles = 0;
-        for (let y = Math.max(0, Math.floor((r.top - box.top) / cell)); y < Math.min(canvas.height, (r.bottom - box.top) / cell); y++)
-          for (let x = Math.max(0, Math.floor((r.left - box.left) / cell)); x < Math.min(canvas.width, (r.right - box.left) / cell); x++)
-            if (px[(y * canvas.width + x) * 4 + 3]) tiles++;
-        return { text: el.textContent.trim(), tiles, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      });
+    const found = [...document.querySelectorAll(".hero .btn, .hero .feed-btn, .hero .actions .icon")].map((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return { text: el.textContent.trim() || "icon", left, right, top, bottom };
     });
+    for (const part of document.querySelectorAll(".top nav, .hero-text")) {
+      const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        if (!walk.currentNode.data.trim()) continue;
+        const range = document.createRange();
+        range.selectNode(walk.currentNode);
+        const em = parseFloat(getComputedStyle(walk.currentNode.parentElement).fontSize);
+        for (const { left, right, top, bottom } of range.getClientRects())
+          found.push({ text: walk.currentNode.data.trim(), left, right, top: top + 0.2 * em, bottom: bottom - 0.03 * em });
+      }
+    }
+    for (const w of found) {
+      w.tiles = 0;
+      for (let y = Math.max(0, Math.floor((w.top - box.top) / cell)); y < Math.min(canvas.height, (w.bottom - box.top) / cell); y++)
+        for (let x = Math.max(0, Math.floor((w.left - box.left) / cell)); x < Math.min(canvas.width, (w.right - box.left) / cell); x++)
+          if (px[(y * canvas.width + x) * 4 + 3]) w.tiles++;
+    }
+    return found;
   });

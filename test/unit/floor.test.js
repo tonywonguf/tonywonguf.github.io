@@ -1,4 +1,5 @@
 // The floor of the first screen: the layouts, the tiles, the drawing and the marks.
+import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import * as F from "../../src/lib/floor.js";
 import { Snake } from "../../src/lib/snake.js";
@@ -270,5 +271,48 @@ describe("startFace", () => {
     const tiles = [{ heart: [10, 10] }, { heart: [0, 10] }, { heart: [10, 40] }];
     expect(F.startFace(tiles, [0, 1], 2)).toEqual({ x: 10, y: 10, dx: 1, dy: 0, look: [0, 1], blink: false, tongue: 0, eat: null });
     expect(F.startFace(tiles, [0, 1], -1).look).toEqual([0, 0]);
+  });
+});
+
+// One number for each picture. A change to the look must be a deliberate update here.
+describe("golden pictures", () => {
+  const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+  const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
+  it("the layouts, the screens and the fruit", () => {
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("af45611de5e17565");
+  });
+  it.each([["tall", 195, "bf5e0b632e4fc54d"], ["wide", 427, "8ff9263c4aacc7c0"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+    const { layout, tiles } = made[name];
+    const g = groundOf(made[name], width);
+    const view = viewOf(made[name], width + 1);
+    const { body, food, route } = starts[name];
+    const look = F.newLook(tiles.length, "autumn");
+    body.forEach((k, i) => (look.order[k] = i));
+    look.length = body.length;
+    look.food[food] = 1;
+    look.berry[body[3]] = 1;
+    look.hot = g.nodes[60];
+    look.lit[g.nodes[70]] = 1;
+    route.forEach((k) => (look.route[k] = 1));
+    const [a, b] = [tiles[body[1]].heart, tiles[body[0]].heart];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    look.head = { tile: body[0], x: b[0], y: b[1], dx: (b[0] - a[0]) / d, dy: (b[1] - a[1]) / d, to: 2 };
+    const cells = [];
+    for (let y = 0; y < view.rows; y++) for (let x = 0; x < view.cols; x++) cells.push(F.cell(view, look, x, y));
+    const places = tiles.map((t) => round([...t.mid, ...t.heart, ...t.poly[7], F.around(layout, t.mid)]));
+    const weights = g.nodes.map((k) => round([F.aheadWeight(layout, tiles[body[0]].mid, tiles[k].mid, width / 2)]));
+    expect(sha([places, g.nodes, g.adj, cells.join(""), weights])).toBe(gold);
+  });
+  it("faces in eight directions, with a look, a blink, a tongue and a sparkle", () => {
+    const faces = Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 4 + 0.2;
+      return F.marks({ x: 40.3, y: 50.7, dx: Math.cos(a), dy: Math.sin(a), look: [Math.cos(3 * a), Math.sin(3 * a)], blink: i === 3, tongue: i / 8, eat: i % 2 ? [60.2, 70.9, i / 8] : null });
+    });
+    expect(sha(faces)).toBe("2f563e21af4f4405");
+  });
+  it("the weather of each season in each mode", () => {
+    const view = viewOf(made.wide, 300);
+    const all = Object.keys(F.FRUITS).flatMap((season) => ["dark", "light"].map((mode) => F.weather(view, F.newLook(view.tiles.length, season), mode, 7.3, 24)));
+    expect(sha(all)).toBe("a9128bfec02fc3ab");
   });
 });

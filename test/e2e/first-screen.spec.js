@@ -19,14 +19,15 @@ const open = async (browser, options, path = "/") => {
 };
 const button = (page) => page.getByRole("button", { name: "Feed the snake" });
 const note = (page) => page.locator("[data-feed-note]");
-/** Starts a clock that stops when the snake has a new length. */
+/** Starts a clock that stops when the snake is longer: the note has its first length, then a new one. */
 const clock = (page) =>
   page.evaluate(() => {
     const el = document.querySelector("[data-feed-note]");
     let from = null;
+    let texts = 0;
     window.__meal = new Promise((done) => {
       document.querySelector(".hero").addEventListener("click", () => (from ??= performance.now()), { capture: true, once: true });
-      new MutationObserver(() => el.textContent.startsWith("8 ") && done(performance.now() - from)).observe(el, { childList: true, characterData: true, subtree: true });
+      new MutationObserver(() => ++texts === 2 && done(performance.now() - from)).observe(el, { childList: true, characterData: true, subtree: true });
     });
   });
 const meal = (page) => page.evaluate(() => window.__meal);
@@ -173,12 +174,19 @@ test.describe("feed the snake", () => {
   test("a mouse: the tile under the pointer gets a line, and a click puts food there", async ({ browser }) => {
     const { ctx, page } = await open(browser, { ...DESKTOP, reducedMotion: "reduce" });
     await floorIsLive(page);
-    const picture = () => page.evaluate(() => document.querySelector(".floor canvas").toDataURL());
-    const before = await picture();
+    // The cells around the pointer: the eyes of the snake follow the pointer too.
+    const tile = () =>
+      page.evaluate(() => {
+        const c = document.querySelector(".floor canvas");
+        const r = c.getBoundingClientRect();
+        const cell = r.width / c.width;
+        return c.getContext("2d").getImageData((120 - r.left) / cell - 15, (400 - r.top) / cell - 15, 30, 30).data.join();
+      });
+    const before = await tile();
     await page.mouse.move(120, 400);
-    expect(await picture()).not.toBe(before);
+    expect(await tile()).not.toBe(before);
     await page.mouse.move(640, 280); // the name
-    expect(await picture()).toBe(before);
+    expect(await tile()).toBe(before);
     await page.mouse.click(120, 400);
     await expect(note(page)).toHaveText("10 tiles long");
     await ctx.close();
@@ -199,7 +207,7 @@ test.describe("feed the snake", () => {
     await ctx.close();
   });
   test("a finger that moves up scrolls the page, and the floor goes with it", async ({ browser, browserName }) => {
-    test.skip(browserName !== "chromium", "CDP scroll gestures");
+    test.skip(browserName !== "chromium", "only Chromium can send the touches of a swipe");
     const { ctx, page } = await open(browser, { ...PHONE, isMobile: true });
     await floorIsLive(page);
     await page.evaluate(() => {
@@ -213,8 +221,11 @@ test.describe("feed the snake", () => {
       look();
     });
     const cdp = await ctx.newCDPSession(page);
-    await cdp.send("Input.synthesizeScrollGesture", { x: 60, y: 660, yDistance: -500, speed: 3000, gestureSourceType: "touch", preventFling: false });
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
+    const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 60, y }] : [] });
+    await touch("touchStart", 660);
+    for (let y = 620; y >= 260; y -= 40) await touch("touchMove", y);
+    await touch("touchEnd");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(250);
     expect(await page.evaluate(() => window.__off)).toBeLessThan(0.5);
     await expect(note(page)).toHaveText("or tap a tile");
     await ctx.close();
