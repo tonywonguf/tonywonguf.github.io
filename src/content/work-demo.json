@@ -1,0 +1,11 @@
+{
+  "_doc": "Recorded data of the saola demo. Each clean text is the real output of the saola cleanup model (S1-mini) on 2026-12-24, after the phrase rules. ms is the model time on one desktop GPU. The heard texts are examples, not recordings of a person.",
+  "dictations": [
+    { "heard": "uh ask cloud code to like merge these these three pdf files into one pdf", "clean": "Ask Claude Code to merge these three PDF files into one PDF.", "ms": 103 },
+    { "heard": "uh make me a powerpoint about about running logo models um eight slides", "clean": "Make me a PowerPoint about running local models. Eight slides.", "ms": 78 },
+    { "heard": "um the the animations feel slow in the zem browser can you uh review them", "clean": "The animations feel slow in the Zen browser. Can you review them?", "ms": 84 },
+    { "heard": "so uh turn this workflow into a into a scale for cloud code", "clean": "So turn this workflow into a skill for Claude Code.", "ms": 77 },
+    { "heard": "okay so write me a scale for cloud code that um checks my t mux setup", "clean": "Okay, so write me a skill for Claude Code that checks my tmux setup.", "ms": 135 },
+    { "heard": "uh why is this this spreadsheet formula um wrong", "clean": "Why is this spreadsheet formula wrong?", "ms": 49 }
+  ]
+}
