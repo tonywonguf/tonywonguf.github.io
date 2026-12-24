@@ -190,6 +190,9 @@ for (const s of document.querySelectorAll("[data-still] > *")) {
 after(() => near(document.querySelector(".wilds"), () => {
   import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
 }, "400px"));
+after(() => near(document.querySelector("[data-river]"), () => {
+  import("./river.js").then((m) => m.start(document.querySelector("[data-river]"), { reduced: reduced.matches })).catch(() => {});
+}, "400px"));
 
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.

@@ -1,0 +1,12 @@
+{
+  "miltoast": { "line": "Tap the water. It catches the exact nearest 20 of 2,000." },
+  "harness-loop": { "line": "Each log is a fix. Only a proven one gets in.", "button": "Send a fix" },
+  "fixes": [
+    { "name": "run the tests first", "effect": 0.6, "noise": 0.6 },
+    { "name": "say please", "effect": 0, "noise": 0.5 },
+    { "name": "read the error twice", "effect": 0.5, "noise": 0.6 },
+    { "name": "WRITE IN CAPS", "effect": -0.1, "noise": 0.5 },
+    { "name": "one change at a time", "effect": 0.55, "noise": 0.6 },
+    { "name": "offer a tip", "effect": 0.05, "noise": 0.5 }
+  ]
+}

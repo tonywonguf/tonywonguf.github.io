@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import Animals from "./Animals.astro";
 import Icon from "./Icon.astro";
+import River from "./River.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -35,6 +36,11 @@ const resumeUrl = `/resume/${resume.file}`;
 const repos = await fetchRepos(site.githubUser);
 const leadNames = items.map((w: any) => w.repo?.split("/").pop()).filter(Boolean);
 const more = moreWork(repos, { topic: site.moreWork.topic, exclude: site.moreWork.exclude, lead: leadNames }).list.slice(0, 8);
+// The main page shows these two as one river, not as lines of the list.
+const RIVER = ["miltoast", "harness-loop"];
+const inRiver = isMain && RIVER.every((n) => more.some((r: any) => r.name === n));
+const urls = Object.fromEntries(more.map((r: any) => [r.name, r.url]));
+const rest = inRiver ? more.filter((r: any) => !RIVER.includes(r.name)) : more;
 
 // The static dot picture of each card: the first paint and the no-script view.
 // The three.js card replaces it after load.
@@ -121,11 +127,12 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         </ul>
       )}
 
-      {more.length > 0 && (
+      {inRiver && <River urls={urls} />}
+      {rest.length > 0 && (
         <div class="more">
           <h3>More on GitHub</h3>
           <ul role="list">
-            {more.map((r: any) => (
+            {rest.map((r: any) => (
               <li>
                 <a href={r.url}>{r.name}</a>
                 <span>{r.description}</span>
