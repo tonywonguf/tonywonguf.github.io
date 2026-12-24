@@ -80,16 +80,16 @@ const preview = spawn(process.execPath, ["node_modules/astro/bin/astro.mjs", "pr
 try {
   await ready(PREVIEW);
   await new Promise((done) => gzip.listen(PORT, "127.0.0.1", done));
+  // The runner has no GPU, so the page loads less than on a phone. ?gl=1 loads what a phone loads.
+  // Its times say nothing here, because the CPU draws the pictures. It goes first, because the
+  // first start of Chrome on a new machine is slow and would spoil a measured run.
+  const gpu = await lighthouse(join(dir, "gpu.json"), "/?gl=1");
   const runs = [];
   for (let i = 0; i < RUNS; i++) {
     const r = await lighthouse(join(dir, `${i}.json`));
     if (r.runtimeError) throw new Error(r.runtimeError.message);
     runs.push(r);
   }
-
-  // The runner has no GPU, so the page loads less than on a phone. ?gl=1 loads what a phone loads.
-  // Its times say nothing here, because the CPU draws the pictures.
-  const gpu = await lighthouse(join(dir, "gpu.json"), "/?gl=1");
 
   const failed = [];
   print(`${"".padEnd(20)}${"median".padStart(9)}${"limit".padStart(10)}   runs`);

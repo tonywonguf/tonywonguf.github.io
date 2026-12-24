@@ -36,14 +36,14 @@ jobs:
 
   e2e:
     needs: unit
-    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/4
+    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/5
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,8 +55,10 @@ jobs:
         with:
           name: dist
           path: dist
+      # The Ubuntu mirror stops in the middle of a download now and then. apt then waits for minutes.
+      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/5
         env:
           BROWSER: ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4

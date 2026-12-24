@@ -91,6 +91,18 @@
   },
   {
     "file": "src/lib/router.js",
+    "line": ".sort((a, b) => b.conf - a.conf);",
+    "change": ".sort((a, b) => b.conf + a.conf);",
+    "reason": "The list is already in this order: a lower score and a lower rank give a lower confidence."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a + b).slice(0, 20);",
+    "reason": "The keys come in the order of the index, and a result of 0 or more keeps that order."
+  },
+  {
+    "file": "src/lib/router.js",
     "line": "if (h.conf < POSSIBLE || kept.length >= MAX_HITS) break;",
     "change": "if (h.conf <= POSSIBLE || kept.length >= MAX_HITS) break;",
     "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
