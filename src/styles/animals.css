@@ -244,7 +244,7 @@ main {
 .bub,
 .job {
   --col: calc(50cqw + var(--x) * var(--c));
-  --half: min(28 * var(--c), 16cqw);
+  --half: min(28 * var(--c), 15cqw);
   --mid: clamp(var(--half) + 0.4rem, var(--col), 100cqw - var(--half) - 0.4rem);
   left: var(--mid);
   transform: translateX(-50%);

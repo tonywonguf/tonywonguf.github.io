@@ -16,7 +16,7 @@ const HIP = [[-5, 5], [-7, 3], [-7, 0], [-5, -3], [5, 5], [7, 3], [7, 0], [5, -3
 // the words of the visitor, with the name at the left.
 export const LAYOUT = {
   wide: { w: 460, h: 176, hub: [306, 90], rx: 104, ry: 76, door: [168, 90], rows: { x: 174, y: 113, step: 14 } },
-  narrow: { w: 216, h: 180, hub: [108, 88], rx: 93, ry: 69, door: [108, 0], rows: { x: null, y: 159, step: 12 } },
+  narrow: { w: 216, h: 191, hub: [108, 88], rx: 93, ry: 69, door: [108, 0], rows: { x: null, y: 159, step: 11 } },
 };
 const CHAR = { wide: 2.35, narrow: 3.45 }; // cells for one letter of a small label
 
@@ -99,10 +99,13 @@ export function ripple(w, x, y, amp) {
   if (w.ripples.length > 5) w.ripples.shift();
 }
 
-/** The place of the picked bundle k. chars: the length of the longest name below the web. */
-export function spot(w, k, chars = 8) {
+/** The place of the picked bundle k of n. chars: the length of the longest name below the web. */
+export function spot(w, k, chars = 8, n = 3) {
   const { rows, hub } = w.L;
-  return { x: rows.x ?? Math.round(Math.max(hub[0] - 72, hub[0] - (chars * CHAR.narrow) / 2 - 5)), y: rows.y + k * rows.step };
+  if (rows.x) return { x: rows.x, y: rows.y + k * rows.step };
+  // Fewer bundles hang lower, so there is no empty band below them.
+  const y = rows.y + (k + Math.max(0, 3 - n) / 2) * rows.step;
+  return { x: Math.round(Math.max(hub[0] - 74, hub[0] - (chars * CHAR.narrow) / 2 - 5)), y: Math.round(y) };
 }
 
 /**
@@ -150,7 +153,7 @@ export function ask(w, score, picks, { jump = false, amp = 3, chars = 8 } = {}) 
   const keep = new Set(picks);
   for (const p of w.picks) if (!keep.has(p.i)) p.up = true;
   w.picks = w.picks.filter((p) => !p.up || !jump);
-  const slot = (i) => spot(w, picks.indexOf(i), chars);
+  const slot = (i) => spot(w, picks.indexOf(i), chars, picks.length);
   for (const p of w.picks) if (!p.up) p.slot = slot(p.i);
   w.queue = picks.filter((i) => !w.picks.some((p) => p.i === i && !p.up)).map((i) => ({ i, slot: slot(i) }));
   const [dx, dy] = w.L.door;
