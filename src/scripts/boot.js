@@ -67,7 +67,7 @@ if (pick) {
     }
     root.dataset.season = seasonOf(choice, new Date());
     show(choice);
-    setMode(root.dataset.mode, false); // new palette: theme colour, field, cards
+    setMode(root.dataset.mode, false); // new palette: theme colour, floor, cards
     dispatchEvent(new Event("season")); // the koi pond
   });
 }
@@ -240,7 +240,7 @@ function koiLater() {
         base: "/pond/koi",
         palette: "css",
         mode: root.dataset.mode,
-        // 3 px cells, as the field; 2 px on a phone, so the small pond keeps crisp stones.
+        // 3 px cells; 2 px on a phone, so the small pond keeps crisp stones.
         cell: innerWidth < 600 ? 2 : 3,
         rim: 0.075, // a thin stone rim (koi-grain default 0.15)
         season: root.dataset.season, // petals, a lily pad, leaves or an ice edge

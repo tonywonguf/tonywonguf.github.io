@@ -1,0 +1,274 @@
+// The floor of the first screen: the layouts, the tiles, the drawing and the marks.
+import { describe, it, expect } from "vitest";
+import * as F from "../../src/lib/floor.js";
+import { Snake } from "../../src/lib/snake.js";
+import starts from "../../src/content/floor.json";
+
+const made = Object.fromEntries(Object.entries(F.LAYOUTS).map(([name, layout]) => [name, { layout, tiles: F.allTiles(layout) }]));
+const groundOf = ({ layout, tiles }, width, rows = layout.ends[0]) => {
+  const down = F.lay(layout, tiles, rows);
+  return { down, ...F.playground(tiles, (i) => down[i] === 1 && F.inside(tiles[i], width / 2)) };
+};
+const viewOf = ({ layout, tiles }, cols = 200, rows = layout.ends[0]) => ({
+  ids: F.raster(tiles, -cols / 2, cols, rows), cols, rows, left: -cols / 2, down: F.lay(layout, tiles, rows), tiles,
+});
+const codesOf = (view, look) => {
+  const out = new Map();
+  for (let y = 0; y < view.rows; y++)
+    for (let x = 0; x < view.cols; x++) {
+      const k = view.ids[y * view.cols + x];
+      if (!out.has(k)) out.set(k, new Map());
+      const c = F.cell(view, look, x, y);
+      out.get(k).set(c, (out.get(k).get(c) ?? 0) + 1);
+    }
+  return out;
+};
+
+describe("the layouts", () => {
+  it.each([["tall", 510], ["wide", 720]])("%s: the tiling has no hole on a screen of %i cells", (name, cols) => {
+    const { layout, tiles } = made[name];
+    expect(F.raster(tiles, -cols / 2, cols, layout.ends.at(-1)).includes(-1)).toBe(false);
+  });
+  it.each(["tall", "wide"])("%s: no tile that is down touches a box of words, at each height", (name) => {
+    const { layout, tiles } = made[name];
+    for (const rows of layout.ends) {
+      const view = viewOf(made[name], 400, rows);
+      const down = F.lay(layout, tiles, rows);
+      for (const [x0, y0, x1, y1] of layout.boxes)
+        for (let y = y0; y < y1; y++)
+          for (let x = x0; x < x1; x++) {
+            const k = view.ids[y * view.cols + x - view.left];
+            expect(k < 0 || down[k] === 0).toBe(true);
+          }
+    }
+  });
+  it.each(["tall", "wide"])("%s: a larger height only changes the rows of the lip", (name) => {
+    const { layout, tiles } = made[name];
+    const last = F.lay(layout, tiles, layout.ends.at(-1));
+    for (const end of layout.ends)
+      F.lay(layout, tiles, end).forEach((v, i) => {
+        if (v !== last[i]) expect(Math.max(...tiles[i].poly.map((p) => p[1]))).toBeGreaterThan(end);
+      });
+  });
+  it.each([["tall", 180], ["tall", 187], ["tall", 195], ["tall", 215], ["wide", 340], ["wide", 366], ["wide", 427], ["wide", 480]])(
+    "%s, %i cells wide: the snake can go around all the words",
+    (name, width) => {
+      const { layout, tiles } = made[name];
+      const turns = groundOf(made[name], width).nodes.map((k) => F.around(layout, tiles[k].mid)).sort((a, b) => a - b);
+      const gaps = turns.map((a, i) => (i ? a - turns[i - 1] : a + 2 * Math.PI - turns.at(-1)));
+      expect(Math.max(...gaps)).toBeLessThan(0.7);
+    },
+  );
+  it("each screen names rows that its layout has, and the first one is complete", () => {
+    expect(F.SCREENS[0]).toMatchObject({ c: 2, floor: "tall", rows: 326 });
+    let floor = "";
+    for (const s of F.SCREENS) {
+      floor = s.floor ?? floor;
+      expect(F.LAYOUTS[floor].ends).toContain(s.rows);
+      if (floor === "wide") expect(Number(s.media.match(/min-width: (\d+)px/)[1])).toBeGreaterThanOrEqual(1020);
+    }
+  });
+});
+
+describe("the start of the snake", () => {
+  it.each([["tall", 160], ["tall", 195], ["tall", 422], ["wide", 340], ["wide", 480]])("%s, %i cells wide: the body, the food and the route are on the ground", (name, width) => {
+    const g = groundOf(made[name], width);
+    const { body, food, route } = starts[name];
+    const local = (list) => list.map((k) => g.local.get(k));
+    expect([...local(body), ...local(route)].every((l) => l >= 0)).toBe(true);
+    expect(route.at(-1)).toBe(food);
+    const s = new Snake(g.adj, { body: local(body), food: g.local.get(food), startLen: 5 });
+    expect(s.body).toEqual(local(body));
+    expect(s.path()).toHaveLength(route.length);
+  });
+});
+
+describe("playground", () => {
+  const tiles = (adj) => adj.map((a) => ({ adj: a }));
+  it("keeps the largest ring and leaves out dead ends and bridges", () => {
+    // A ring 0-1-2-3, a tail 3-4, a bridge to the triangle 4-5-6.
+    const t = tiles([[1, 3], [0, 2], [1, 3], [0, 2, 4], [3, 5, 6], [4, 6], [4, 5]]);
+    const g = F.playground(t, () => true);
+    expect(g.nodes).toEqual([0, 1, 2, 3]);
+    expect(g.adj).toEqual([[1, 3], [0, 2], [1, 3], [0, 2]]);
+    expect(g.local.get(2)).toBe(2);
+    expect(F.playground(t, (i) => i !== 1).nodes).toEqual([4, 5, 6]);
+  });
+  it("two rings that share one tile are two playgrounds", () => {
+    const t = tiles([[1, 2], [0, 2], [0, 1, 3, 4, 5], [2, 4], [2, 3, 5], [2, 4]]);
+    expect(F.playground(t, () => true).nodes).toEqual([2, 3, 4, 5]);
+  });
+});
+
+describe("inside", () => {
+  it("needs the middle of the tile on the screen and below the top bar", () => {
+    expect(F.inside({ mid: [98, 20] }, 100)).toBe(true);
+    expect(F.inside({ mid: [-99, 20] }, 100)).toBe(false);
+    expect(F.inside({ mid: [0, 4] }, 100)).toBe(false);
+    expect(F.inside({ mid: [0, 5] }, 100)).toBe(true);
+  });
+});
+
+describe("cell", () => {
+  const view = viewOf(made.tall);
+  const n = view.tiles.length;
+  const { body, food, route } = starts.tall;
+  const look = F.newLook(n, "winter");
+  body.forEach((k, i) => (look.order[k] = i));
+  look.length = body.length;
+  look.food[food] = 1;
+  route.forEach((k) => (look.route[k] = 1));
+  const codes = codesOf(view, look);
+  const has = (k, c) => codes.get(k).get(c) ?? 0;
+
+  it("draws nothing on a tile that is not down, also not on its lines in the clearing", () => {
+    const off = [...codes.keys()].filter((k) => k >= 0 && !view.down[k]);
+    expect(off.length).toBeGreaterThan(20);
+    for (const k of off) for (const c of codes.get(k).keys()) expect([0, F.LIPS, F.SIGNAL]).toContain(c);
+  });
+  it("the head is solid and the tail is thin", () => {
+    const share = (k) => has(k, F.ACCENT) / [...codes.get(k).values()].reduce((a, b) => a + b, 0);
+    expect(share(body[0])).toBeGreaterThan(0.75);
+    expect(share(body.at(-1))).toBeLessThan(0.6);
+    expect(share(body.at(-1))).toBeGreaterThan(0.2);
+  });
+  it("the food has the fruit of the season in a line of its colour, and no fruit without a season", () => {
+    expect(has(food, F.SIGNAL)).toBeGreaterThan(40);
+    expect(has(food, F.ACCENT)).toBeGreaterThan(2);
+    const bare = codesOf(view, { ...look, season: null });
+    expect(bare.get(food).get(F.SIGNAL)).toBeLessThan(has(food, F.SIGNAL) - 30);
+    expect(bare.get(food).has(F.ACCENT)).toBe(false);
+  });
+  it("a crumb of the route is a small diamond of 13 cells", () => {
+    expect(has(route[1], F.ACCENT)).toBe(13);
+  });
+  it("a meal shows in the body, a wave lights a tile, and the pointer gives a line", () => {
+    const free = [...codes.keys()].find((k) => k >= 0 && view.down[k] && look.order[k] < 0 && !look.route[k] && !look.food[k] && codes.get(k).get(F.SLAB) > 90);
+    const berry = new Uint8Array(n);
+    berry[body[2]] = 1;
+    const lit = new Uint8Array(n);
+    lit[free] = 1;
+    const now = codesOf(view, { ...look, berry, lit, hot: free });
+    expect(now.get(body[2]).get(F.SIGNAL)).toBe(25);
+    expect(now.get(free).get(F.LIT)).toBeGreaterThan(50);
+    expect(now.get(free).has(F.SLAB)).toBe(false);
+    expect(now.get(free).get(F.ACCENT)).toBeGreaterThan(5);
+    expect(has(free, F.ACCENT)).toBe(0);
+  });
+  it("the head fills its tile up to a line, and the tail leaves its tile behind a line", () => {
+    const k = body[0];
+    const [x, y] = view.tiles[k].heart;
+    const at = (to) => codesOf(view, { ...look, head: { tile: k, x, y, dx: 1, dy: 0, to } }).get(k).get(F.ACCENT) ?? 0;
+    expect(at(-99)).toBeLessThan(at(0));
+    expect(at(0)).toBeLessThan(at(99));
+    expect(at(99)).toBe(has(k, F.ACCENT));
+    const old = route[1];
+    const tail = (to) => codesOf(view, { ...look, route: new Uint8Array(n), tail: { tile: old, x: view.tiles[old].heart[0], y: view.tiles[old].heart[1], dx: 1, dy: 0, to } }).get(old).get(F.ACCENT) ?? 0;
+    expect(tail(-99)).toBeGreaterThan(tail(0));
+    expect(tail(99)).toBe(0);
+  });
+  it("eyes can be only on the first two tiles", () => {
+    const place = (k) => view.ids.indexOf(k);
+    const on = (k) => F.onFace(view, look, place(k) % view.cols, Math.floor(place(k) / view.cols));
+    expect([on(body[0]), on(body[1]), on(body[2]), on(route[1])]).toEqual([true, true, false, false]);
+  });
+});
+
+describe("the fruit", () => {
+  it("each season has a full 9 x 9 fruit", () => {
+    expect(Object.keys(F.FRUITS)).toEqual(["spring", "summer", "autumn", "winter"]);
+    for (const rows of Object.values(F.FRUITS)) {
+      expect(rows).toHaveLength(9);
+      for (const row of rows) expect(row).toMatch(/^[.flks]{9}$/);
+      expect(rows.join("").match(/f/g).length).toBeGreaterThan(15);
+    }
+  });
+});
+
+describe("marks", () => {
+  const face = { x: 10.5, y: 20.5, dx: 1, dy: 0, look: [0, 0], blink: false, tongue: 0, eat: null };
+  it("two eyes of 4 x 4 across the way of the head, each with a pupil of 2 x 2", () => {
+    const m = F.marks(face);
+    expect(m).toHaveLength(32);
+    expect(m.filter((p) => p[2] === F.INK)).toHaveLength(8);
+    expect(m.every((p) => p[3] === 1)).toBe(true);
+    const ys = m.map((p) => p[1]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([16, 25]);
+  });
+  it("the pupils follow the look, and a blink keeps one dark row", () => {
+    const pupil = (look) => F.marks({ ...face, look }).filter((p) => p[2] === F.INK).map((p) => p[0]);
+    expect(Math.min(...pupil([1, 0]))).toBe(Math.min(...pupil([0, 0])) + 1);
+    expect(Math.min(...pupil([-1, 0]))).toBe(Math.min(...pupil([0, 0])) - 1);
+    const shut = F.marks({ ...face, blink: true });
+    expect(shut).toHaveLength(8);
+    expect(shut.every((p) => p[2] === F.INK)).toBe(true);
+  });
+  it("the tongue comes out in front and has a fork when it is long", () => {
+    const tongue = F.marks({ ...face, tongue: 0.5 }).filter((p) => p[3] === 0);
+    expect(tongue).toHaveLength(7);
+    expect(tongue.every((p) => p[0] >= 19 && p[2] === F.SIGNAL)).toBe(true);
+    expect(new Set(tongue.map((p) => p[1]))).toEqual(new Set([19, 20, 21]));
+    expect(F.marks({ ...face, tongue: 0.1 }).filter((p) => p[3] === 0)).toHaveLength(2);
+  });
+  it("the sparkle of a meal goes outward and ends", () => {
+    const rays = (age) => F.marks({ ...face, eat: [40, 40, age] }).filter((p) => p[3] === 0);
+    const far = (list) => Math.max(...list.map(([x, y]) => Math.hypot(x - 40, y - 40)));
+    expect(rays(0).length).toBeGreaterThan(rays(0.8).length);
+    expect(far(rays(0.7))).toBeGreaterThan(far(rays(0)));
+    expect(rays(1)).toHaveLength(0);
+  });
+});
+
+describe("weather", () => {
+  const view = viewOf(made.tall);
+  const { body, food } = starts.tall;
+  const look = F.newLook(view.tiles.length, "winter");
+  body.forEach((k, i) => (look.order[k] = i));
+  look.food[food] = 1;
+  it.each(["spring", "summer", "autumn", "winter"])("%s: only on bare tiles, at any time", (season) => {
+    let all = 0;
+    for (let t = 0; t < 24; t += 0.5)
+      for (const [x, y, code] of F.weather(view, { ...look, season }, "dark", t, 24)) {
+        const k = view.ids[y * view.cols + x - view.left];
+        expect(view.down[k] === 1 && look.order[k] < 0 && !look.food[k]).toBe(true);
+        expect(code).toBeGreaterThanOrEqual(F.ACCENT);
+        expect(code).toBeLessThanOrEqual(F.SHINE + F.PALE);
+        all++;
+      }
+    expect(all).toBeGreaterThan(50);
+  });
+  it("far flakes are pale, and the light set has no white snow", () => {
+    const codes = (mode) => new Set([0, 3, 6, 9].flatMap((t) => F.weather(view, look, mode, t, 24).map((m) => m[2])));
+    expect(codes("dark").has(F.SHINE + F.PALE)).toBe(true);
+    expect([...codes("light")].sort()).toEqual([F.ACCENT, F.ACCENT + F.PALE]);
+  });
+});
+
+describe("the way around the words", () => {
+  const { layout } = made.tall;
+  const [cx, cy, rx, ry] = layout.pond;
+  const at = (turn, far = 1.15) => [cx + rx * far * Math.cos(turn), cy + ry * far * Math.sin(turn)];
+  it("gives the place on the circle, clockwise on the screen", () => {
+    expect(F.around(layout, at(0))).toBeCloseTo(0);
+    expect(F.around(layout, at(1))).toBeCloseTo(1);
+    expect(F.around(layout, at(-2))).toBeCloseTo(-2);
+  });
+  it("new food is a third of a circle ahead, near the clearing and on the screen", () => {
+    const w = (from, turn, far, half = 120) => F.aheadWeight(layout, at(from), at(from + turn, far), half);
+    expect(w(0, 1.8)).toBeGreaterThan(0);
+    expect(w(2.5, 1.8)).toBeGreaterThan(0);
+    expect(w(0, 1.1)).toBe(0);
+    expect(w(0, 2.5)).toBe(0);
+    expect(w(0, -1.8)).toBe(0);
+    expect(w(0, 1.8)).toBeGreaterThan(w(0, 1.8, 1.6));
+    expect(w(-1.8, 1.8, 1.15, 80)).toBe(0);
+  });
+});
+
+describe("startFace", () => {
+  it("looks along the neck, with the eyes on the food", () => {
+    const tiles = [{ heart: [10, 10] }, { heart: [0, 10] }, { heart: [10, 40] }];
+    expect(F.startFace(tiles, [0, 1], 2)).toEqual({ x: 10, y: 10, dx: 1, dy: 0, look: [0, 1], blink: false, tongue: 0, eat: null });
+    expect(F.startFace(tiles, [0, 1], -1).look).toEqual([0, 0]);
+  });
+});

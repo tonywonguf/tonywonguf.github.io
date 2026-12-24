@@ -49,7 +49,7 @@ The page has different block shapes. Three equal cards in a row are not a shape 
 
 The first screen is complete at the first paint, without a script and without a GPU.
 
-The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour.
+The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The top bar is a plain strip above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
 
 ## Motion
 

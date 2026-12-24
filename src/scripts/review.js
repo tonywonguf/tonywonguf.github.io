@@ -1,5 +1,6 @@
 // Palette review page: still dithered snake frames per candidate, picks, and copy.
-import { decodeTiles, buildGraph, largestComponent, tileCorners, tileCenter } from "../lib/graph.js";
+import { patch } from "../lib/spectre.js";
+import { buildGraph, largestComponent, tileCorners } from "../lib/graph.js";
 import { Snake } from "../lib/snake.js";
 import { threshold } from "../lib/dither.js";
 import { particles, pixelsOf } from "../lib/fx.js";
@@ -9,12 +10,10 @@ const W = 96;
 const H = 56;
 
 // One shared mask: 0 off, 1 outline, 2 body, 3 head or food. Intensity in the low bits.
-async function buildMask() {
-  const data = await (await fetch("/field.json")).json();
-  const tiles = decodeTiles(data.tiles);
+function buildMask() {
   const E = 4.2; // px per edge unit
-  const near = tiles.map((t, i) => [i, tileCenter(t)]).filter(([, [x, y]]) => Math.abs(x - 2) < W / E / 2 + 4 && Math.abs(y) < H / E / 2 + 4);
-  const sub = near.map(([i]) => tiles[i]);
+  const [w, h] = [W / E / 2 + 4, H / E / 2 + 4];
+  const sub = patch(4, [2 - w, -h, 2 + w, h]);
   const polys = sub.map(tileCorners);
   const adj = buildGraph(sub).adj;
   const region = largestComponent(adj);
@@ -59,7 +58,7 @@ const hex = (h) => {
 };
 
 export async function review() {
-  const mask = await buildMask();
+  const mask = buildMask();
   const paint = (li) => {
     const t = JSON.parse(li.dataset.tokens);
     const c = li.querySelector("canvas");

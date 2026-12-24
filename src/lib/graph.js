@@ -111,14 +111,3 @@ export function largestComponent(adj, keep = () => true) {
     ),
   };
 }
-
-/** Tiles from the flat list of public/field.json: [k, x, y, k, x, y, ...]. */
-export function decodeTiles(flat) {
-  const out = [];
-  for (let i = 0; i + 2 < flat.length; i += 3) {
-    const k = flat[i];
-    const a = (k * Math.PI) / 6;
-    out.push({ k, c: Math.cos(a), s: Math.sin(a), x: flat[i + 1], y: flat[i + 2] });
-  }
-  return out;
-}

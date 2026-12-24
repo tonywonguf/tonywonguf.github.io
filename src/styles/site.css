@@ -1,5 +1,5 @@
 /* hallmark: custom direction "Signal" (D1) | signature: Spectre-tile snake in Bayer dither | genre: atmospheric, Experience mode */
-/* critique: one signature (the field); everything else quiet type, one accent, one radius per level */
+/* critique: one signature (the floor); everything else quiet type, one accent, one radius per level */
 
 /* Tokens. Colors come from src/content/palettes.json (inline in <head>, per season and mode). */
 :root {
@@ -774,7 +774,7 @@ h2 {
   height: 100%;
 }
 /* The caption plate: a raised plate with stepped pixel corners, a pixel koi, a label and a
-   dotted pixel rule (3 px, the dither cell of the field and the pond). */
+   dotted pixel rule (3 px, the dither cell of the pond). */
 .koi-cap {
   --px: 3px;
   display: grid;

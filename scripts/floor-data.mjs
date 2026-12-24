@@ -10,7 +10,8 @@ import { maskPng } from "./png.mjs";
 const uri = (cols, rows, cells) => `url(data:image/png;base64,${maskPng(cols, rows, cells).toString("base64")})`;
 
 // Play from a fixed seed, and take the moment when the head is nearest to the wanted place,
-// with the snake, the route and the food on tiles that the narrowest screen has too.
+// with the snake, the route and the food on tiles that the narrowest screen has too, and a
+// way out for the snake there.
 function startOf(layout, tiles) {
   const down = F.lay(layout, tiles, layout.ends[0]);
   const groundOf = (half) => F.playground(tiles, (i) => down[i] === 1 && F.inside(tiles[i], half));
@@ -28,19 +29,21 @@ function startOf(layout, tiles) {
   });
   const shown = (l) => narrow.local.has(ground.nodes[l]);
   const off = (l, [x, y]) => Math.hypot(mid(l)[0] - x, mid(l)[1] - y);
+  const small = new Snake(narrow.adj, { startLen: 3 });
+  const free = (body) => small.reachesTail(body.map((l) => narrow.local.get(ground.nodes[l])));
   const { at, food } = layout.start;
   let best = null;
   for (let n = 0; n < 3000; n++) {
     snake.step();
     const far = off(snake.head, at);
-    if (n < 60 || (best && far >= best.far) || !snake.body.every(shown)) continue;
+    if (n < 60 || (best && far >= best.far) || !snake.body.every(shown) || !free(snake.body)) continue;
     best = { far, body: snake.body.slice() };
   }
   // The food: the free tile nearest to the wanted place, with a route that all screens show.
   const still = new Snake(ground.adj, { body: best.body, food: 0 });
-  const free = ground.nodes.map((_, l) => l).filter((l) => shown(l) && !still.occ[l]);
-  free.sort((a, b) => off(a, food) - off(b, food));
-  still.food = free.find((l) => {
+  const open = ground.nodes.map((_, l) => l).filter((l) => shown(l) && !still.occ[l]);
+  open.sort((a, b) => off(a, food) - off(b, food));
+  still.food = open.find((l) => {
     still.food = l;
     const route = still.path();
     return route.length >= 4 && route.every(shown);
