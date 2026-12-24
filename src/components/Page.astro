@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import Animals from "./Animals.astro";
 import Icon from "./Icon.astro";
+import Fruit from "./Fruit.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -10,6 +11,14 @@ import { visualPoints, PLATE_H, isTone } from "../lib/visuals.js";
 import { sourceLabel } from "../lib/source.js";
 import { moreWork } from "../lib/repos.js";
 import { fetchRepos } from "../lib/fetch-repos.js";
+import { SCREENS, WIDE } from "../lib/floor.js";
+import floor from "../content/floor.json";
+
+// The size of the first screen for each screen size, in cells (see src/lib/floor.js).
+const screenCss = SCREENS.map(({ media, c, floor, rows }) => {
+  const set = [c && `--c:${c / 16}rem`, floor && `--floor:${floor}`, `--rows:${rows}`].filter(Boolean).join(";");
+  return media ? `@media ${media}{html{${set}}}` : `html{${set}}`;
+}).join("");
 
 // Pixel icons (7 x 7) for the season switcher.
 const SEASON_ICONS = {
@@ -49,10 +58,26 @@ const vbH = (PLATE_H * 100).toFixed(1);
 // The main page shows a short subline under the hero line (the name is already the h1).
 const subline = variant.subline?.replace(/^Tony Wong, software engineer\.\s*/, "");
 const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role} (${variant.role})`;
+const FLOORS = [
+  [`/floor/tall.css?${floor.tall.v}`, `not all and ${WIDE}`],
+  [`/floor/wide.css?${floor.wide.v}`, WIDE],
+];
+// "blocking" keeps the floor in the first paint. The other floor loads when the width passes the limit.
+const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media]=f[+m.matches],l=document.createElement("link");l.setAttribute("blocking","render");l.rel="stylesheet";l.media=media;l.href=href;document.head.append(l)};add();m.addEventListener("change",add,{once:true})})(${JSON.stringify(FLOORS)})`;
 ---
 <Base title={title} description={variant.hero} noindex={!isMain}>
+  <Fragment slot="head">
+    <style is:inline set:html={screenCss} />
+    {/* A browser loads each linked style sheet, also when its media query does not match. A phone needs only its own floor. */}
+    <script is:inline set:html={floorScript} />
+    <noscript set:html={FLOORS.map(([href, media]) => `<link rel="stylesheet" href="${href}" media="${media}">`).join("")} />
+  </Fragment>
   <a class="skip" href="#work">Skip to work</a>
-  <div class="field-clip"><canvas id="field" aria-hidden="true"></canvas></div>
+  {/* The floor: a still picture in masks, one for each colour. src/scripts/floor.js takes over. */}
+  <div class="floor" aria-hidden="true">
+    {["t", "e", "a", "s", "k", "w"].map((k) => <i class={`floor-${k}`} />)}
+    <Fruit class="floor-fruit" />
+  </div>
   <header class="top wrap">
     <nav aria-label="Main">
       <a href="#work">Work</a>
@@ -78,13 +103,17 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
   </header>
 
   <main id="main">
-    <section class="hero wrap" aria-labelledby="name">
+    <section class="hero" aria-labelledby="name">
       <div class="hero-text">
         <h1 id="name">{site.name}</h1>
         {/* One sentence per line: each sentence is a block span; the space keeps the text one string. */}
-        <p class="line">{variant.hero.split(/(?<=\.)\s+/).map((t: string, i: number) => <>{i > 0 && " "}<span>{t}</span></>)}</p>
-        {subline && <p class="sub">{subline}</p>}
-        <p class="role">{site.role} in {site.location}</p>
+        <div class="words">
+          <p class:list={["line", { long: variant.hero.length > 60 }]}>{variant.hero.split(/(?<=\.)\s+/).map((t: string, i: number) => <>{i > 0 && " "}<span>{t}</span></>)}</p>
+          <div>
+            {subline && <p class="sub">{subline}</p>}
+            <p class="role">{site.role} in {site.location}</p>
+          </div>
+        </div>
         <div class="actions">
           <a class="btn" href={resumeUrl} data-resume aria-haspopup="dialog">
             <Icon name="file" />Resume
@@ -92,6 +121,12 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
           <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
           <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
           <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
+        </div>
+        <div class="feed">
+          <button type="button" class="feed-btn" data-feed>
+            <Fruit class="feed-fruit" />Feed the snake
+          </button>
+          <span data-feed-note role="status">or tap a tile</span>
         </div>
       </div>
     </section>

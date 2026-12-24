@@ -1,21 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
 import { patch, tiles as allTiles, SPECTRE } from "../../src/lib/spectre.js";
-import { buildGraph, largestComponent, decodeTiles, tileCenter, tileCorners } from "../../src/lib/graph.js";
+import { buildGraph, largestComponent, tileCenter, tileCorners } from "../../src/lib/graph.js";
 
-const field = JSON.parse(readFileSync(new URL("../../public/field.json", import.meta.url)));
+const large = patch(4, [-20, -80, 40, 60]);
 
 describe("spectre tiling", () => {
   it("has the substitution tile counts 1, 9, 71, 559", () => {
     expect([0, 1, 2, 3].map((l) => allTiles(l).length)).toEqual([1, 9, 71, 559]);
   });
   it("tile corners keep unit edges after rotation and shift", () => {
-    const t = decodeTiles([5, 3.25, -1.5])[0];
+    const a = (5 * Math.PI) / 6;
+    const t = { c: Math.cos(a), s: Math.sin(a), x: 3.25, y: -1.5 };
     const P = tileCorners(t);
     for (let i = 0; i < 14; i++) {
-      const a = P[i];
-      const b = P[(i + 1) % 14];
-      expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeCloseTo(1, 9);
+      const [p, q] = [P[i], P[(i + 1) % 14]];
+      expect(Math.hypot(q[0] - p[0], q[1] - p[1])).toBeCloseTo(1, 9);
     }
     const c = tileCenter(t);
     const c0 = SPECTRE.reduce((s, p) => [s[0] + p[0] / 14, s[1] + p[1] / 14], [0, 0]);
@@ -42,13 +41,6 @@ describe("adjacency graph", () => {
     const mean = deg.reduce((a, b) => a + b, 0) / deg.length;
     expect(mean).toBeGreaterThan(4);
   });
-  it("shipped field.json gives the same graph as full precision", () => {
-    const full = patch(5, field.box);
-    const a = buildGraph(full).adj;
-    const b = buildGraph(decodeTiles(field.tiles)).adj;
-    expect(b.length).toBe(a.length);
-    expect(b).toEqual(a);
-  });
   it("largestComponent keeps only connected kept tiles in local indices", () => {
     // Two triangles 0-1-2 and 3-4, with 2 not kept.
     const adj = [[1, 2], [0, 2], [0, 1], [4], [3]];
@@ -59,13 +51,13 @@ describe("adjacency graph", () => {
     expect(all.nodes).toEqual([0, 1, 2]);
     expect(all.adj).toEqual([[1, 2], [0, 2], [0, 1]]);
   });
-  it("the field graph has one big component", () => {
-    const b = buildGraph(decodeTiles(field.tiles)).adj;
+  it("a large patch has one big component", () => {
+    const b = buildGraph(large).adj;
     expect(largestComponent(b).nodes.length).toBe(b.length);
   });
 
   it("neighbour lists are sorted and match a brute-force shared-edge check", () => {
-    const sub = decodeTiles(field.tiles).slice(0, 160);
+    const sub = large.slice(0, 160);
     const { adj } = buildGraph(sub);
     for (const list of adj) expect(list).toEqual([...list].sort((a, b) => a - b));
     const mids = sub.map((t) => {
@@ -95,8 +87,8 @@ describe("adjacency graph", () => {
     expect(ring.adj).toEqual([[3], [2], [1, 3], [0, 2]]);
   });
 
-  it("each edge of the shipped patch is used by one or two tiles", () => {
-    const { edgeUse } = buildGraph(decodeTiles(field.tiles));
+  it("each edge of a large patch is used by one or two tiles", () => {
+    const { edgeUse } = buildGraph(large);
     expect(Math.max(...edgeUse)).toBe(2);
     expect(Math.min(...edgeUse)).toBe(1);
     expect(edgeUse.filter((u) => u === 2).length).toBeGreaterThan(edgeUse.length * 0.9);

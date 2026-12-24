@@ -9,7 +9,7 @@ Pure logic of the site, with no browser needed. It holds the snake engine and th
 ## Interface
 
 - `spectre.js`, `template.js`, `graph.js`, `snake.js`: the tiling, the tile shape, the adjacency graph and the snake engine.
-- `fieldlayout.js`, `dither.js`, `stillframe.js`, `fx.js`: layout and shading of the background field, the Bayer dither, the still frame for reduced motion, and the seasonal pixels.
+- `floor.js`, `dither.js`, `fx.js`: the floor of the first screen (layouts, tiles, drawing, the face of the snake), the Bayer dither, and the seasonal pixels.
 - `color.js`, `season.js`, `seasonpick.js`, `cardcolors.js`, `headscript.js`: contrast math, season and mode choice, card colors, and the small script that sets the palette before the first paint.
 - `animals/`: the three animal scenes. `pixel.js` (grid and drawing), `tones.js` (tones from the palette), `sprites.js`, `land.js` (trees, leaves), `web.js` (spider), `hill.js` (marmots), `desk.js` (saola), `picks.js` (router result to picks), `stills.js` and `png.js` (first pictures as files), `first.js` (first prompt, build only).
 - `router.js`, `board.js`, `phrases.js`: the rules of the three tools, for the scenes.
@@ -28,7 +28,7 @@ Used by [pages](pages.md), by the browser scripts in `src/scripts/`, and by [scr
 ## Invariants and gotchas
 
 - The snake engine only takes a move that keeps a free path from the head to the tail.
-- The GLSL in `src/scripts/field.js` mirrors `fieldlayout.js`. Change both together.
+- `floor.js` draws the still picture at build time and the live canvas on the page. The text boxes in its `LAYOUTS` must agree with the hero rows in `site.css`. After a change, run `node scripts/floor-data.mjs`.
 - `headscript.js` must agree with `season.js`. A unit test checks this.
 - The email address is never in the HTML. Phone numbers must not reach the site or the resumes.
 

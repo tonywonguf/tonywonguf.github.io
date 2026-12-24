@@ -33,6 +33,7 @@ const gc = site.analytics.goatcounter;
     <link rel="preload" href="/fonts/schibsted-grotesk-700.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline set:html={headScript(site.seasonSwitcher === true)} />
     <style is:inline set:html={css} />
+    <slot name="head" />
     {gc && <meta name="gc-endpoint" content={`https://${gc}.goatcounter.com/count`} />}
   </head>
   <body>

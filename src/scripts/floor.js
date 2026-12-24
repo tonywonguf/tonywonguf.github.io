@@ -1,0 +1,489 @@
+// The live floor of the first screen. It takes over from the still picture in the HTML with
+// the same tiles and the same snake (src/lib/floor.js draws both), then the snake moves and
+// a visitor feeds it. A 2D canvas, and each frame draws only the tiles that changed, so it
+// needs no GPU.
+import * as F from "../lib/floor.js";
+import { Snake, rng } from "../lib/snake.js";
+import { count } from "../lib/fx.js";
+import starts from "../content/floor.json";
+
+const WALK_MS = 230; // one tile when the snake goes around by itself
+const RUN_MS = { tall: 80, wide: 90 }; // one tile when a visitor put food down
+const SNACK_MS = 1500; // the food of the button: the snake reaches it in about this time
+const FAR_MS = 3300; // the way to any other food takes no longer than this
+const FRAME_MS = 30;
+const LONG_MS = 600;
+const CRUMB_MS = 22; // the route shows one tile at a time
+const RING_MS = 55; // the wave of a tap goes one tile outward
+const EAT_MS = 420;
+const LONGEST = 24;
+const WEATHER_MS = 48; // the weather moves at about 20 pictures a second
+
+const root = document.documentElement;
+const frameDone = () => new Promise((r) => requestAnimationFrame(r));
+
+function readColors() {
+  const cs = getComputedStyle(root);
+  const abgr = (name, a = 255) => {
+    const n = parseInt(cs.getPropertyValue(name).trim().slice(1), 16);
+    return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+  };
+  const lut = new Uint32Array(F.SHINE + F.PALE + 1);
+  F.STRENGTH.forEach((a, code) => code && (lut[code] = abgr("--accent", a)));
+  for (const [code, name] of [[F.ACCENT, "--accent"], [F.SIGNAL, "--food"], [F.INK, "--ink"], [F.SHINE, "--shine"]]) {
+    lut[code] = abgr(name);
+    lut[code + F.PALE] = abgr(name, 170);
+  }
+  return lut;
+}
+
+/** Everything that depends on the size of the screen. */
+async function measure(floor, before) {
+  const cs = getComputedStyle(root);
+  const name = cs.getPropertyValue("--floor").trim();
+  const rows = Number(cs.getPropertyValue("--rows"));
+  const c = floor.clientHeight / rows;
+  const layout = F.LAYOUTS[name];
+  const width = floor.clientWidth;
+  const cols = 2 * Math.ceil(width / c / 2) + 2; // one more column at each side, for the lines
+  const left = -cols / 2;
+  const tiles = before?.name === name ? before.tiles : F.allTiles(layout);
+  await frameDone();
+  const down = F.lay(layout, tiles, rows);
+  await frameDone();
+  const ids = F.raster(tiles, left, cols, rows);
+  await frameDone();
+  const half = width / c / 2;
+  const ground = F.playground(tiles, (i) => down[i] === 1 && F.inside(tiles[i], half));
+  // The cells of each tile, with the lines that it shares: what to draw when it changes.
+  const at = new Int32Array(tiles.length + 1);
+  const each = (put) => {
+    for (let i = 0; i < ids.length; i++) {
+      const k = ids[i];
+      const r = (i + 1) % cols ? ids[i + 1] : k;
+      const b = i + cols < ids.length ? ids[i + cols] : k;
+      if (k >= 0) put(k, i);
+      if (r >= 0 && r !== k) put(r, i);
+      if (b >= 0 && b !== k && b !== r) put(b, i);
+    }
+  };
+  each((k) => at[k + 1]++);
+  for (let k = 0; k < tiles.length; k++) at[k + 1] += at[k];
+  const next = at.slice();
+  const cells = new Int32Array(at[tiles.length]);
+  each((k, i) => (cells[next[k]++] = i));
+  await frameDone();
+  return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
+}
+
+export async function start(floor, { reduced, note, button, place }) {
+  let V = await measure(floor);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  let lut = readColors();
+  let img, px, codes, look, snake;
+  const chance = rng(20261224);
+
+  // The snake lives in tile numbers of the whole tiling, so it stays when the size changes.
+  function setSnake(body, food) {
+    const { ground, layout, tiles, half } = V;
+    const mid = (l) => tiles[ground.nodes[l]].mid;
+    const local = body.map((k) => ground.local.get(k));
+    snake = new Snake(ground.adj, {
+      seed: 11,
+      startLen: 5,
+      maxLen: Math.min(LONGEST, Math.floor(ground.nodes.length * 0.3)),
+      growAt: 3,
+      far: 1,
+      body: local.every((l) => l !== undefined) ? local : undefined,
+      food: ground.local.get(food),
+      weight: (l, head) => F.aheadWeight(layout, mid(head), mid(l), half),
+    });
+  }
+
+  const tileOf = (l) => V.ground.nodes[l];
+  const heart = (l) => V.tiles[tileOf(l)].heart;
+  const span = () => 3 * V.layout.unit;
+
+  let moved = 1; // how far the head is into its tile, 0 to 1
+  let stepMs = WALK_MS;
+  let waitUntil = 0;
+  let route = [];
+  let routeAt = 0;
+  let shown = 0;
+  let meals = []; // how far each meal is in the snake
+  let waves = [];
+  let eaten = null; // { at, x, y, tile }
+  let turn = [1, 0];
+  let tops = []; // the cells under the eyes, the tongue, the sparkle and the weather
+  let air = []; // the weather
+  let airAt = 0;
+  let pointer = null;
+  let nextBlink = 0;
+  let nextTongue = 0;
+  const dirty = new Set();
+
+  const flag = (field, k, v) => {
+    if (field[k] === v) return;
+    field[k] = v;
+    dirty.add(k);
+  };
+
+  function setSize() {
+    canvas.width = V.cols;
+    canvas.height = V.rows;
+    canvas.style.width = `calc(var(--c) * ${V.cols})`;
+    canvas.style.height = `calc(var(--c) * ${V.rows})`;
+    canvas.style.marginLeft = `calc(var(--c) * ${V.left})`;
+    img = ctx.createImageData(V.cols, V.rows);
+    px = new Uint32Array(img.data.buffer);
+    codes = new Uint8Array(V.cols * V.rows);
+    look = F.newLook(V.tiles.length, root.dataset.season);
+  }
+
+  // The things on the floor, from the state of the snake.
+  function setLook() {
+    const n = snake.body.length;
+    const now = new Int16Array(look.order.length).fill(-1);
+    snake.body.forEach((l, i) => (now[tileOf(l)] = i));
+    for (let k = 0; k < now.length; k++) if (now[k] >= 0 || look.order[k] >= 0) dirty.add(k);
+    look.order = now;
+    look.length = n;
+    const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
+    const food = new Set(snake.wanted.map(tileOf));
+    if (snake.food >= 0) food.add(tileOf(snake.food));
+    if (eaten && eaten.tile === tileOf(snake.head)) food.add(eaten.tile);
+    for (let k = 0; k < now.length; k++) {
+      flag(look.berry, k, berry.has(k) ? 1 : 0);
+      flag(look.food, k, food.has(k) ? 1 : 0);
+    }
+  }
+
+  function setRoute(fresh, now, given) {
+    route = (given ?? snake.path().map(tileOf)).slice(0, -1);
+    if (fresh) routeAt = now;
+    showRoute(now);
+  }
+  function showRoute(now) {
+    shown = reduced() ? route.length : Math.min(route.length, Math.floor((now - routeAt) / CRUMB_MS));
+    const on = new Set(route.slice(0, shown));
+    for (let k = 0; k < look.route.length; k++) flag(look.route, k, on.has(k) ? 1 : 0);
+  }
+
+  function setEnds() {
+    const R = span();
+    const line = (l, from, to) => {
+      const [ax, ay] = from;
+      const [bx, by] = to;
+      const d = Math.hypot(bx - ax, by - ay) || 1;
+      const [x, y] = heart(l);
+      return { tile: tileOf(l), x, y, dx: (bx - ax) / d, dy: (by - ay) / d, to: R * (2 * moved - 1) };
+    };
+    look.head = moved < 1 ? line(snake.head, heart(snake.body[1]), heart(snake.head)) : null;
+    if (look.head) dirty.add(look.head.tile);
+    const old = look.tail?.tile;
+    if (old !== undefined) dirty.add(old);
+    look.tail = moved < 1 && gone >= 0 ? line(gone, heart(gone), heart(snake.tail)) : null;
+    if (look.tail) dirty.add(look.tail.tile);
+  }
+
+  // The time for one tile, so that a long way to the food does not take long.
+  const pace = () => (snake.given ? Math.min(RUN_MS[V.name], FAR_MS / Math.max(1, snake.path().length)) : WALK_MS);
+
+  let gone = -1; // the tile that the tail leaves now
+  function advance(now) {
+    const from = heart(snake.body[1]);
+    const at = heart(snake.head);
+    const d = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1;
+    turn = [(at[0] - from[0]) / d, (at[1] - from[1]) / d];
+    const wasGiven = snake.given;
+    eaten = eaten && now - eaten.at < EAT_MS ? { ...eaten, tile: -1 } : null;
+    const m = snake.step();
+    gone = m.dropped;
+    meals = meals.map((x) => x + 1);
+    if (m.ate) {
+      meals.unshift(0);
+      const [x, y] = heart(m.to);
+      eaten = { at: now + stepMs / 2, x, y, tile: tileOf(m.to) };
+      if (used) say();
+      if (!snake.given) waitUntil = now + stepMs + (wasGiven ? 500 : 250);
+    }
+    meals = meals.filter((x) => x < snake.body.length);
+    if (m.ate) stepMs = pace();
+    moved = 0;
+    setLook();
+    setRoute(m.ate, m.ate ? now + stepMs : now);
+  }
+
+  function face(now) {
+    const a = heart(snake.body[1]);
+    const b = heart(snake.head);
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const p = moved;
+    let dx = turn[0] * (1 - p) + ((b[0] - a[0]) / d) * p;
+    let dy = turn[1] * (1 - p) + ((b[1] - a[1]) / d) * p;
+    const l = Math.hypot(dx, dy) || 1;
+    dx /= l;
+    dy /= l;
+    const x = a[0] + (b[0] - a[0]) * p;
+    const y = a[1] + (b[1] - a[1]) * p;
+    const goal = pointer ?? (snake.food >= 0 ? heart(snake.food) : b);
+    const gl = Math.hypot(goal[0] - x, goal[1] - y) || 1;
+    if (now > nextBlink + 130) nextBlink = now + 1800 + chance() * 3000;
+    if (now > nextTongue + 420) nextTongue = now + (snake.given ? 700 : 2400) + chance() * 2600;
+    return {
+      x,
+      y,
+      dx,
+      dy,
+      look: [(goal[0] - x) / gl, (goal[1] - y) / gl],
+      blink: !reduced() && now >= nextBlink,
+      tongue: !reduced() && p === 1 && now >= nextTongue ? (now - nextTongue) / 420 : 0,
+      eat: eaten && now >= eaten.at && !reduced() ? [eaten.x, eaten.y, (now - eaten.at) / EAT_MS] : null,
+    };
+  }
+
+  // Draw the cells that changed, and send only their boxes to the canvas.
+  function draw(now) {
+    const boxes = [];
+    const paint = (list, from, to, codeAt) => {
+      let x0 = V.cols;
+      let y0 = V.rows;
+      let x1 = -1;
+      let y1 = -1;
+      for (let n = from; n < to; n++) {
+        const i = list[n];
+        const x = i % V.cols;
+        const y = (i - x) / V.cols;
+        const code = codeAt(x, y, n);
+        if (codes[i] === code) continue;
+        codes[i] = code;
+        px[i] = lut[code];
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      if (x1 >= 0) boxes.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
+    };
+    const plain = (x, y) => F.cell(V, look, x, y);
+    if (!reduced() && now - airAt >= WEATHER_MS) {
+      airAt = now;
+      air = F.weather(V, look, root.dataset.mode, now / 1000, count(V.name === "tall"));
+    }
+    const top = [...air, ...F.marks(face(now))].filter(
+      ([X, y, , on]) => X >= V.left && X < -V.left && y >= 0 && y < V.rows && (!on || F.onFace(V, look, X - V.left, y)),
+    );
+    const over = top.map(([X, y]) => y * V.cols + X - V.left);
+    const keep = new Set(over);
+    const old = tops.filter((i) => !keep.has(i));
+    paint(old, 0, old.length, plain);
+    for (const k of dirty) paint(V.cells, V.at[k], V.at[k + 1], (x, y) => (keep.has(y * V.cols + x) ? codes[y * V.cols + x] : plain(x, y)));
+    paint(over, 0, over.length, (x, y, n) => top[n][2]);
+    tops = over;
+    dirty.clear();
+    for (const b of boxes) ctx.putImageData(img, 0, 0, ...b);
+  }
+
+  function drawAll(now) {
+    for (let y = 0, i = 0; y < V.rows; y++) for (let x = 0; x < V.cols; x++, i++) codes[i] = F.cell(V, look, x, y);
+    recolor();
+    tops = [];
+    draw(now);
+  }
+  function recolor() {
+    for (let i = 0; i < codes.length; i++) px[i] = lut[codes[i]];
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // A tap sends a wave over the floor, tile by tile.
+  function wave(k, now) {
+    const rings = [[k]];
+    const seen = new Set(rings[0]);
+    for (let r = 1; r < 5; r++) {
+      const ring = [];
+      for (const u of rings[r - 1])
+        for (const v of V.tiles[u].adj)
+          if (V.down[v] && !seen.has(v)) {
+            seen.add(v);
+            ring.push(v);
+          }
+      rings.push(ring);
+    }
+    waves.push({ rings, at: now });
+  }
+  function showWaves(now) {
+    if (!waves.length) return;
+    const on = new Set();
+    waves = waves.filter(({ rings, at }) => {
+      const r = Math.floor((now - at) / RING_MS);
+      for (const k of rings[r] ?? []) on.add(k);
+      for (const k of rings[r - 1] ?? []) on.add(k);
+      return r <= rings.length;
+    });
+    for (let k = 0; k < look.lit.length; k++) flag(look.lit, k, on.has(k) ? 1 : 0);
+  }
+
+  let raf = 0;
+  let last = 0;
+  let visible = true;
+  const wake = () => {
+    if (!raf && visible && !document.hidden && !reduced()) raf = requestAnimationFrame(frame);
+  };
+  function frame(now) {
+    raf = 0;
+    if (now - last < FRAME_MS - 4) return wake();
+    // A slow frame plays the time that passed. A very long gap plays as LONG_MS.
+    let time = last ? Math.min(now - last, LONG_MS) : 0;
+    last = now;
+    if (moved === 1 && now >= waitUntil) advance(now);
+    while (moved < 1 && time > 0) {
+      const part = Math.min(time, (1 - moved) * stepMs);
+      time -= part;
+      moved = Math.min(1, moved + part / stepMs + 1e-6);
+      if (moved === 1 && time > 0 && now >= waitUntil) advance(now);
+    }
+    setEnds();
+    if (shown < route.length) showRoute(now);
+    showWaves(now);
+    draw(now);
+    wake();
+  }
+
+  let used = false;
+  const say = () => (note.textContent = `${snake.body.length} tiles long`);
+
+  function feed(l) {
+    const now = performance.now();
+    if (!used) {
+      used = true;
+      say();
+    }
+    const put = snake.feed(l);
+    if (reduced()) {
+      // No motion: the meal is the result.
+      for (let n = 0; put && n < 900 && (snake.given || snake.wanted.length); n++) snake.step();
+      setLook();
+      setRoute(false, now);
+      say();
+      draw(now);
+      return;
+    }
+    wave(tileOf(l), now - RING_MS);
+    waitUntil = 0;
+    if (put) {
+      if (!snake.wanted.length) stepMs = pace();
+      setLook();
+      setRoute(true, now);
+    } else nextTongue = now; // a tap on the snake
+    showWaves(now);
+    draw(now);
+    wake();
+  }
+
+  const cellAt = (e) => {
+    const box = floor.getBoundingClientRect();
+    return [(e.clientX - box.left - box.width / 2) / V.c, (e.clientY - box.top) / V.c];
+  };
+  function nearest([x, y]) {
+    const i = Math.floor(y) * V.cols + Math.floor(x) - V.left;
+    const under = V.ground.local.get(V.ids[i]);
+    if (under !== undefined) return under;
+    let best = 0;
+    let far = Infinity;
+    V.ground.nodes.forEach((k, l) => {
+      const d = Math.hypot(V.tiles[k].heart[0] - x, V.tiles[k].heart[1] - y);
+      if (d < far) [best, far] = [l, d];
+    });
+    return best;
+  }
+  place.addEventListener("click", (e) => {
+    if (!e.target.closest("a, button") && getSelection().isCollapsed) feed(nearest(cellAt(e)));
+  });
+  // A double tap on the floor must not select the words next to it.
+  place.addEventListener("mousedown", (e) => {
+    if (e.target === place || e.target.children.length > 1) e.preventDefault();
+  });
+  place.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    pointer = cellAt(e);
+    const k = V.ids[Math.floor(pointer[1]) * V.cols + Math.floor(pointer[0]) - V.left] ?? -1;
+    const hot = !e.target.closest("a, button") && V.ground.local.has(k) ? k : -1;
+    if (hot === look.hot) return;
+    for (const t of [hot, look.hot]) if (t >= 0) dirty.add(t);
+    look.hot = hot;
+    if (reduced()) draw(performance.now());
+  });
+  place.addEventListener("pointerleave", () => {
+    pointer = null;
+    if (look.hot >= 0) dirty.add(look.hot);
+    look.hot = -1;
+  });
+  // The button: food on a tile in view that the snake reaches soon, but not at once.
+  button.addEventListener("click", () => {
+    const top = -floor.getBoundingClientRect().top / V.c;
+    const away = snake.distances();
+    const want = SNACK_MS / RUN_MS[V.name];
+    const list = V.ground.nodes
+      .map((k, l) => ({ l, y: heart(l)[1], off: away[l] < 0 ? Infinity : Math.abs(away[l] - want) }))
+      .filter(({ l, y }) => !snake.occ[l] && y > top + 8 && y < top + innerHeight / V.c - 8)
+      .sort((a, b) => a.off - b.off);
+    const good = list.filter(({ off }) => off <= 3);
+    if (list.length) feed((good.length ? good[Math.floor(chance() * good.length)] : list[0]).l);
+  });
+
+  setSize();
+  function show(given) {
+    const now = performance.now();
+    setLook();
+    routeAt = 0;
+    setRoute(false, now, given);
+    drawAll(now);
+  }
+  setSnake(starts[V.name].body, starts[V.name].food);
+  // The route of the still picture: a wider floor can have a second route of the same length.
+  show(starts[V.name].route);
+  floor.append(canvas);
+  floor.classList.add("live");
+  waitUntil = performance.now() + 500;
+
+  addEventListener("palette", () => {
+    lut = readColors();
+    if (look.season !== root.dataset.season) {
+      look.season = root.dataset.season;
+      drawAll(performance.now());
+    } else recolor();
+  });
+  let sizing = false;
+  new ResizeObserver(async () => {
+    const rows = Number(getComputedStyle(root).getPropertyValue("--rows"));
+    if (sizing || (floor.clientWidth === V.width && rows === V.rows)) return;
+    sizing = true;
+    const body = snake.body.map(tileOf);
+    const food = snake.food >= 0 ? tileOf(snake.food) : -1;
+    const same = V.name;
+    V = await measure(floor, V);
+    sizing = false;
+    gone = -1;
+    moved = 1;
+    meals = [];
+    eaten = null;
+    waves = [];
+    dirty.clear();
+    setSize();
+    if (V.name === same) setSnake(body, food);
+    else setSnake(starts[V.name].body, starts[V.name].food);
+    show();
+  }).observe(floor);
+  new IntersectionObserver((es) => {
+    visible = es.at(-1).isIntersecting;
+    last = 0;
+    wake();
+  }).observe(floor);
+  document.addEventListener("visibilitychange", () => {
+    last = 0;
+    wake();
+  });
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", wake);
+  wake();
+}

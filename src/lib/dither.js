@@ -1,4 +1,4 @@
-// The 8x8 Bayer ordered-dither matrix. The field shader uses the same bit formula.
+// The 8x8 Bayer ordered-dither matrix.
 // Value = bit-reverse of the interleave of (x xor y) and y, in 0..63.
 export function bayer8(x, y) {
   const a = (x ^ y) & 7;

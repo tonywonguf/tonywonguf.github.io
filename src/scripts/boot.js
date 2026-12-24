@@ -1,5 +1,5 @@
 // The only script before the first paint finishes. It wires the controls and starts the
-// heavy parts (field, cards, koi) later. Keep it small.
+// heavy parts (cards, koi) later. Keep it small.
 import { decodeEmail } from "../lib/email.js";
 import { loadCounter } from "../lib/analytics.js";
 import { nextChoice, readChoice, seasonOf, pickLabel } from "../lib/seasonpick.js";
@@ -67,10 +67,41 @@ if (pick) {
     }
     root.dataset.season = seasonOf(choice, new Date());
     show(choice);
-    setMode(root.dataset.mode, false); // new palette: theme colour, field, cards
+    setMode(root.dataset.mode, false); // new palette: theme colour, floor, cards
     dispatchEvent(new Event("season")); // the koi pond
   });
 }
+
+// The first screen. Its height comes from the height of the window. It stays the same when
+// the address bar of a phone goes away, so the page below does not jump.
+const keepRows = () => {
+  root.style.removeProperty("--rows");
+  root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
+};
+keepRows();
+let wide = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === wide) return;
+  wide = innerWidth;
+  keepRows();
+});
+const floor = document.querySelector(".floor");
+if (floor && !matchMedia("(forced-colors: active)").matches)
+  requestAnimationFrame(() =>
+    import("./floor.js")
+      .then((m) =>
+        m.start(floor, {
+          reduced: () => reduced.matches,
+          note: document.querySelector("[data-feed-note]"),
+          button: document.querySelector("[data-feed]"),
+          place: document.querySelector(".hero"),
+        }),
+      )
+      .catch(() => {}),
+  );
+
+// With a scrollbar that takes width, its gutter stays when a dive locks the scroll.
+if (innerWidth > root.clientWidth) root.classList.add("bar");
 
 // Email links: the address exists only after this script joins it.
 for (const a of document.querySelectorAll("a[data-u]")) {
@@ -127,7 +158,9 @@ for (const a of document.querySelectorAll("a[data-resume]")) {
 // The first scroll, pointer move, touch or key (listened for from the start).
 const firstInput = new Promise((res) => {
   const evs = ["scroll", "pointermove", "pointerdown", "keydown", "touchstart", "wheel"];
-  const go = () => {
+  const go = (ev) => {
+    // After a layout, Chrome sends a pointer move for a mouse that did not move.
+    if (ev.type === "pointermove" && !ev.movementX && !ev.movementY) return;
     for (const e of evs) removeEventListener(e, go, true);
     res();
   };
@@ -155,10 +188,9 @@ const near = (el, fn, margin = "300px") => {
   io.observe(el);
 };
 
-// One cheap check, so a browser without WebGL never downloads the field or three.js.
-// A software rasterizer (SwiftShader, llvmpipe: no GPU, or the GPU is blocked) burns the
-// CPU on every frame. There the field draws one still frame and the cards keep their
-// static dot pictures.
+// One cheap check, so a browser without WebGL never downloads three.js. A software
+// rasterizer (SwiftShader, llvmpipe: no GPU, or the GPU is blocked) burns the CPU on every
+// frame. There the cards keep their static dot pictures.
 const detectGpu = () => {
   try {
     const c = document.createElement("canvas");
@@ -187,18 +219,20 @@ for (const s of document.querySelectorAll("[data-still] > *")) {
 }
 
 // The animals of the work section need only a 2D canvas, so they do not wait for the GPU check.
-after(() => near(document.querySelector(".wilds"), () => {
-  import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
-}, "400px"));
+// Before the first input they load only when a control is on the screen: the first load stays small.
+const wilds = document.querySelector(".wilds");
+const wake = () => import("./animals.js").then((m) => m.start(wilds, { reduced: reduced.matches })).catch(() => {});
+let awake;
+after(() => {
+  near(wilds?.querySelector(".ctl"), () => (awake ??= wake()), "0px");
+  firstInput.then(() => near(wilds, () => (awake ??= wake()), "400px"));
+});
 
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
   const gpu = detectGpu();
   root.dataset.gpu = gpu;
   if (gpu === "none") return koiLater();
-  const canvas = document.getElementById("field");
-  const still = reduced.matches || gpu === "soft";
-  if (canvas) import("./field.js").then((m) => m.start(canvas, { reduced: still })).catch(() => {});
   // Pass 9: on a software GPU the still worlds wait for the first input (a scroll, the
   // pointer, a key): compiling the world shader takes the software GPU about a second, and
   // a page that nobody uses yet must not pay for it. The dot pictures show until then.
@@ -226,7 +260,7 @@ function koiLater() {
         base: "/pond/koi",
         palette: "css",
         mode: root.dataset.mode,
-        // 3 px cells, as the field; 2 px on a phone, so the small pond keeps crisp stones.
+        // 3 px cells; 2 px on a phone, so the small pond keeps crisp stones.
         cell: innerWidth < 600 ? 2 : 3,
         rim: 0.075, // a thin stone rim (koi-grain default 0.15)
         season: root.dataset.season, // petals, a lily pad, leaves or an ice edge

@@ -1,0 +1,12 @@
+---
+// The food of the snake as pixels, one picture for each season (CSS shows the right one).
+import { FRUITS } from "../lib/floor.js";
+interface Props { class?: string }
+---
+<svg class={Astro.props.class} viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">
+  {Object.entries(FRUITS).map(([season, rows]) => (
+    <g data-fruit={season}>
+      {rows.flatMap((row, y) => [...row.matchAll(/([^.])\1*/g)].map((m) => <rect class={`px-${m[1]}`} x={m.index} y={y} width={m[0].length} height="1" />))}
+    </g>
+  ))}
+</svg>
