@@ -23,23 +23,37 @@ A Cloudflare Pages project with one Function (`server/guest/worker.js`) and one 
 | Table | Columns |
 |---|---|
 | `marks` | `id` (integer, increases), `v`, `art`, `name`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture) |
-| `spent` | `ticket`, `day` |
-| `seen` | `day`, `who`, `n`, `last` |
+| `totals` | `state`, `n` (the number of marks in this state) |
+| `spent` | `ticket` (the random id in the ticket), `day` (the day on which the ticket ends) |
+| `seen` | `day`, `who`, `n`, `last` (time of the last mark in ms) |
 | `salts` | `day`, `salt` |
+| `pace` | `slot` (a step of 10 minutes), `n` (the marks in this step) |
 
-No command and no code deletes a row of `marks`. A mark that must go away gets the state `hidden`.
+`server/guest/schema.sql` makes the tables. A day is always a UTC date. The triggers of `marks` keep `totals` correct, also when a command changes a state.
+
+No command and no code deletes a row of `marks`, and a trigger stops a `DELETE`. A mark that must go away gets the state `hidden`. For a mark that the automatic check held, `why` has the reasons: `name`, `picture`, `same`, `busy`.
 
 ### Privacy
 
-The store keeps the drawing, the name and the date. It keeps no email address, no IP address and no exact time. For the rate limit, `who` is a keyed hash of the IP address (of the /64 network for IPv6) with a random salt of the day. The first request of a new day deletes the salt and the rows of the days before, so nobody can compute the hash again.
+With a mark, the store keeps the drawing, the name and the date. It keeps no email address, no IP address and no exact time.
+
+For the rate limit, the store has some data for a short time. `who` is a keyed hash of the IP address (of the /64 network for IPv6) with a random salt of the day, and `last` is the time of the last mark from that network. No column connects them to a mark. The first request of a new day deletes the salt and the rows of the days before, so the store cannot compute the hash again. One limit: Cloudflare keeps the old states of a D1 database for 7 days on the free plan (Time Travel), so only after 7 more days nobody can get the salt back.
 
 ## API
 
 All answers are JSON. CORS permits only the origin of the site (and the local preview address in the preview environment). Errors have the form `{"error": "CODE"}`.
 
+These errors can come from each address:
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `BAD_ORIGIN` | The request comes from a different site. A `GET` with no `Origin` header is permitted, for the daily build. |
+| 404, 405 | `NOT_FOUND`, `BAD_METHOD` | The address or the method is wrong. |
+| 500 | `BROKEN` | The database does not answer. For the page, this is the same as no answer. |
+
 ### `GET /v1/marks?after=ID&limit=N`
 
-Gives the shown marks with an id above `after`, lowest id first. `limit` is 1 to 500 (default 200). With `newest=N` in place of `after`, it gives the N newest marks, newest first.
+Gives the shown marks with an id above `after`, lowest id first. `limit` is 1 to 500 (default 200). With `newest=N` in place of `after`, it gives the N newest marks (1 to 500), newest first. A number out of its limits gets `400 BAD_QUERY`. `total` is the number of all shown marks.
 
 ```json
 { "v": 1, "total": 1204, "marks": [[1204, "ART", "tony", "2026-12-24"]] }
@@ -55,13 +69,15 @@ The answer can be kept for 30 seconds.
 
 The page finds a number `nonce` for which the SHA-256 of `ticket + ":" + nonce` starts with `bits` zero bits. It does this while the visitor draws. A ticket is signed by the store, is valid from 2 seconds to 2 hours after its start, and works one time.
 
+`solve(ticket, bits, from, tries)` in `src/lib/pow.js` tries `tries` numbers and gives the nonce or `-1`. The page calls it again with `from + tries` in a new task, so it does not block.
+
 ### `POST /v1/marks`
 
 ```json
 { "v": 1, "art": "ART", "name": "tony", "ticket": "TEXT", "nonce": 48213 }
 ```
 
-The body has 400 bytes or less. Answer `201`:
+The body has 400 bytes or less. `nonce` is a whole number from 0. Answer `201`:
 
 ```json
 { "id": 1205, "day": "2026-12-24", "state": "shown" }
@@ -69,26 +85,27 @@ The body has 400 bytes or less. Answer `201`:
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `BAD_MARK` | The format is wrong. |
-| 403 | `BAD_ORIGIN` | The request comes from a different site. |
+| 400 | `BAD_MARK` | The format is wrong, or the body is too long. |
 | 409 | `BAD_TICKET` | The ticket is old, used or not signed, or the nonce is wrong. Get a new ticket and send again. |
 | 429 | `SLOW_DOWN` | More than 3 marks in one day from one network, or less than 10 seconds after the last one. |
 | 503 | `CLOSED` | More than 500 marks in one day. |
+
+`429` and `503` use up the ticket. For the next try, get a new one.
 
 ### The automatic check
 
 A mark becomes `shown` at once when all of these are true. If one is not true, it becomes `held`, and only a person can show it.
 
-- The name has no word from the list. The list is stored as hashes, and it is compared with each part of the name after a change of look-alike characters (`0` to `o`, `1` to `i`, `3` to `e`, `4` to `a`, `5` to `s`, `7` to `t`).
-- The same picture did not come more than 2 times in the last day.
+- The name has no word from the list. The list is stored as hashes, and it is compared with each part of the name, and with the parts together, after a change of look-alike characters (`0` to `o`, `1` and `l` to `i`, `3` to `e`, `4` to `a`, `5` to `s`, `7` to `t`, `8` to `b`, and no accents). A word that the owner writes with `*` in front is also found inside a longer part. `node scripts/guest-words.mjs FILE` makes the list.
+- It is the first or the second mark with this picture on this date and the date before. A picture that is moved, turned or mirrored is the same picture.
 - The picture is not on the list of blocked pictures (also moved, turned or mirrored).
-- Fewer than 40 marks came in the last hour.
+- Fewer than 40 marks came in the last hour (60 to 70 minutes, because the store counts in steps of 10 minutes).
 
 ## The page
 
 - The maker sees the mark at once in its real place, before the answer of the store. The page keeps the mark in `localStorage` (`guest`: id, art, name, day), so only that device knows that it is "yours".
 - If the store does not answer, the page keeps the mark and sends it at the next visit or when the network is back. It says so in a few words.
-- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (1,000 marks for each file, by id). They have the same form as the answer of `GET /v1/marks`. If the store does not answer during the build, the build takes the files of the live site.
+- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (by id: `000.json` has the ids 1 to 1,000, `001.json` has 1,001 to 2,000). They have the same form as the answer of `GET /v1/marks`. `latest.json` has the newest mark first, the other files have the lowest id first. An id that is not in its file is not shown. If the store does not answer during the build, the build takes the files of the live site.
 - The page loads `/guest/latest.json` when the guest book comes near the view, then asks the store for newer marks. It needs neither of them for its first look.
 
 ## Limits
@@ -99,7 +116,18 @@ A mark becomes `shown` at once when all of these are true. If one is not true, i
 | 1,000 | about 60 KB | 12 KB | The page draws at most the marks that are in view, 200 or fewer. |
 | 50,000 | about 3 MB in 50 files | 12 KB | The same. An older mark comes from its file by its id. |
 
-The free plan permits 100,000 requests in a day and 5 GB in the database. A mark needs about 120 bytes with its indexes, so 50,000 marks need about 6 MB.
+The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 130 bytes with its indexes, so 50,000 marks need about 6.5 MB.
+
+## Local server
+
+`node server/guest/dev.mjs` starts the same store on http://127.0.0.1:8788 with a database in memory. It needs no network. Pages on `127.0.0.1` and `localhost` can use it.
+
+| Option | Use |
+|---|---|
+| `--seed N` | Starts with N example marks, always the same ones. |
+| `--port P` | A different port. |
+| `--down` | The database is dead: each request gets `500 BROKEN`. |
+| `--loose` | Each request comes from a new network, so the limit of 3 marks does not stop a test. |
 
 ## Commands for the owner
 
