@@ -3,12 +3,12 @@
 import { Rng, decide, drawTrial, toPairs } from "../gate.js";
 import { STICKS } from "./layout.js";
 
-export const MOST = 6; // logs above the base; after that a new log takes the place of an old one
+export const MOST = 5; // logs above the base; after that a new log takes the place of an old one
 export function createDam(L, { seed = 5, built = 0 } = {}) {
   return { L, rng: new Rng(seed), t: 0, built, level: built, mode: "wait", u: 0, marks: [], shown: 0, result: null, log: { x: L.start, y: L.up, a: 0 }, thump: -9, cheer: -9, drops: [] };
 }
 export const levelUp = (d) => d.L.up - d.level * 2.6;
-export const topOf = (d) => d.L.up - 5 - d.level * 2.6;
+export const topOf = (d) => d.L.up - 5 - d.level * 3;
 
 /** Draw the held-out cases of one fix and decide it. Nothing moves here. */
 export function trial(d, fix) {
@@ -39,7 +39,6 @@ export function stepDam(d, dt) {
   for (const s of d.drops) { s.vy += 220 * dt; s.x += s.vx * dt; s.y += s.vy * dt; }
   d.drops = d.drops.filter((s) => s.y < s.end);
   const water = levelUp(d) + Math.sin(d.t * 2.6) * 0.8;
-  const mid = L.sticks[0] + (L.sticks[2] * STICKS) / 2;
   let event = null;
   if (d.mode === "wait") Object.assign(log, { x: L.start + Math.sin(d.t * 0.9) * 2, y: water, a: Math.sin(d.t * 1.7) * 0.04 });
   else if (d.mode === "float") {
@@ -96,6 +95,5 @@ export function stepDam(d, dt) {
     if (u === 1) Object.assign(d, { mode: "wait", u: 0, wet: false });
   }
   if (d.mode === "gone") log.y = L.h + 60;
-  d.mid = mid;
   return event;
 }

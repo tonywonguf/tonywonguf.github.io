@@ -22,7 +22,7 @@ function home(p, q) {
   const W = x1 - x0, H = floor - top;
   const [cx, cy, rx, ry, w] = LOBES[q.lobe];
   const a = q.a + p.s * w * q.w;
-  const wave = 1 + 0.13 * Math.sin(a * 3 + p.s * 0.5 + q.lobe) + 0.05 * Math.sin(q.p + p.s * 2);
+  const wave = 1 + 0.07 * Math.sin(a * 3 + p.s * 0.5 + q.lobe) + 0.05 * Math.sin(q.p + p.s * 2);
   const x = x0 + W * (cx + Math.sin(p.s * 0.21 + q.lobe * 2) * 0.03) + Math.cos(a) * q.d * rx * W * wave;
   const y = top + H * (cy + Math.sin(p.s * 0.3 + q.lobe) * 0.03) + Math.sin(a + 0.35 * Math.cos(a)) * q.d * ry * H * wave;
   return [x, y, -Math.sin(a) * w];

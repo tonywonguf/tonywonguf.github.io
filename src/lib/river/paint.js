@@ -5,51 +5,38 @@ import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
 import { RIVER, STICKS, bedAt, poolFloor } from "./layout.js";
 import { createPool, diving, inPool, plain, point } from "./pool.js";
-import { createDam, levelUp, topOf } from "./dam.js";
+import { createDam, levelUp } from "./dam.js";
 
 /** All that never moves: ground, stones, reeds, the branch and the rack of sticks. */
 export function ground(L) {
   const g = grid(L.w, L.h);
   const r = rng(23);
   const [l0, l1] = L.lip, wide = L.dir > 0;
-  // Earth from a top line down; it goes out in a dither.
-  const earth = (x0, x1, top, deep, fade) => {
-    for (let x = x0; x < x1; x++) {
-      const y0 = Math.round(top(x));
-      for (let y = y0; y < Math.min(L.h, y0 + deep + fade); y++) {
-        const d = y - y0, th = threshold(x, y);
-        if (d > deep && (d - deep) / fade > th) continue;
-        put(g, x, y, d < 1 ? T.g5 : d < 3 ? T.g4 : 1 - d / 26 > th ? T.g3 : 1.5 - d / 40 > th ? T.g2 : T.g1);
-      }
+  const bed = (x) => bedAt(L, x);
+  // The top of the ground in each column, and the place where it goes out in a dither.
+  const { pool: { top }, river: [, r1], down, last, fall: [f0, f1] } = L;
+  const solid = wide
+    ? (x, y) => (x < l0 ? y >= poolFloor(L, x) : x < l1 ? y >= top + 2 : x < r1 + 1 && (y >= bed(x) || (x > r1 - 9 && y >= down + 5)))
+    : (x, y) => (x >= f1 ? y >= top - 6 + Math.sin(x) * 0.7
+      : y < 250 ? x < f0 && y >= (x < l0 ? poolFloor(L, x) : top + 2)
+      : x >= last[1] - 1 ? y >= bed(x) || (x < last[1] + 8 && y >= down + 5) : x < last[0] && y >= down - 6 + Math.sin(x / 3));
+  const gone = wide ? (x, y) => (y - 190) / 18 : (x, y) => (x < f0 && y < 250 ? (y - 197) / 15 : (y - 410) / 24);
+  // How far each cell of the ground is from the air: the edge is lit, the inside is dark.
+  const D = new Uint8Array(L.w * L.h);
+  const far = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? 90 : D[y * L.w + x]);
+  for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (solid(x, y)) D[y * L.w + x] = Math.min(90, far(x - 1, y) + 1, far(x, y - 1) + 1);
+  for (let y = L.h - 1; y >= 0; y--) for (let x = L.w - 1; x >= 0; x--) if (D[y * L.w + x]) D[y * L.w + x] = Math.min(far(x, y), far(x + 1, y) + 1, far(x, y + 1) + 1);
+  for (let y = 0; y < L.h; y++)
+    for (let x = 0; x < L.w; x++) {
+      const d = far(x, y), th = threshold(x, y);
+      if (d && gone(x, y) <= th) put(g, x, y, d < 2 ? T.g5 : d < 4 ? T.g4 : 1 - d / 22 > th ? T.g3 : 1.4 - d / 36 > th ? T.g2 : T.g1);
     }
-  };
-  const stones = (x0, x1, top, n, deep) => {
-    for (let i = 0; i < n; i++) {
-      const x = x0 + r() * (x1 - x0), y = top(x) + 6 + r() * deep, w = 2 + r() * 4;
-      const s = grid(16, 10);
-      limb(s, 5, 5, 1.4 + r(), 5 + w, 5, 1.4 + r(), [T.g2, T.g3, T.g4]);
-      if (at(g, x, y) && at(g, x + w + 4, y + 3)) stamp(g, outline(s, T.g1), x - 4, y - 5);
-    }
-  };
-  if (wide) {
-    const bed = (x) => bedAt(L, x);
-    earth(0, l0, (x) => poolFloor(L, x), 9, 20);
-    earth(l0, l1, (x) => L.pool.top + 2 + ((x * 7) % 3 ? 0 : 1), 110, 34);
-    earth(l1, L.river[1], bed, 12, 22);
-    // The cliff at the last fall.
-    earth(L.river[1] - 9, L.river[1] + 1, () => L.down + 5, 20, 40);
-    stones(0, l0, (x) => poolFloor(L, x), 26, 12);
-    stones(l1, 400, bed, 16, 10);
-  } else {
-    const bed = (x) => bedAt(L, x);
-    earth(0, l0, (x) => poolFloor(L, x), 4, 16);
-    earth(l0, l1, () => L.pool.top + 2, 118, 26);
-    earth(L.fall[1], L.w, (x) => L.pool.top - 6 + Math.sin(x) * 0.7, 260, 50);
-    earth(L.river[0], L.w, bed, 6, 22);
-    earth(L.last[1] - 1, L.last[1] + 8, () => L.down + 5, 30, 34);
-    earth(0, L.last[0], (x) => L.down - 6 + Math.sin(x / 3), 40, 40);
-    stones(0, l0, (x) => poolFloor(L, x), 16, 8);
-    stones(40, L.w, bed, 12, 6);
+  for (let i = 0; i < (wide ? 60 : 46); i++) {
+    const x = Math.round(r() * L.w), y = Math.round((wide ? 90 : 100) + r() * (L.h - 110)), w = 2 + r() * 4;
+    if (far(x, y) < 7 || far(x, y) > 40 || gone(x, y) > 0.1 || far(x + 9, y) < 7) continue;
+    const s = grid(16, 10);
+    limb(s, 5, 5, 1.4 + r(), 5 + w, 5, 1.4 + r(), [T.g2, T.g3, T.g4]);
+    stamp(g, outline(s, T.g1), x - 4, y - 5);
   }
   const s = (x, y, t) => { if (!at(g, x, y)) put(g, x, y, t); };
   // Weeds on the floor of the pool and in the lower river.
@@ -72,13 +59,13 @@ export function ground(L) {
   const [sx, sy, pitch] = L.sticks, x1 = sx + pitch * (STICKS - 1);
   const [a, z] = [Math.min(sx, x1) - 4, Math.max(sx, x1) + 5];
   const k = grid(L.w, L.h);
-  for (const x of [a + 1, z - 3]) rect(k, x, sy - 3, 2, L.up + 14 - sy, T.g3);
+  for (const x of [a + 1, z - 3]) for (let y = sy - 3; y < bed(x) && !(Math.abs(x - L.dam) < 18 && y > L.up); y++) rect(k, x, y, 2, 1, T.g3);
   rect(k, a, sy, z - a, 2, T.g4);
   outline(k);
   stamp(g, k, 0, 0);
   if (!wide) grass(g, () => L.pool.top - 7, L.fall[1], L.w, 3);
   if (L.fade) {
-    const half = 208;
+    const half = 214;
     dither(g, 0, 0, L.w, L.h, 0, (x) => (Math.abs(x - L.w / 2) - half) / L.fade);
   }
   return g;
@@ -95,7 +82,7 @@ export function createRiver(kind, built = 0) {
 
 const clear = (g, x, y, t) => { if (x >= 0 && y >= 0 && x < g.w && y < g.h && !g.a[y * g.w + x]) g.a[y * g.w + x] = t; };
 function water(g, L, x0, x1, top, floor, t, wave) {
-  const edge = (x) => (L.fade ? (Math.abs(x - L.w / 2) - 208) / L.fade : 0);
+  const edge = (x) => (L.fade ? (Math.abs(x - L.w / 2) - 214) / L.fade : 0);
   for (let x = x0; x < x1; x++) {
     const y0 = Math.round(top + wave(x)), y1 = Math.min(g.h, floor(x) + 1), e = edge(x);
     for (let y = y0; y < y1; y++) {
@@ -112,9 +99,9 @@ function water(g, L, x0, x1, top, floor, t, wave) {
 /** Falling water: streaks that go down. */
 function fall(g, [a, b], y0, y1, t, end = false) {
   for (let x = a; x < b; x++) {
-    const k = ((x * 37) % 23) / 23, v = 95 + k * 40;
+    const k = ((x * x * 7 + x * 37) % 23) / 23;
     for (let y = Math.round(y0 + (x === a || x === b - 1 ? 1 : 0)); y < y1; y++) {
-      const u = (((y - t * v) / 34 + k * 7) % 1 + 1) % 1;
+      const u = (((y - t * 115) / 34 + k * 7) % 1 + 1) % 1;
       const th = threshold(x, y);
       if (end && (y - y0) / (y1 - y0) > 0.35 + th * 0.65) continue;
       put(g, x, y, u < 0.12 ? T.light : u < 0.3 ? T.g5 : u < 0.62 ? T.g4 : T.g3);
@@ -141,29 +128,36 @@ function logAt(g, x, y, a, { L = 15, wood = [T.g3, T.g5, T.paper], end = T.light
   stamp(g, s, x - 22, y - 22);
 }
 
-function paintDam(g, d) {
-  const { L } = d;
-  const y0 = bedAt(L, L.dam) + 1, base = L.up - 3;
-  const s = grid(L.w, L.h);
-  const r = rng(9);
-  // Branches that stick out, then rows of logs up to the crest.
-  for (let i = 0; i < 26; i++) {
-    const y = base + 4 + r() * (y0 - base - 6), side = r() > 0.5 ? 1 : -1, w = 12 + (y - base) * 0.42;
-    line(s, L.dam + side * w * 0.6, y, L.dam + side * (w + 6 + r() * 5), y - 3 - r() * 7, i % 3 ? T.g3 : T.g4);
+// The base of the dam: old logs and branches in a heap, each with its own outline.
+function heap(L) {
+  const s = grid(L.w, L.h), r = rng(L.w);
+  const y0 = bedAt(L, L.dam), base = L.up - 2;
+  const half = (y) => 11 + (y - base) * 0.36;
+  const piece = (x, y, a, len, rad, ramp, end) => {
+    const c = Math.cos(a) * len, q = Math.sin(a) * len;
+    limb(s, x - c, y - q, rad + 1, x + c, y + q, rad + 1, [T.ink]);
+    limb(s, x - c, y - q, rad, x + c, y + q, rad, ramp, 0.7);
+    if (end) { limb(s, x + c, y + q, rad - 0.4, x + c, y + q, rad - 0.4, [T.g5]); put(s, x + c, y + q, T.g2); }
+  };
+  for (let i = 0; i < 30; i++) {
+    const y = base + 6 + r() * (y0 - base - 4), side = i % 2 ? 1 : -1;
+    piece(L.dam + side * half(y) * 0.8, y, side * -(0.35 + r() * 0.7), 6 + r() * 5, 0.5, [i % 3 ? T.g3 : T.g4]);
   }
-  const rows = Math.ceil((y0 - base) / 5);
-  for (let k = 0; k <= rows; k++) {
-    const y = y0 - k * 5, w = 12 + (y - base) * 0.42, off = (k % 2) * 5;
-    limb(s, L.dam - w, y, 3, L.dam + w, y, 3, [T.g1, T.g2, T.g3], 0.8);
-    for (let x = L.dam - w + 4 + off; x < L.dam + w - 2; x += 12) {
-      limb(s, x, y, 2.6, x, y, 2.6, [T.g4]);
-      put(s, x, y, T.g2);
+  for (let y = y0 - 1; y >= base; y -= 3.4) {
+    const w = half(y), n = w > 17 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const x = L.dam + (n === 2 ? (k ? 0.48 : -0.48) * w : 0) + (r() - 0.5) * 5;
+      const ramp = r() > 0.4 ? [T.g1, T.g2, T.g3] : [T.g2, T.g3, T.g4];
+      piece(x, y + (r() - 0.5) * 2, (r() - 0.5) * 0.34 + (r() > 0.5 ? Math.PI : 0), n === 2 ? w * 0.52 : w * 0.9, 2.1 + r() * 0.7, ramp, r() > 0.25);
     }
   }
-  outline(s);
-  stamp(g, s, 0, 0);
+  return s;
+}
+function paintDam(g, d) {
+  const { L } = d;
+  stamp(g, (d.base ??= heap(L)), 0, 0);
   // The logs that passed: they are light, so each one shows.
-  for (let i = 0; i < d.built; i++) logAt(g, L.dam + (i % 2 ? 2 : -2), L.up - 5 - i * 2.6 - 0.5, i % 2 ? Math.PI : 0, { L: 14 - i * 0.5, wood: [T.shade, T.body, T.light], end: T.paper });
+  for (let i = 0; i < d.built; i++) logAt(g, L.dam + (i % 2 ? 2 : -2), L.up - 5 - i * 3, i % 2 ? Math.PI : 0, { L: 14 - i * 0.5, wood: [T.shade, T.body, T.light], end: T.paper });
 }
 
 function paintBeaver(g, d) {
@@ -180,7 +174,7 @@ function paintBeaver(g, d) {
   outline(s);
   // It looks up the river, at the log that comes.
   const flip = L.dir > 0;
-  const crest = topOf({ L, level: d.level }) - (d.built ? 2.5 : 0);
+  const crest = L.up - 5 - d.level * 3;
   stamp(g, s, L.dam - (flip ? 24 : 28), crest - 33, { flip });
 }
 

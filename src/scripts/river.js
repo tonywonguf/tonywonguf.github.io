@@ -59,7 +59,7 @@ export function start(root, { reduced = false } = {}) {
       // A browser clock has steps of up to 1 ms, so the same search runs for 3 ms and the time is shared.
       const t0 = performance.now();
       let runs = 0, t = 0;
-      do { for (let i = 0; i < 10; i++) ix.nearest(x, y, CATCH); runs += 10; t = performance.now() - t0; } while (t < 3);
+      do { ix.nearest(x, y, CATCH); runs++; t = performance.now() - t0; } while (t < 3);
       setText(found, `${FISH.toLocaleString("en-US")} compared in ${(t / runs).toFixed(3)} ms`);
     }
     ix.free();
@@ -67,7 +67,6 @@ export function start(root, { reduced = false } = {}) {
   };
   const dive = (x, y) => {
     [x, y] = inPool(v.L, x, y);
-    // Fish that are in the air come back first in the count, so no fish is left out.
     const hits = search(x, y, true);
     if (reduced) { jump(v.pool, x, y, hits); draw(); }
     else strike(v.pool, x, y, hits);
@@ -99,14 +98,14 @@ export function start(root, { reduced = false } = {}) {
   const speak = () => {
     const { better, worse, p, pass } = v.dam.result;
     const small = document.createElement("small");
-    small.textContent = " simulated";
-    const chance = p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(3)}`;
-    verdict.replaceChildren(`${better} better, ${worse} worse, ${chance}. `, pass ? "In." : better > worse ? "Just luck." : "Out.", small);
+    small.textContent = `, ${p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`}, simulated`;
+    const word = document.createElement("b");
+    word.textContent = pass ? "Proof! " : better > worse ? "Luck. " : "No. ";
+    verdict.replaceChildren(word, `${better} better, ${worse} worse`, small);
   };
   const go = () => {
     if (!send(v.dam, fixes[n % fixes.length])) { pending = true; return; }
     pending = false;
-    verdict.replaceChildren();
     if (!reduced) return;
     settle(v.dam);
     speak();
