@@ -1,0 +1,512 @@
+/* The animal scenes of the work section. One cell is 3 px on a desktop and 2 px on a phone.
+   The tones of the pictures come from the season tokens, so each palette has its own set. */
+:root {
+  --pw-tint: color-mix(in srgb, var(--content), var(--accent));
+  --pw-ink: color-mix(in srgb, var(--surface) 55%, black);
+  --pw-deep: color-mix(in srgb, var(--accent) 32%, var(--surface));
+  --pw-shade: color-mix(in srgb, var(--accent) 60%, var(--surface));
+  --pw-body: var(--accent);
+  --pw-light: var(--content);
+  --pw-mark: var(--signal);
+  --pw-g1: color-mix(in srgb, var(--pw-tint) 7%, var(--surface));
+  --pw-g2: color-mix(in srgb, var(--pw-tint) 13%, var(--surface));
+  --pw-g3: color-mix(in srgb, var(--pw-tint) 22%, var(--surface));
+  --pw-g4: color-mix(in srgb, var(--pw-tint) 36%, var(--surface));
+  --pw-g5: color-mix(in srgb, var(--pw-tint) 55%, var(--surface));
+  --pw-paper: color-mix(in srgb, var(--content) 86%, var(--surface));
+}
+[data-mode="light"] {
+  --pw-ink: var(--content);
+  --pw-deep: color-mix(in srgb, var(--accent) 62%, var(--content));
+  --pw-shade: var(--accent);
+  --pw-body: color-mix(in srgb, var(--accent) 58%, var(--surface));
+  --pw-light: color-mix(in srgb, var(--surface) 35%, white);
+  --pw-g2: color-mix(in srgb, var(--pw-tint) 14%, var(--surface));
+  --pw-g3: color-mix(in srgb, var(--pw-tint) 25%, var(--surface));
+  --pw-g4: color-mix(in srgb, var(--pw-tint) 42%, var(--surface));
+  --pw-g5: color-mix(in srgb, var(--pw-tint) 62%, var(--surface));
+  --pw-paper: color-mix(in srgb, var(--surface) 50%, white);
+}
+
+.wilds {
+  /* The scenes reach past the text column to the edges of the page. */
+  margin-inline: calc(50% - 50vw);
+  margin-top: var(--space-3);
+  overflow-x: clip;
+}
+.wild {
+  --c: 2px;
+  --h: var(--hn);
+  position: relative;
+}
+.wild + .wild {
+  margin-top: var(--space-5);
+}
+.wild-scene {
+  position: relative;
+  height: calc(var(--h) * var(--c));
+}
+.wild-scene canvas,
+.still {
+  --w: 216;
+  position: absolute;
+  top: 0;
+  left: round(calc(50% - var(--w) * var(--c) / 2), 1px);
+  width: calc(var(--w) * var(--c));
+  height: calc(var(--h) * var(--c));
+  max-width: none;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+.wild canvas {
+  touch-action: pan-y;
+}
+.still-wide,
+.moving .still {
+  display: none;
+}
+.at {
+  --x: var(--xn);
+  --y: var(--yn);
+  position: absolute;
+  left: calc(50% + var(--x) * var(--c));
+  top: calc(var(--y) * var(--c));
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wild [hidden] {
+  display: none;
+}
+
+/* Name, one line, one control. */
+.wild-side {
+  position: relative;
+  z-index: 1;
+}
+.wild-text h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wild-name {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--step-2);
+  letter-spacing: -0.02em;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  transition: text-decoration-color 160ms var(--ease-out);
+}
+.wild-name:hover {
+  text-decoration-color: var(--accent);
+}
+.wild-gh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2.75rem;
+  color: var(--muted);
+  font-size: var(--step--1);
+  font-weight: 400;
+  text-decoration: none;
+}
+.wild-gh:hover {
+  color: var(--content);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.wild-text p {
+  color: var(--muted);
+}
+.ctl {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.ctl :is(textarea, input) {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--pw-g4);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--content);
+  font: inherit;
+  line-height: 1.3;
+  resize: none;
+  caret-color: var(--accent);
+}
+.ctl :is(textarea, input)::placeholder {
+  color: var(--muted);
+}
+.ctl :is(textarea, input):focus-visible {
+  outline-offset: 0;
+  border-radius: 0;
+}
+/* A key of an old keyboard: one cell of depth, stepped corners. */
+.key {
+  --p: 3px;
+  position: relative;
+  flex: none;
+  min-height: 3rem;
+  padding: 0 1.1rem var(--p);
+  border: 0;
+  background: linear-gradient(var(--accent), var(--accent)) top / 100% calc(100% - var(--p)) no-repeat var(--pw-deep);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  clip-path: polygon(0 var(--p), var(--p) var(--p), var(--p) 0, calc(100% - var(--p)) 0, calc(100% - var(--p)) var(--p), 100% var(--p), 100% calc(100% - var(--p)), calc(100% - var(--p)) calc(100% - var(--p)), calc(100% - var(--p)) 100%, var(--p) 100%, var(--p) calc(100% - var(--p)), 0 calc(100% - var(--p)));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-mode="light"] .key {
+  background-color: var(--content);
+}
+.key:active,
+.key.down {
+  padding: var(--p) 1.1rem 0;
+  background-position: bottom;
+  background-color: transparent;
+}
+/* The clip would cut an outline, so the focus ring is inside. */
+.key:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: -8px;
+}
+
+/* Kumodesu */
+.picks li {
+  width: max-content;
+  max-width: calc(60 * var(--c));
+  transform: translateX(-50%);
+  font-weight: 700;
+  font-size: var(--step--1);
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+.picks li.maybe {
+  color: var(--muted);
+  font-weight: 400;
+}
+.js .moving .picks li {
+  animation: land 200ms var(--ease-out);
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+.none {
+  width: max-content;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.tip {
+  position: absolute;
+  padding: 0.15rem 0.5rem;
+  background: var(--content);
+  color: var(--surface);
+  font-size: var(--step--1);
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+
+/* Murmel */
+.bub {
+  --p: var(--c);
+  width: max-content;
+  /* On a narrow phone the outer bubbles stay inside the screen. */
+  max-width: min(calc(60 * var(--c)), calc(100vw - 130 * var(--c)));
+  padding: 0.5rem;
+  transform: translate(-50%, -100%);
+  background: var(--raised);
+  box-shadow: 0 0 0 var(--p) var(--pw-g4);
+  color: var(--content);
+  font-size: var(--step--1);
+  line-height: 1.25;
+  text-align: center;
+}
+/* The tail: three steps of one cell. */
+.bub::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3 * var(--c));
+  top: 100%;
+  width: calc(6 * var(--c));
+  height: calc(4 * var(--c));
+  background: var(--pw-g4);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 83% 50%, 83% 75%, 66% 75%, 66% 100%, 34% 100%, 34% 75%, 17% 75%, 17% 50%, 0 50%);
+}
+.bub p {
+  text-wrap: balance;
+}
+.bub.quiet p {
+  color: var(--muted);
+}
+.bub.asks {
+  box-shadow: 0 0 0 var(--p) var(--signal);
+}
+.bub.asks::after {
+  background: var(--signal);
+}
+.js .moving .bub.pop {
+  animation: pop 180ms var(--ease-out);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 8px)) scale(0.96);
+  }
+}
+.acts {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.acts button {
+  flex: 1;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: var(--content);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.acts button + button {
+  background: var(--pw-g3);
+  color: var(--content);
+}
+.acts button:active {
+  transform: translateY(2px);
+}
+.job {
+  width: calc(60 * var(--c));
+  transform: translateX(-50%);
+  font-size: var(--step--1);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+.ticks {
+  display: grid;
+  gap: var(--c);
+}
+.ticks i {
+  display: block;
+  width: calc(5 * var(--c));
+  height: calc(5 * var(--c));
+  box-shadow: inset 0 0 0 var(--c) var(--pw-g5);
+}
+.ticks i.on {
+  background: var(--pw-body);
+  box-shadow: inset 0 0 0 var(--c) var(--pw-light);
+}
+
+/* saola: the text on the glass of the old screen. */
+.glass {
+  --x: -49;
+  --y: 12;
+  --w: 140;
+  --hh: 98;
+  position: absolute;
+  left: calc(50% + var(--x) * var(--c));
+  top: calc(var(--y) * var(--c));
+  width: calc(var(--w) * var(--c));
+  height: calc(var(--hh) * var(--c));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  overflow: hidden;
+}
+.heard {
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.35;
+}
+.heard del {
+  text-decoration-thickness: 1px;
+}
+.heard ins {
+  color: var(--content);
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.typed {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.typed .caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.1em;
+  vertical-align: -0.14em;
+  background: var(--accent);
+}
+.rec {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 69.99rem) {
+  /* On a phone the hand is below the scene, so the key to hold is there too. */
+  .wild-saola {
+    display: flex;
+    flex-direction: column;
+  }
+  .wild-saola .wild-side {
+    display: contents;
+  }
+  .wild-saola .wild-text {
+    padding-inline: var(--gutter);
+    margin-bottom: var(--space-2);
+  }
+  .wild-saola .ctl {
+    order: 2;
+    margin: var(--space-1) var(--gutter) 0;
+  }
+  .key-talk {
+    flex: 1;
+    min-height: 3.75rem;
+  }
+}
+@media (min-width: 37.5rem) {
+  .wild {
+    --c: 3px;
+  }
+}
+@media (min-width: 37.5rem) and (max-width: 69.99rem) {
+  .wild-side {
+    max-width: 45rem;
+  }
+  .wild-saola .wild-text,
+  .wild-saola .ctl {
+    width: min(100%, 45rem);
+    margin-inline: auto;
+  }
+  .wild-saola .ctl {
+    padding-inline: var(--gutter);
+  }
+}
+@media (min-width: 70rem) {
+  .wild {
+    --h: var(--hw);
+  }
+  .still-wide {
+    display: block;
+    --w: 460;
+  }
+  .still-narrow {
+    display: none;
+  }
+  .wild-scene canvas {
+    --w: 460;
+  }
+  .at {
+    --x: var(--xw);
+    --y: var(--yw);
+  }
+  /* The text stands in the scene, at the left edge of the page text. */
+  .wild-side {
+    position: absolute;
+    inset: 0 0 auto;
+    margin-inline: auto;
+    pointer-events: none;
+  }
+  .wild-side > * {
+    pointer-events: auto;
+    /* The column ends where the first thread of the web begins. */
+    width: calc(min(50vw, var(--wrap) / 2 + var(--gutter)) - var(--gutter) - 62 * var(--c));
+  }
+  .wild-text h3 {
+    justify-content: flex-start;
+    gap: var(--space-3);
+  }
+  .wild-name {
+    font-size: var(--step-3);
+  }
+  .wild-kumodesu .wild-side {
+    top: calc(52 * var(--c));
+  }
+  .wild-kumodesu .ctl {
+    margin-top: var(--space-3);
+  }
+  .wild-murmel .wild-side {
+    top: calc(14 * var(--c));
+  }
+  .wild-saola .wild-side {
+    top: calc(58 * var(--c));
+  }
+  .wild-saola .wild-side > * {
+    width: 21rem;
+  }
+  .key-talk {
+    min-height: 4.5rem;
+    padding-inline: 2.2rem;
+    font-size: var(--step-1);
+  }
+  .picks li {
+    font-size: var(--step-0);
+  }
+  .bub {
+    max-width: calc(78 * var(--c));
+    padding: 0.7rem 0.8rem;
+    font-size: var(--step-0);
+  }
+  .job {
+    width: calc(90 * var(--c));
+    font-size: var(--step-0);
+  }
+  .glass {
+    --x: 28;
+    --y: 22;
+    --w: 162;
+    --hh: 92;
+    gap: 0.8rem;
+    padding: 1.1rem 1.3rem;
+  }
+  .heard {
+    font-size: var(--step-0);
+  }
+  .typed {
+    font-size: var(--step-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js .moving .picks li,
+  .js .moving .bub.pop {
+    animation: none;
+  }
+}

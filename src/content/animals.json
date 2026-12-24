@@ -1,0 +1,38 @@
+{
+  "_doc": "Text and start data of the three animal scenes in the work section. The tasks are examples. The prompts are checked against public/work/skills.json.",
+  "kumodesu": {
+    "line": "A small spider that finds the right skill for each prompt.",
+    "button": "Try one",
+    "prompts": [
+      "merge these three PDF files into one",
+      "why is this spreadsheet formula wrong",
+      "design a landing page for a bakery and make it feel warm",
+      "hello",
+      "the animations feel slow, can you review them",
+      "turn this workflow into a skill",
+      "make a powerpoint about running local models, eight slides"
+    ]
+  },
+  "murmel": {
+    "line": "A task board that many coding agents share. Only you accept work.",
+    "button": "Drop it",
+    "agents": ["one", "two", "three"],
+    "startMs": 3600,
+    "tasks": [
+      { "title": "rename the config file", "parts": 2, "ask": "Keep the old name working?" },
+      { "title": "fix the flaky test", "parts": 3 },
+      { "title": "tidy the README", "parts": 1 }
+    ],
+    "more": [
+      { "title": "speed up the search", "parts": 3 },
+      { "title": "delete the old logs", "parts": 2, "ask": "Really delete them?" },
+      { "title": "write the release notes", "parts": 3 },
+      { "title": "add a dark mode", "parts": 2, "ask": "Dark by default?" },
+      { "title": "update the packages", "parts": 2 }
+    ]
+  },
+  "saola": {
+    "line": "Hold a key, talk, and clean text is typed for you.",
+    "button": "Hold to talk"
+  }
+}

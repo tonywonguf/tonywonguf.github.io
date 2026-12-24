@@ -178,6 +178,11 @@ const detectGpu = () => {
 // Page count: after the first paint, so it never adds to LCP or TBT.
 after(() => loadCounter());
 
+// The animals of the work section need only a 2D canvas, so they do not wait for the GPU check.
+after(() => near(document.querySelector(".wilds"), () => {
+  import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
+}, "400px"));
+
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
   const gpu = detectGpu();

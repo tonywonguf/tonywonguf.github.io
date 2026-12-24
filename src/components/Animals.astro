@@ -1,0 +1,96 @@
+---
+// The three projects as animals that do the work: a spider, marmots and a saola. The HTML holds
+// the first state of each scene (picture and text); src/scripts/animals.js makes it move.
+import { readFileSync } from "node:fs";
+import Icon from "./Icon.astro";
+import data from "../content/animals.json";
+import demo from "../content/work-demo.json";
+import { buildIndex, route } from "../lib/router.js";
+import { RULES, applyRules, parseRules } from "../lib/phrases.js";
+import { LAYOUT } from "../lib/animals/web.js";
+import { HILL, bubbles, working } from "../lib/animals/hill.js";
+import { DESK } from "../lib/animals/desk.js";
+import { startBoard, startHill } from "../lib/animals/stills.js";
+import "../styles/animals.css";
+
+interface Props { items: any[] }
+const { items } = Astro.props;
+const ix = buildIndex(JSON.parse(readFileSync("public/work/skills.json", "utf8")));
+const picks = route(ix, data.kumodesu.prompts[0]).sure;
+const board = startBoard();
+const hill = startHill("narrow", board);
+const bub = bubbles(hill, board);
+const first = demo.dictations[0];
+const heard = applyRules(first.heard, parseRules(RULES)).parts;
+const L: any = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
+const size = (id: string) => `--hw:${L[id].wide.h};--hn:${L[id].narrow.h}`;
+// A place in cells for each layout: x from the middle of the scene, y from its top.
+const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
+---
+<div class="wilds">
+  {items.map((w: any) => {
+    const t = (data as any)[w.id];
+    return (
+      <article class={`wild wild-${w.id}`} data-wild={w.id} style={size(w.id)}>
+        <div class="wild-side wrap">
+          <div class="wild-text">
+            <h3>
+              <button type="button" class="wild-name" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog">{w.title}</button>
+              <a class="wild-gh" href={w.repo} aria-label={`${w.title} on GitHub`}><Icon name="github" />GitHub</a>
+            </h3>
+            <p>{t.line}</p>
+          </div>
+          {w.id === "kumodesu" && (
+            <form class="ctl" data-ask>
+              <textarea rows="2" maxlength="160" aria-label="A prompt for the spider" placeholder="type a prompt" autocomplete="off" spellcheck="false" enterkeyhint="go">{data.kumodesu.prompts[0]}</textarea>
+              <button type="button" class="key" data-next>{t.button}</button>
+            </form>
+          )}
+          {w.id === "murmel" && (
+            <form class="ctl" data-drop>
+              <input type="text" maxlength="48" aria-label="A task for the marmots" value={data.murmel.more[0].title} autocomplete="off" enterkeyhint="go" />
+              <button type="submit" class="key">{t.button}</button>
+            </form>
+          )}
+          {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
+        </div>
+        <div class="wild-scene">
+          {["wide", "narrow"].map((kind) => (
+            <svg class={`still still-${kind}`} viewBox={`0 0 ${L[w.id][kind].w} ${L[w.id][kind].h}`} aria-hidden="true"><use href={`/work/${w.id}-${kind}.svg#s`} /></svg>
+          ))}
+          {w.id === "kumodesu" && (<>
+            <ul class="picks" role="list" aria-label="Picked skills" data-picks>
+              {picks.map((p: any) => <li class="at" style={at(306, 197, 108, 182)}>{p.name}</li>)}
+            </ul>
+            <p class="none at" style={at(306, 192, 108, 176)} data-none hidden>nothing fits, so it stays put</p>
+            <span class="tip" data-tip aria-hidden="true" hidden></span>
+          </>)}
+          {w.id === "murmel" && HILL.wide.xs.map((x, i) => {
+            const b: any = bub[i];
+            const job: any = working(hill, board, i);
+            const nx = HILL.narrow.xs[i];
+            return (<>
+              <div class="bub at" data-bub={i} style={at(x, Math.round(HILL.wide.top(x)) - 37, nx, Math.round(HILL.narrow.top(nx)) - 36)} hidden={!b}>
+                {b && <p>{b.ask ?? b.title}</p>}
+                {b?.ask && <span class="acts"><button type="button">Yes</button><button type="button">No</button></span>}
+                {b?.review && <span class="acts"><button type="button">Accept</button></span>}
+              </div>
+              <div class="job at" data-job={i} style={at(x, Math.round(HILL.wide.top(x)) + 81, nx, Math.round(HILL.narrow.top(nx)) + 69)}><p>{job && !job.ask ? job.title : ""}</p></div>
+              <span class="ticks at" data-ticks={i} role="img" aria-label={job && !job.ask ? `${job.done} of ${job.parts} criteria done` : ""} style={at(x + 26, Math.round(HILL.wide.top(x)) + 52, nx + 20, Math.round(HILL.narrow.top(nx)) + 43)}>
+                {job && !job.ask && Array.from({ length: job.parts }, (_, k) => <i class={k < job.done ? "on" : undefined} />)}
+              </span>
+            </>);
+          })}
+          {w.id === "saola" && (
+            <div class="glass" data-glass>
+              <p class="heard" data-heard>{heard.map((p: any, i: number) => <>{i > 0 && " "}{p.fixed ? <><del>{p.heard}</del> <ins>{p.text}</ins></> : <span>{p.text}</span>}</>)}</p>
+              <p class="typed" data-typed>{first.clean}</p>
+              <p class="rec" data-rec>recorded, {first.ms} ms</p>
+            </div>
+          )}
+          <p class="sr" aria-live="polite" data-say></p>
+        </div>
+      </article>
+    );
+  })}
+</div>
