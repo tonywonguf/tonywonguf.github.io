@@ -9,7 +9,8 @@ const wide = matchMedia("(min-width: 76rem)");
 export function start(root, { reduced = false } = {}) {
   const $ = (sel) => root.querySelector(sel);
   const box = $("[data-scene]"), count = $("[data-count]"), line = $("[data-line]");
-  const [one, run, again] = ["one", "run", "again"].map((k) => $(`[data-${k}]`));
+  const keys = ["one", "run", "again"].map((k) => $(`[data-${k}]`));
+  const [one, run, again] = keys;
   const things = [...root.querySelectorAll("[data-fact]")];
   let s, g, canvas, ctx, img, px, lut, shown = -1, was = "", odd = false, on = false, raf = 0, last = 0;
 
@@ -21,6 +22,7 @@ export function start(root, { reduced = false } = {}) {
     }));
   }
   function draw() {
+    s.light = document.documentElement.dataset.mode === "light";
     paintPapers(s, g);
     for (let i = 0; i < g.a.length; i++) px[i] = lut[g.a[i]];
     ctx.putImageData(img, 0, 0);
@@ -52,10 +54,8 @@ export function start(root, { reduced = false } = {}) {
   };
   const show = (key, yes) => {
     if (key.hidden !== yes) return;
-    const had = key === document.activeElement;
     key.hidden = !yes;
     key.classList.toggle("new", yes);
-    return had;
   };
   /** The count, the line below it and the keys follow the papers. */
   function words() {
@@ -69,13 +69,13 @@ export function start(root, { reduced = false } = {}) {
     if (state === "end") say(data.done);
     else if (state === "run" || state === "start") say("");
     else say(`${TOTAL - s.done} ${data.left}`);
-    const focus = [one, run, again].includes(document.activeElement);
+    const focus = keys.includes(document.activeElement);
     show(one, !finished(s) && s.run == null);
     show(run, s.done > 0 && !finished(s));
     show(again, finished(s));
     one.classList.toggle("slow", s.done > 0);
     run.classList.toggle("down", s.run != null);
-    if (focus && document.activeElement?.hidden !== false) (finished(s) ? again : s.done ? run : one).focus({ preventScroll: true });
+    if (focus && (keys.every((k) => k !== document.activeElement) || document.activeElement.hidden)) (finished(s) ? again : s.done ? run : one).focus({ preventScroll: true });
   }
   function after() {
     if (reduced) settle(s);

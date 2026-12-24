@@ -42,7 +42,7 @@ export function places(L) {
 
 export function createPapers(kind) {
   const L = PAPERS[kind];
-  const s = { kind, L, t: 0, sheets: places(L), done: 0, queue: [], cur: null, u: 0, run: null, rested: 0, pose: "wait", from: "wait", turn: 1, blink: 2, dust: [] };
+  const s = { kind, L, t: 0, sheets: places(L), done: 0, queue: [], cur: null, u: 0, run: null, rested: 0, pose: "wait", from: "wait", turn: 1, blink: 2, dust: [], light: false };
   const mid = [L.x + 33, L.floor];
   const far = Math.max(...s.sheets.map((p) => Math.hypot(p.x - mid[0], (p.y - mid[1]) * 1.5)));
   const r = rng(7);
@@ -135,12 +135,13 @@ function things(L, g) {
 }
 
 const cache = new Map();
-/** One sheet. mark: 0 not graded, 1 a tick, 2 a cross. lean: the wind bends its top. */
-export function sheet(w, h, mark, back, lean) {
-  const key = [w, h, mark, back, lean].join();
+/** One sheet. mark: 0 not graded, 1 a tick, 2 a cross. lean: the wind bends its top. light: a light
+    set, where the color of a cross sheet is dark, so its cross is light. */
+export function sheet(w, h, mark, back, lean, light = false) {
+  const key = [w, h, mark, back, lean, light].join();
   if (cache.has(key)) return cache.get(key);
   const g = grid(w + 3, h + 2);
-  const [fill, lit, text] = mark === 2 ? [T.mark, T.light, T.hole] : mark ? [T.paper, T.light, T.deep] : [[T.g5, T.paper, T.g3], [T.g4, T.g5, T.g2], [T.g3, T.g4, T.g1]][back];
+  const [fill, lit, text] = mark === 2 ? [T.mark, T.light, light ? T.light : T.ink] : mark ? [T.paper, T.light, T.deep] : [[T.g5, T.paper, T.g3], [T.g4, T.g5, T.g2], [T.g3, T.g4, T.g1]][back];
   for (let y = 0; y < h; y++) rect(g, 1 + (lean && y < h / 3 ? 1 : 0), 1 + y, w, 1, y ? fill : lit);
   // The upper right corner is folded.
   put(g, w + (lean ? 1 : 0), 1, 0);
@@ -262,7 +263,7 @@ export function paintPapers(s, g) {
     const a = s.t - p.at, j = s.t - p.jump;
     const up = a < 0.34 ? Math.sin((a / 0.34) * Math.PI) * 6 : j < 0.2 ? Math.sin((j / 0.2) * Math.PI) * 4 : s.queue.includes(p) ? 2 : 0;
     const lean = !p.mark && (gust - p.x + p.y * 0.8 + p.wind * 14 + 4000) % 330 < 13;
-    stamp(g, sheet(p.w, p.h, p.mark, p.mark ? 0 : p.back, lean), p.x - 1, p.y - p.h - 1 - Math.round(up));
+    stamp(g, sheet(p.w, p.h, p.mark, p.mark ? 0 : p.back, lean, s.light), p.x - 1, p.y - p.h - 1 - Math.round(up));
   }
   // The body moves in steps of a twelfth of a second; a blow is not held back.
   const turn = s.turn >= 1 ? 1 : ease(Math.ceil(s.turn * 5) / 5);
@@ -279,7 +280,7 @@ export function paintPapers(s, g) {
   // The sheet in the hand of the otter: it comes, and it goes back with its mark.
   const c = s.cur, home = [c.x + c.w / 2, c.y];
   const fly = (u, a, b, high) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * high];
-  const show = (x, y, w, h) => stamp(g, sheet(w, h, c.mark, 0, false), x - w / 2 - 1, y - h - 1);
+  const show = (x, y, w, h) => stamp(g, sheet(w, h, c.mark, 0, false, s.light), x - w / 2 - 1, y - h - 1);
   if (s.u < HAND.come) {
     const u = s.u / HAND.come;
     const [x, y] = fly(u, home, [deskX, deskY], 16);
