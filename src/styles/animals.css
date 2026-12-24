@@ -191,6 +191,12 @@ main {
 .picks li.maybe {
   font-weight: 400;
 }
+/* The longest name of the index is on one line on the smallest phones too. */
+@media (max-width: 22rem) {
+  .picks li {
+    letter-spacing: -0.02em;
+  }
+}
 .picks small {
   color: var(--muted);
   font-size: inherit;

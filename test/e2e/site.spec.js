@@ -1204,6 +1204,8 @@ test.describe("card dive (pass 9)", () => {
     await page.goto(url);
     await page.locator("#work").scrollIntoViewIfNeeded();
     await expect(page.locator(".card.gl")).toHaveCount(CARDS, { timeout: 15000 });
+    // The cards come after the animal scenes, so a click would scroll the page. Go there first.
+    await page.locator(".card").nth(1).evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
   };
   const state = (page) =>
     page.evaluate(() => {

@@ -310,7 +310,14 @@ test.describe("the page stays steady", () => {
         await page.addInitScript(() => {
           window.__shift = [];
           if (PerformanceObserver.supportedEntryTypes?.includes("layout-shift"))
-            new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__shift.push({ v: e.value, at: e.sources?.map((s) => s.node?.closest?.("[data-wild]")?.dataset.wild ?? s.node?.nodeName) }); }).observe({ type: "layout-shift", buffered: true });
+            new PerformanceObserver((l) => {
+              // What moves inside a scene is the play itself (names, typed text). The page around it must not move.
+              const inScene = (n) => (n?.nodeType === 3 ? n.parentElement : n)?.closest?.("[data-wild]");
+              for (const e of l.getEntries()) {
+                const at = (e.sources ?? []).map((s) => s.node);
+                window.__shift.push({ v: e.value, page: !at.length || at.some((n) => !inScene(n)), at: at.map((n) => inScene(n)?.dataset.wild ?? n?.nodeName) });
+              }
+            }).observe({ type: "layout-shift", buffered: true });
         });
         await page.goto("/");
         const place = () => page.locator("[data-wild]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.height)]; }));
@@ -322,14 +329,19 @@ test.describe("the page stays steady", () => {
         }
         await page.getByRole("button", { name: text.saola.button }).click();
         await page.waitForTimeout(1500);
+        // A scene out of view stands still, and WebKit does not scroll to a field that a test fills.
+        await scene(page, "kumodesu").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
         await prompt(page).fill(LONG);
         await expect.poll(() => names(page), SLOW).toEqual(routed(LONG));
+        await scene(page, "murmel").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
         await task(page).fill("a task with a very long name that has 48 letters");
         await task(page).press("Enter");
         await page.waitForTimeout(1500);
         expect(await place()).toEqual(before);
         const shifts = await page.evaluate(() => window.__shift);
-        expect(shifts.reduce((a, s) => a + s.v, 0), JSON.stringify(shifts)).toBeLessThan(0.01);
+        const sum = (list) => list.reduce((a, s) => a + s.v, 0);
+        expect(sum(shifts.filter((s) => s.page)), JSON.stringify(shifts)).toBeLessThan(0.01);
+        expect(sum(shifts), JSON.stringify(shifts)).toBeLessThan(0.05);
       });
     });
 
@@ -350,7 +362,10 @@ test.describe("the page stays steady", () => {
         const y0 = await page.evaluate(() => scrollY);
         const cdp = await page.context().newCDPSession(page);
         const at = { x: Math.round(box.x + box.width / 2), y: Math.round(Math.min(box.y + box.height * 0.6, 700)) };
-        await cdp.send("Input.synthesizeScrollGesture", { ...at, yDistance: -260, speed: 1200, gestureSourceType: "touch" });
+        const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at.x, y }] });
+        await touch("touchStart", at.y);
+        for (let i = 1; i <= 13; i++) await touch("touchMove", at.y - 20 * i);
+        await touch("touchEnd");
         await expect.poll(() => page.evaluate(() => scrollY), id).toBeGreaterThan(y0 + 150);
       }
     });
