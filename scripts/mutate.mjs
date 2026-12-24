@@ -111,13 +111,14 @@ function scratchCopy(dir) {
 
 /** Resolves to "passed", "failed" or "timeout". */
 function runTests(dir, tests, ms) {
-  const flags = ["--bail=1", "--pool=threads", "--maxWorkers=1", "--no-cache", "--fsModuleCache=false", "--configLoader=runner", "--reporter=dot"];
+  const flags = ["--bail=1", "--pool=forks", "--maxWorkers=1", "--no-cache", "--fsModuleCache=false", "--configLoader=runner", "--reporter=dot"];
   return new Promise((done, fail) => {
     const p = spawn(process.execPath, ["node_modules/vitest/vitest.mjs", "run", ...flags, ...tests], {
       cwd: dir,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
-      // A mutant can fill an array without end. The small heap stops it early.
+      // A mutant can fill an array without end. The small heap stops it early. The limit works only
+      // in a process, not in a worker thread, so the pool is "forks".
       env: { ...process.env, NODE_OPTIONS: "--max-old-space-size=400" },
     });
     let late = false;
