@@ -191,7 +191,16 @@ after(() => near(document.querySelector(".wilds"), () => {
   import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
 }, "400px"));
 after(() => near(document.querySelector("[data-papers]"), () => {
-  import("./papers.js").then((m) => m.start(document.querySelector("[data-papers]"), { reduced: reduced.matches })).catch(() => {});
+  // A key that somebody presses while the script still loads works as soon as it is there.
+  const host = document.querySelector("[data-papers]");
+  let early;
+  const keep = (e) => { early = e.target.closest("button"); };
+  host.addEventListener("click", keep);
+  import("./papers.js").then((m) => {
+    host.removeEventListener("click", keep);
+    m.start(host, { reduced: reduced.matches });
+    early?.click();
+  }).catch(() => {});
 }, "400px"));
 
 after(() => {

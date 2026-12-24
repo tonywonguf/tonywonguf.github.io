@@ -140,7 +140,7 @@ export function sheet(w, h, mark, back, lean) {
   const key = [w, h, mark, back, lean].join();
   if (cache.has(key)) return cache.get(key);
   const g = grid(w + 3, h + 2);
-  const [fill, lit, text] = mark === 2 ? [T.mark, T.light, T.ink] : mark ? [T.paper, T.light, T.deep] : [[T.g5, T.paper, T.g3], [T.g4, T.g5, T.g2], [T.g3, T.g4, T.g1]][back];
+  const [fill, lit, text] = mark === 2 ? [T.mark, T.light, T.hole] : mark ? [T.paper, T.light, T.deep] : [[T.g5, T.paper, T.g3], [T.g4, T.g5, T.g2], [T.g3, T.g4, T.g1]][back];
   for (let y = 0; y < h; y++) rect(g, 1 + (lean && y < h / 3 ? 1 : 0), 1 + y, w, 1, y ? fill : lit);
   // The upper right corner is folded.
   put(g, w + (lean ? 1 : 0), 1, 0);
