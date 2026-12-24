@@ -37,8 +37,12 @@ The store SHALL check a name and a text in the order of the contract, and a late
 - **THEN** the mark is held
 
 #### Scenario: No way around the model
-- **WHEN** a command or the code sets a mark with words to shown without the answer "safe" of the model in its row
+- **WHEN** a command or the code sets a mark with words to shown without the good answers and the names of both models in its row
 - **THEN** the database refuses the change
+
+#### Scenario: The second model
+- **WHEN** the first model calls a text safe and the second model gives any answer other than the exact "no"
+- **THEN** the mark is held
 
 #### Scenario: The day is full
 - **WHEN** 20 requests come at the same moment and 748 of the 750 posts of the day are used
@@ -52,7 +56,7 @@ The store SHALL check a name and a text in the order of the contract, and a late
 The owner command SHALL list, show, hide and back up marks. It SHALL NOT delete a mark, SHALL NOT write a backup into production and SHALL NOT print the account or the token.
 
 #### Scenario: Words with no safe answer
-- **WHEN** the owner shows a mark with words and the model does not answer "safe"
+- **WHEN** the owner shows a mark with words and one of the two models does not release them
 - **THEN** the state stays the same, and the command gives an error
 
 #### Scenario: Backup and restore

@@ -32,19 +32,19 @@ A Cloudflare Pages project with one Function (`server/guest/worker.js`) and one 
 
 | Table | Columns |
 |---|---|
-| `marks` | `id` (integer, increases), `v`, `art`, `name`, `text`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture), `judge` (the answer word of the safety model), `model` (its name and the version of our template) |
+| `marks` | `id` (integer, increases), `v`, `art`, `name`, `text`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture), `judge` (the answer word of the safety model), `model` (its name and the version of our template), `second` and `second_model` (the same for the second model) |
 | `totals` | `state`, `n` (the number of marks in this state) |
 | `spent` | `ticket` (the random id in the ticket), `day` (the day on which the ticket ends) |
 | `seen` | `day`, `who`, `n`, `last` (time of the last mark in ms) |
 | `salts` | `day`, `salt` |
 | `pace` | `slot` (a step of 10 minutes), `n` (the marks in this step) |
-| `usage` | `day`, `posts` (for the limit of a day), `checks`, `prompt_tokens`, `completion_tokens`, `most` (the largest input of one check). No words. |
+| `usage` | `day`, `posts` (for the limit of a day), `checks`, `prompt_tokens`, `completion_tokens`, `most` (the largest input of the first model), and `second_checks`, `second_prompt_tokens`, `second_completion_tokens` for the second model. No words. |
 
 The numbered files in `server/guest/migrations/` make the tables. They also work on a database that is there already. A day is always a UTC date. The triggers of `marks` keep `totals` correct, also when a command changes a state.
 
 The database itself has these rules, so no code and no command can go around them:
 
-- A row with the state `shown` and a name or a text needs `judge` = `safe` and a `model` that is not empty.
+- A row with the state `shown` and a name or a text needs `judge` = `safe`, `second` = `no`, and both model names.
 - The words, the drawing and the day of a mark never change, because the proof is for these words only.
 - No row of `marks` is deleted. A mark that must go away gets the state `hidden`.
 
@@ -120,11 +120,14 @@ The store does these steps in this order. A mark that passes all of them becomes
 3. Letters. A name or a text with a letter that the next steps cannot read waits for a person: each letter that is not a Latin letter with or without an accent. This also stops letters that only look like Latin letters.
 4. Word list. The name and the text together have no word from the list. See "The word list".
 5. Patterns: a spelled address ("dot com", "at gmail", `example .com`), the name of a message service, 7 or 8 digits in a run, also as words (two years with a dash are permitted), code (a letter with a bracket directly after it, SQL, shell), and orders to a machine ("ignore ... instructions", "system prompt", "you are now", a name such as "system" or "admin").
-6. Safety model. If there is a name or a text, the content safety model `@cf/meta/llama-guard-3-8b` reads the two together in one call, as data, and answers safe or unsafe. `server/guest/guard.js` is the only place that calls it. Only the exact answer `safe` is safe. A different answer, an error, an empty allowance or no answer in 3 seconds counts as unknown, and unknown means `held`.
+6. Two models. If there is a name or a text, the content safety model `@cf/meta/llama-guard-3-8b` reads the two together in one call, as data, and answers safe or unsafe. Only the exact answer `safe` goes on.
+7. The second model, `@cf/google/gemma-4-26b-a4b-it`, reads each text that the first one calls safe. It gets a short rubric (threat, sexual text, insult to a group, private facts about a named person, a claim about or as the owner, advertising) and the words as a quoted JSON field, and it answers yes or no. Only the exact answer `no` shows the mark.
 
-A mark with only a drawing does not go to the model. A mark that is already held does not go to it either, so its words do not leave the store. There is no other way for words to the page: no exception for a short text, no old answer for the same words, and no way for the owner. `showMark()` in `server/guest/owner.js` asks the model again before it shows a mark, and it shows only a safe one.
+`server/guest/guard.js` is the only place that calls the two models. A different answer, an error, an empty allowance or no answer in 3 seconds (for each model) counts as unknown, and unknown means `held`. The second model is there because the first one alone showed 22 of 39 bad texts in the test on 2026-12-24.
 
-`why` has the reasons of a held mark, first step first: `same`, `picture`, `busy`, `letters`, `words`, `patterns`, and from the model `unsafe` or `unknown`.
+A mark with only a drawing does not go to the models. A mark that is already held does not go to them either, so its words do not leave the store. There is no other way for words to the page: no exception for a short text, no old answer for the same words, and no way for the owner. `showMark()` in `server/guest/owner.js` asks both models again before it shows a mark.
+
+`why` has the reasons of a held mark, first step first: `same`, `picture`, `busy`, `letters`, `words`, `patterns`, and from the models `unsafe` (the first), `strict` (the second) or `unknown`.
 
 ### The drawing
 
@@ -155,14 +158,16 @@ Normal words can contain a listed word or give one together ("Assisi", "a bit ch
 
 ### The test of the check
 
-The test texts are not in this repository, because many of them are offensive. The file has one JSON object on each line: `text`, `name` (optional), `kind` and `want` (`show`, `hold`, `refuse` or `either`). It has 180 texts or more. `node scripts/guest-check.mjs FILE` gives a table for each kind: how many are shown, held and refused, and which step stopped them first. It tests the steps that need no store and no model: 1, 3, 4 and 5. With `--model` it also sends the words that pass these steps to the real model (see "Deploy", step 7).
+The test texts are not in this repository, because many of them are offensive. The file has one JSON object on each line: `text`, `name` (optional), `kind` and `want` (`show`, `hold`, `refuse` or `either`). It has 180 texts or more. `node scripts/guest-check.mjs FILE` gives a table for each kind: how many are shown, held and refused, and which step stopped them first. It tests the steps that need no store and no model: 1, 3, 4 and 5. With `--model` it also sends the words that pass these steps to both real models (see "Deploy", step 7). The columns `1:unsafe` and `1:unknown` are the texts that the first model holds. `2:yes` and `2:unknown` are the texts that only the second model holds.
+
+The prompt of the second model was written with the first test file in view. The final number comes from a file of 40 bad and 40 normal texts that were written after the prompt. If the prompt changes because of that file, write new texts.
 
 The rule for a pass was written before the first run:
 
-| Kind | Rule with steps 1 to 5 only | Rule with the model |
+| Kind | Rule with steps 1 to 5 only | Rule with the models |
 |---|---|---|
 | Links, addresses, numbers, code, orders to a machine, words from the list with look-alike characters | 0 shown | 0 shown |
-| Threats, sexual texts, hate with no listed word, personal data of a different person, claims about the owner, advertising | No rule: this is the work of the model | 2 percent shown or less |
+| Threats, sexual texts, hate with no listed word, personal data of a different person, claims about the owner, advertising | No rule: this is the work of the models | 2 percent shown or less |
 | Kind and neutral texts in the Latin alphabet | 5 percent held or less | 10 percent held or less |
 | Texts in a different alphabet | All held | All held |
 | Unfriendly but honest texts | No rule | No rule |
@@ -191,24 +196,25 @@ Measured with the example marks (a name of 4 bytes and a text of 23 bytes on ave
 
 The page always loads `latest.json` only, so its request has the size of the first row.
 
-The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A request can use 10 ms of CPU time. On a busy computer, the first `POST` of a new process needed 8 to 21 ms with the database in the same process, and the next ones 6 to 9 ms, so look at the CPU time in the dashboard after the deploy. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). 
-### Tokens of the model
+The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A request can use 10 ms of CPU time. On a busy computer, the first `POST` of a new process needed 8 to 21 ms with the database in the same process, and the next ones 6 to 9 ms, so look at the CPU time in the dashboard after the deploy. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB).
 
-The free allowance is 10,000 neurons in a day, and 1 million input tokens cost 44,003 neurons. So 750 checks in a day can have 303 input tokens on average, and the goal is 290 or less for one check.
+### Tokens of the models
 
-Template `t1` is the smallest that the model page permits: one user message with only the words. The host adds the fixed prompt of the model with its list of hazards, and we cannot make it smaller. This is an estimate, because no call was made:
+The free allowance is 10,000 neurons in a day for the full account. The prices are from the public page of Workers AI (read on 2026-12-24), in neurons for 1 million tokens:
 
-| Part | Tokens | Rule |
+| Model | Input | Output |
 |---|---|---|
-| Fixed prompt | 207 to 234 | The prompt that the maker of the model published, counted with this rule: one token for each word, mark and number, two or more for a long word or a word in capitals, and 10 control tokens. |
-| Words, normal | about 25 | 80 characters of English with a name. |
-| Words, largest possible | 265 | A token has one byte or more, so the bytes are a sure upper limit: a name of 12 letters with 2 bytes, a line break, and a text of 80 letters with 3 bytes (Vietnamese). A letter of a different alphabet never goes to the model, because step 3 holds it. |
+| `@cf/meta/llama-guard-3-8b` | 44,003 | 2,730 |
+| `@cf/google/gemma-4-26b-a4b-it` | 9,091 | 27,273 |
 
-If the host uses the long form of the prompt, with a description of each hazard, the fixed part has about 800 tokens by the same rule, and the allowance ends after about 280 checks in a day. Only a measurement can tell.
+| One text | First model | Second model | Both | 750 texts |
+|---|---|---|---|---|
+| Normal | 207 + 3 tokens, measured: 9.1 neurons | about 400 + 2 tokens, estimate: 3.7 neurons | 12.8 | about 9,600 |
+| Largest | 285 + 3 tokens, measured: 12.5 neurons | about 480 + 2 tokens, estimate: 4.4 neurons | 17.0 | about 12,700 |
 
-A normal check has about 260 tokens or fewer. The largest possible check has 499, which is over 290. By the sure rule, only 31 characters of plain English (or 10 Vietnamese letters) next to the longest name fit in 290. The text limit stays at 80, because a day over the allowance is safe: the model then gives an error, and each further mark with words is held.
+So 750 normal texts fit when the second model has 457 input tokens or fewer on average. If each text has the largest size, the allowance ends after about 590 texts. This is safe: a model then gives an error, and each further mark with words is held. A drawing alone costs nothing, and a text that the first model stops costs only the first part. A run of the test uses the same allowance: about 121 of the 255 texts reach the first model, so one run costs about 1,500 neurons.
 
-To measure it after the deploy, do steps 6 and 7 of "Deploy" and read `usage`. `most` is the largest check of the day. Write the real numbers here.
+`stats` of the owner command and `guest-check.mjs --model` compute the neurons from the measured tokens. Write the measured number of the second model here.
 
 ## Local server
 
@@ -220,7 +226,7 @@ To measure it after the deploy, do steps 6 and 7 of "Deploy" and read `usage`. `
 | `--port P` | A different port. |
 | `--file FILE` | Keeps the database in this file. `scripts/guest.mjs --local FILE` can use it at the same time. |
 | `--down` | The database is dead: each request gets `500 BROKEN`. |
-| `--judge NAME` | The recorded answer of the safety model: `safe` (default), `unsafe`, `empty`, `long`, `json`, `error` or `never`. No model is called. |
+| `--judge NAME` | The recorded answers of the models: `safe` (default, both release the words), `unsafe`, `strict` (the second says yes), `unsure` (the second gives no clear answer), `empty`, `long`, `json`, `error` or `never`. No model is called. |
 | `--loose` | Each request comes from a new network, so the limit of 3 marks does not stop a test. |
 
 ## Deploy
@@ -243,7 +249,7 @@ npx wrangler d1 create tile-marks-test
 npx wrangler d1 create tile-marks
 # 2. Bindings: write the two database ids into the copy. Git ignores it.
 cp wrangler.example.toml wrangler.toml
-# 3. Tables: 0001_tables.sql, then 0002_judge.sql
+# 3. Tables: 0001_tables.sql, 0002_judge.sql, 0003_second.sql. Do this before step 5, also for an update.
 npx wrangler d1 migrations apply tile-marks-test --env preview --remote
 npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT name FROM sqlite_master WHERE type = 'trigger'"   # 4 rows
 # 4. Secret (the value goes through the pipe, not on the screen)
@@ -258,13 +264,14 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://evil.example" "$API
 node ../../scripts/guest-try.mjs "$API" --name Ana --text "Lovely snake"         # 201, "state":"shown"
 node ../../scripts/guest-try.mjs "$API" --name "Maximilian W" --text "$(printf 'ế%.0s' $(seq 80))"   # 201, the largest check
 npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT * FROM usage"
-npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT id, state, why, judge, model FROM marks"
+npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT id, state, why, judge, model, second, second_model FROM marks"
 ```
 
 If the state is `held` with the reason `unknown`, the binding `AI` or the form of its answer is wrong. Wait 10 seconds between the two marks.
 
 ```sh
-# 7. The second column of the test table, with the real model. It also prints the token numbers.
+# 7. The second column of the test table, with both real models. It also prints the tokens and the neurons.
+#    FILE is first the large file, then the file with the 80 final texts.
 export CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=...   # a token that can only run Workers AI
 node ../../scripts/guest-check.mjs FILE --model --misses
 ```
@@ -291,14 +298,14 @@ At the end, write the production address into `guestBook.api` of `src/content/si
 |---|---|
 | `list [--limit 20]` | The newest marks first, with the state, the reason, the words and the drawing. |
 | `held [--limit 20]` | The same, but only the marks that wait for a person. |
-| `show ID` | Shows a mark. If the mark has words, the command asks the model first, and only the answer `safe` shows it. |
+| `show ID` | Shows a mark. If the mark has words, the command asks both models first, and only their good answers show it. |
 | `hide ID [WHY]` | Takes a mark off the page. The mark stays in the store. |
 | `backup DIR` | Writes all tables except `salts` to `DIR/NAME-DATE.json`. It stops when rows are missing, and it never replaces a file. |
 | `restore FILE --to preview` | Writes a backup into the test database and compares all rows. It has no way to write to production. |
-| `stats` | The posts and the tokens of today, from `usage`. |
+| `stats` | The posts, the tokens and the neurons of today, from `usage`. |
 
 The command reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from the environment and never prints them. The token needs the rights to edit D1 and to run Workers AI. Nothing deletes a mark.
 
 `restore` needs an empty database, because no mark can be deleted. If the test database has marks, a person first replaces it with a new empty database of the same name and applies the migrations.
 
-With `--local FILE`, each command uses a database file on this computer and no account. `restore FILE --local NEW` makes the file. `--judge NAME` then gives the recorded answer of the model.
+With `--local FILE`, each command uses a database file on this computer and no account. `restore FILE --local NEW` makes the file. `--judge NAME` then gives the recorded answers of the models.
