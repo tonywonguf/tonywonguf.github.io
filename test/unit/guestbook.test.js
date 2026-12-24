@@ -152,9 +152,9 @@ describe("leave", () => {
     expect((await no.book.leave({ art })).state).toBe("held");
     await no.book.flush();
     expect(no.net.of("post")).toHaveLength(1);
-    for (const status of [429, 503, 500]) {
+    for (const [status, wait] of [[429, "slow"], [503, "full"], [500, "away"]]) {
       const later = open({ post: [status, { error: "X" }] });
-      expect((await later.book.leave({ art })).state).toBe("waiting");
+      expect(await later.book.leave({ art })).toMatchObject({ state: "waiting", wait });
       expect(later.net.of("post")).toHaveLength(1);
     }
   });
@@ -168,6 +168,22 @@ describe("leave", () => {
 });
 
 describe("flush and the next visit", () => {
+  test("a full book: no new try on the same UTC day, one on the next day", async () => {
+    const { book, net, pass } = open({ post: [[503, { error: "CLOSED" }], made(8)] });
+    expect(await book.leave({ art })).toMatchObject({ state: "waiting", wait: "full" });
+    await book.flush();
+    expect(net.of("post")).toHaveLength(1);
+    pass(24 * 60 * 60_000);
+    await book.flush();
+    expect(book.mine()[0]).toMatchObject({ id: 8, state: "shown", wait: null });
+  });
+  test("a network with too many marks is asked again at the next flush", async () => {
+    const { book, net } = open({ post: [[429, { error: "SLOW_DOWN" }], made(8)] });
+    expect((await book.leave({ art })).wait).toBe("slow");
+    await book.flush();
+    expect(net.of("post")).toHaveLength(2);
+    expect(book.mine()[0].state).toBe("shown");
+  });
   test("a mark that waits is sent at the next visit, one time", async () => {
     const storage = memory();
     const away = open({ ticket: null }, { storage });

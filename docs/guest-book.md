@@ -117,7 +117,7 @@ If the answers of the model are not available, only the first column has a resul
 ## The page
 
 - The maker sees the mark at once in its real place, before the answer of the store. The page keeps the mark in `localStorage` (`guest`: id, art, name, text, day), so only that device knows that it is "yours".
-- If the store does not answer, the page keeps the mark and sends it at the next visit or when the network is back. It says so in a few words.
+- If the store does not answer, the page keeps the mark and sends it at the next visit or when the network is back. If the book is full for the day, the page keeps the mark and sends it on the next day. It says so in a few words.
 - The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (1,000 marks for each file, by id). They have the same form as the answer of `GET /v1/marks`. If the store does not answer during the build, the build takes the files of the live site.
 - The page draws the words of a visitor only as text (`textContent` or a canvas), never as HTML.
 - Next to the field, one short line says that the words are public and stay.
