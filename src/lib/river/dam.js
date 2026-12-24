@@ -4,7 +4,8 @@ import { Rng, decide, drawTrial, toPairs } from "../gate.js";
 import { STICKS } from "./layout.js";
 
 export const MOST = 5; // logs above the base; after that a new log takes the place of an old one
-export function createDam(L, { seed = 5, built = 0 } = {}) {
+// With this seed the second log looks good (11 better, 4 worse) and is still only luck.
+export function createDam(L, { seed = 163, built = 0 } = {}) {
   return { L, rng: new Rng(seed), t: 0, built, level: built, mode: "wait", u: 0, marks: [], shown: 0, result: null, log: { x: L.start, y: L.up, a: 0 }, thump: -9, cheer: -9, drops: [] };
 }
 export const levelUp = (d) => d.L.up - d.level * 2.6;
