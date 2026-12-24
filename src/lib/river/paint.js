@@ -214,7 +214,7 @@ function paintBird(g, p) {
     limb(s, c - 1, c - 9, 4.6, c - 1, c - 9, 4.6, [T.shade, T.body, T.body]);
     rect(s, c - 3, c - 11, 2, 2, T.ink); put(s, c - 3, c - 11, T.light);
     rect(s, c + 1, c - 9, 3, 2, T.light);
-    limb(s, c - 5, c - 7, 1.4, c - 10, c - 1, 0.6, [T.ink]);
+    limb(s, c - 5, c - 7, 1.4, c - 10, c - 1, 0.6, [T.g4, T.g5]);
     limb(s, c + 2, c - 5, 3.2, c + 12, c - 5 - w * 11, 1.4, [T.shade, T.body, T.light], 0.6);
     outline(s);
     stamp(g, s, b.x - c + 9, b.y - c + 3);
@@ -229,7 +229,7 @@ function paintBird(g, p) {
   L(-13, 3, 1, -3, 3, 3.4, [T.deep, T.shade]);
   L(-11, 0, 2.6, -1, 0, 5, [T.mark, T.body, T.body]);
   L(1, 0, 4.4, 2, 0, 4.2, [T.shade, T.body, T.body]);
-  L(6, 0, 1.6, 15, 0, 0.6, [T.ink]);
+  L(6, 0, 1.6, 15, 0, 0.6, [T.g4, T.g5]);
   rect(s, ...P(3, -1), 2, 2, T.ink);
   outline(s);
   stamp(g, s, b.x - c - ux * 14, b.y - c - uy * 14);
