@@ -13,7 +13,7 @@ const NOTE = "The drawing, words, name and date are public and stay. Others see 
 // Why a room of this visitor is not there for others yet.
 const WAITS = {
   check: "Others see it after a word check.",
-  away: "Not sent yet. It goes in when the line is back.",
+  away: "Not sent yet. It goes in when the connection is back.",
   slow: "Many rooms from here today. It goes in later.",
   full: "The burrow is full for today. It goes in tomorrow.",
 };
@@ -157,6 +157,8 @@ export function start(root, { still = false } = {}) {
 
   /* Places in the world, in world pixels from the top of the stage */
   const levelY = (level) => TOP + (top - level) * LEVEL_H - Math.round(cam);
+  /** The highest level that shows. Above the newest one there is only grass. */
+  const firstLevel = () => top - Math.max(0, Math.floor((cam - TOP) / LEVEL_H));
   const plotSpot = () => spot(nextId, M.cols);
   const plotAt = () => {
     const s = plotSpot();
@@ -258,7 +260,7 @@ export function start(root, { still = false } = {}) {
   function draw() {
     if (!M) return;
     g.clearRect(0, 0, M.w, H);
-    for (let l = top - Math.floor(cam / LEVEL_H); levelY(l) < H; l--) g.drawImage(band(l), 0, levelY(l));
+    for (let l = firstLevel(); levelY(l) < H; l--) g.drawImage(band(l), 0, levelY(l));
     if (cam < TOP) {
       ground ??= toCanvas(surfaceBand({ ...M, top, total, season: document.documentElement.dataset.season, side: 1 }), M.w);
       g.drawImage(ground, 0, -Math.round(cam));
@@ -281,9 +283,10 @@ export function start(root, { still = false } = {}) {
     g.drawImage(rock, 0, H - solid - 18);
     if (cam > 2) {
       // Under the grass the section has no upper edge, so the earth ends in the same dither.
-      const n = Math.min(16, Math.round(cam / 2));
       g.globalCompositeOperation = "destination-out";
-      g.drawImage(rock, 0, 0, M.w, 17, 0, 16 - n, M.w, -17);
+      g.setTransform(1, 0, 0, -1, 0, Math.min(18, Math.round(cam / 2)));
+      g.drawImage(rock, 0, 0, M.w, 18, 0, 0, M.w, 18);
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = "source-over";
     }
     drawMan();
@@ -465,7 +468,7 @@ export function start(root, { still = false } = {}) {
     digBtn.hidden = !showPlot || phase !== "rest" || p.y - 17 < 0 || camTo !== cam;
     const rooms = [];
     if (phase === "rest" && camTo === cam)
-      for (let l = top - Math.floor(cam / LEVEL_H); levelY(l) + 40 < H - solid + 8; l--)
+      for (let l = firstLevel(); levelY(l) + 40 < H - solid + 8; l--)
         for (const r of roomsOf(l)) {
           const m = marks.get(r.id);
           if (!m) continue;

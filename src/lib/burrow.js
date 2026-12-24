@@ -147,7 +147,7 @@ export const MARMOT = {
   // Arms up: the new room is good.
   cheer: pic(
     ...swap(SIT, 13, ".offfffflllllfffffFo.".replace("F", "f"), "..offflllllllllfffo..", "..offflllllllllfffo..").map((r, i) =>
-      i === 3 ? `oo.${r.slice(3, 18)}.oo` : i === 4 ? `ddo${r.slice(3, 18)}odd` : i > 4 && i < 13 ? `off${r.slice(3, 18)}ffo` : r,
+      i === 3 ? `oo.${r.slice(3, 18)}.oo` : i === 4 ? `ddo${r.slice(3, 18)}odd` : i > 4 && i < 12 ? `ofo${r.slice(3, 18)}ofo` : i === 12 ? `off${r.slice(3, 18)}ffo` : r,
     ),
   ),
   run: [pic(...RUN, "..oddo..........oddo......", "..oo.............oo......."), pic(...RUN, "....oddo......oddo........", ".....oo........oo.........")],
@@ -431,9 +431,8 @@ export function surfaceBand({ w, ox, cols, pitch, top, total, season, plain, sid
     if (!pile && f < (season === "winter" ? 0 : season === "autumn" ? 0.05 : 0.045)) {
       const at = season === "autumn" ? g - 1 : g - 5 - Math.floor(f * 60);
       if (season !== "autumn") for (let y = at + 2; y < g; y++) buf[y * w + x] = T.grassd;
-      for (const [dx, dy] of season === "autumn" ? [[0, 0], [1, 0], [1, -1]] : [[0, 0], [-1, 1], [1, 1], [0, 2]])
+      for (const [dx, dy] of season === "autumn" ? [[0, 0], [1, 0], [1, -1]] : [[-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]])
         if (x + dx >= 0 && x + dx < w) buf[(at + dy) * w + x + dx] = T.bloom;
-      if (season !== "autumn") buf[(at + 1) * w + x] = T.lamp;
     }
   }
   // Roots go down from the grass.
