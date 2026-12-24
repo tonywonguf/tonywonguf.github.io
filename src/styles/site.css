@@ -466,7 +466,7 @@ h1 {
   transform: scale(0.97);
 }
 /* The wide clearing (WIDE in src/lib/floor.js): each thing on one line. */
-@media (min-width: 1100px) {
+@media (min-width: 1020px) {
   :root {
     --bar: 4rem;
   }

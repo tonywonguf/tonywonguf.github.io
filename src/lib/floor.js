@@ -19,17 +19,17 @@ export const LIP = 28; // the bottom rows that change with the height of the scr
 // is the point (0, 0), then the half width and the depth to take.
 // boxes: the boxes that hold words, [x0, y0, x1, y1]. They mirror the hero rows in site.css.
 // width: the width of the still picture. narrow and usual: the width of the narrowest and of
-// the usual screen, for the start of the snake. ends: the heights of the floor. pond: the middle and the half size of the clearing.
+// the usual screen, for the start of the snake. ends: the heights of the floor. pond: the
+// middle and the half size of the clearing.
 export const LAYOUTS = {
   tall: {
     unit: 5,
-    part: [-6, -85, 62, 74],
+    part: [23, -20, 54, 74],
     width: 368,
     narrow: 160,
     usual: 195,
     ends: [326],
     margin: 4,
-    shift: [12, -12],
     pond: [0, 159, 78, 115],
     start: { at: [22, 24], length: 7, food: [68, 44] },
     boxes: [
@@ -44,13 +44,12 @@ export const LAYOUTS = {
   },
   wide: {
     unit: 6,
-    part: [0, 0, 74, 52],
+    part: [10, -23, 74, 52],
     width: 560,
-    narrow: 366,
+    narrow: 340,
     usual: 427,
     ends: [218, 244, 272],
     margin: 7,
-    shift: [16, -20],
     pond: [0, 112, 170, 80],
     start: { at: [150, 40], length: 9, food: [160, 100] },
     boxes: [
@@ -68,10 +67,10 @@ export const LAYOUTS = {
 // ends above the lower edge of the screen, so that the heading of the work shows.
 export const SCREENS = [
   { c: 2, floor: "tall", rows: 326 },
-  { media: "(min-width: 600px) and (min-height: 700px)", c: 3 },
-  { media: "(min-width: 1100px)", c: 3, floor: "wide", rows: 218 },
-  { media: "(min-width: 1100px) and (min-height: 876px)", rows: 244 },
-  { media: "(min-width: 1100px) and (min-height: 960px)", rows: 272 },
+  { media: "(min-width: 600px) and (min-height: 900px)", c: 3, rows: 326 },
+  { media: "(min-width: 1020px)", c: 3, floor: "wide", rows: 218 },
+  { media: "(min-width: 1020px) and (min-height: 876px)", rows: 244 },
+  { media: "(min-width: 1020px) and (min-height: 960px)", rows: 272 },
   { media: "(min-width: 1500px) and (min-height: 860px)", c: 4, rows: 218 },
   { media: "(min-width: 1500px) and (min-height: 1120px)", rows: 244 },
   { media: "(min-width: 1500px) and (min-height: 1232px)", rows: 272 },
@@ -79,7 +78,7 @@ export const SCREENS = [
   { media: "(min-width: 2200px) and (min-height: 1364px)", rows: 244 },
   { media: "(min-width: 2200px) and (min-height: 1504px)", rows: 272 },
 ];
-export const WIDE = "(min-width: 1100px)";
+export const WIDE = "(min-width: 1020px)";
 
 // The middle of the largest circle in a tile (its radius is 1.07), for the face and the fruit.
 // In edge units, in the frame of the tile.
@@ -90,23 +89,16 @@ const gapTo = (box, x, y) =>
 
 /** Every tile near the first screen, in cells: outline, middle, heart and neighbours. */
 export function allTiles(layout) {
-  const { shift, unit } = layout;
+  const { unit } = layout;
   const [px, py, half, deep] = layout.part;
-  const raw = patch(4, [px - half, py - 4, px + half, py + deep]);
+  const raw = patch(4, [px - deep, py - half, px + 4, py + half]);
   const { adj } = buildGraph(raw);
   const shape = outline();
+  // The tiling lies on its side here: only that way it covers the widest floor with no hole.
+  const put = (x, y) => [(y - py) * unit, (px - x) * unit];
   return raw.map((t, i) => {
-    const at = ([x, y]) => [
-      (t.c * x - t.s * y + t.x - px) * unit + shift[0],
-      (t.s * x + t.c * y + t.y - py) * unit + shift[1],
-    ];
-    const mid = tileCenter(t);
-    return {
-      poly: shape.map(at),
-      mid: [(mid[0] - px) * unit + shift[0], (mid[1] - py) * unit + shift[1]],
-      heart: at(HEART),
-      adj: adj[i],
-    };
+    const at = ([x, y]) => put(t.c * x - t.s * y + t.x, t.s * x + t.c * y + t.y);
+    return { poly: shape.map(at), mid: put(...tileCenter(t)), heart: at(HEART), adj: adj[i] };
   });
 }
 
