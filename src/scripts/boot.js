@@ -201,6 +201,8 @@ after(() => {
   koiLater();
 });
 
+near(document.querySelector("[data-guest]"), () => import("./burrow.js").then((m) => m.start(document.querySelector("[data-guest]"), { still: reduced.matches })).catch(() => {}), "400px");
+
 function koiLater() {
   // The koi pond (repo koi-grain, files in public/pond). The loader waits until the slot is
   // within 300 px of the view, then imports the pond module. The pond uses the same dither

@@ -1,0 +1,379 @@
+/* The burrow. All tones of the earth are mixtures of the season tokens: the warm one of
+   accent and signal colors the earth and the fur, the cool one colors the grass. */
+:root {
+  --warm: var(--signal);
+  --cool: var(--accent);
+  --g-earth: color-mix(in oklab, var(--surface), var(--warm) 20%);
+  --g-earthl: color-mix(in oklab, var(--surface), var(--warm) 29%);
+  --g-earthd: color-mix(in oklab, var(--surface), var(--warm) 12%);
+  --g-rock: var(--surface);
+  --g-on-rock: var(--muted);
+  --g-hollow: var(--surface);
+  --g-tunnel: color-mix(in oklab, var(--surface), var(--warm) 5%);
+  --g-lit: color-mix(in oklab, var(--surface), var(--warm) 15%);
+  --g-edge: color-mix(in oklab, var(--surface), var(--warm) 46%);
+  --g-ink1: var(--content);
+  --g-ink2: var(--accent);
+  --g-ink3: var(--signal);
+  --g-dim1: color-mix(in oklab, var(--surface), var(--content) 62%);
+  --g-dim2: color-mix(in oklab, var(--surface), var(--accent) 62%);
+  --g-dim3: color-mix(in oklab, var(--surface), var(--signal) 62%);
+  --g-grass: var(--cool);
+  --g-grassd: color-mix(in oklab, var(--surface), var(--cool) 50%);
+  --g-stone: color-mix(in oklab, var(--surface), var(--muted) 42%);
+  --g-stonel: color-mix(in oklab, var(--surface), var(--muted) 72%);
+  --g-bone: color-mix(in oklab, var(--surface), var(--content) 42%);
+  --g-root: color-mix(in oklab, var(--surface), var(--warm) 52%);
+  --g-lamp: color-mix(in oklab, var(--warm), var(--content) 45%);
+  --g-fur: color-mix(in oklab, var(--surface), var(--warm) 64%);
+  --g-furd: color-mix(in oklab, var(--surface), var(--warm) 42%);
+  --g-furl: color-mix(in oklab, var(--warm), var(--content) 30%);
+  --g-ol: var(--surface);
+  --g-tooth: var(--content);
+  --g-bloom: var(--warm);
+  --g-plot: var(--accent);
+}
+[data-season="spring"],
+[data-season="summer"] {
+  --warm: var(--accent);
+  --cool: var(--signal);
+}
+[data-mode="light"] {
+  --g-earth: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--warm) 38%), var(--content) 14%);
+  --g-earthl: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--warm) 32%), var(--content) 7%);
+  --g-earthd: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--warm) 42%), var(--content) 30%);
+  --g-rock: var(--content);
+  --g-on-rock: color-mix(in oklab, var(--surface), var(--content) 14%);
+  --g-hollow: color-mix(in oklab, var(--surface), var(--warm) 9%);
+  --g-tunnel: color-mix(in oklab, var(--surface), var(--warm) 18%);
+  --g-lit: var(--surface);
+  --g-edge: color-mix(in oklab, var(--warm), var(--content) 62%);
+  --g-dim1: color-mix(in oklab, var(--surface), var(--content) 72%);
+  --g-dim2: color-mix(in oklab, var(--surface), var(--accent) 78%);
+  --g-dim3: color-mix(in oklab, var(--surface), var(--signal) 78%);
+  --g-grassd: color-mix(in oklab, var(--cool), var(--content) 45%);
+  --g-stone: color-mix(in oklab, var(--surface), var(--content) 48%);
+  --g-stonel: color-mix(in oklab, var(--surface), var(--content) 28%);
+  --g-bone: color-mix(in oklab, var(--surface), var(--warm) 10%);
+  --g-root: color-mix(in oklab, var(--warm), var(--content) 55%);
+  --g-lamp: var(--warm);
+  --g-fur: color-mix(in oklab, var(--warm), var(--content) 26%);
+  --g-furd: color-mix(in oklab, var(--warm), var(--content) 55%);
+  --g-furl: color-mix(in oklab, var(--surface), var(--warm) 34%);
+  --g-ol: var(--content);
+  --g-tooth: var(--surface);
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.contact.over-ground {
+  padding-bottom: var(--space-4);
+}
+.contact .offer {
+  color: var(--content);
+  margin-top: var(--space-3);
+}
+html:not(.js) .contact .offer {
+  display: none;
+}
+
+.burrow {
+  --px: 2px;
+  position: relative;
+  overflow-x: clip;
+}
+.burrow-stage {
+  position: relative;
+  height: calc(252 * var(--px));
+}
+.burrow-still,
+.burrow-world {
+  position: absolute;
+  top: 0;
+  image-rendering: pixelated;
+}
+.burrow-still {
+  left: 50%;
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  margin-left: calc(var(--w) * var(--px) / -2);
+}
+/* A path row is a line through the middle of its pixels. */
+.burrow-still path {
+  transform: translateY(0.5px);
+}
+.burrow-still.wide {
+  display: none;
+}
+.burrow-world {
+  left: 0;
+  touch-action: manipulation;
+}
+.burrow.live .burrow-still {
+  display: none;
+}
+@media (min-width: 640px) {
+  .burrow-stage {
+    height: calc(196 * var(--px));
+  }
+  .burrow-still.wide {
+    display: block;
+  }
+  .burrow-still.tall {
+    display: none;
+  }
+}
+@media (min-width: 1000px) {
+  .burrow {
+    --px: 3px;
+    margin-top: calc(var(--space-3) * -1);
+  }
+}
+.foot.under-ground {
+  position: relative;
+  padding-block: var(--space-2) var(--space-4);
+  background: var(--g-rock);
+  color: var(--g-on-rock);
+  box-shadow: 0 0 0 100vmax var(--g-rock);
+  clip-path: inset(0 -100vmax);
+}
+
+/* The rooms and the free plot are buttons over the picture. */
+.room,
+.plot {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.plot {
+  font-size: var(--step--1);
+  font-weight: 700;
+  line-height: 1.15;
+  transition: transform 120ms var(--ease-out);
+}
+.room:focus-visible,
+.plot:focus-visible {
+  outline: 3px solid var(--content);
+  outline-offset: 2px;
+}
+@media (min-width: 1000px) {
+  .plot {
+    font-size: var(--step-0);
+  }
+}
+
+/* The words of a visitor. */
+.say {
+  --edge: var(--px);
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: min(19rem, 100% - 2 * var(--space-2));
+  padding: var(--space-2);
+  background: var(--content);
+  color: var(--surface);
+  overflow-wrap: anywhere;
+  clip-path: polygon(0 var(--edge), var(--edge) var(--edge), var(--edge) 0, calc(100% - var(--edge)) 0, calc(100% - var(--edge)) var(--edge), 100% var(--edge), 100% calc(100% - var(--edge)), calc(100% - var(--edge)) calc(100% - var(--edge)), calc(100% - var(--edge)) 100%, var(--edge) 100%, var(--edge) calc(100% - var(--edge)), 0 calc(100% - var(--edge)));
+}
+.say p + p {
+  margin-top: 0.2rem;
+}
+.say .words {
+  font-size: var(--step-0);
+  line-height: 1.35;
+}
+.say .who {
+  font-size: var(--step--1);
+}
+.say-tip {
+  position: absolute;
+  z-index: 2;
+  width: calc(var(--px) * 6);
+  height: calc(var(--px) * 3);
+  margin-left: calc(var(--px) * -3);
+  background: var(--content);
+  clip-path: polygon(33.4% 0, 66.7% 0, 66.7% 33.4%, 83.4% 33.4%, 83.4% 66.7%, 100% 66.7%, 100% 100%, 0 100%, 0 66.7%, 16.7% 66.7%, 16.7% 33.4%, 33.4% 33.4%);
+}
+.say-tip.down {
+  transform: scaleY(-1);
+}
+
+/* The way down. */
+.lift {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--g-on-rock);
+  font-size: var(--step--1);
+}
+.lift button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lift[hidden],
+.lift [hidden] {
+  display: none;
+}
+.lift button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lift svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.lift .levels {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* The painter: the content of the big room. The room itself is in the canvas. */
+.wall {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.wall[hidden] {
+  display: none;
+}
+.wall-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.wall .x {
+  margin-right: -0.6rem;
+}
+.wall-grid {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+.wall-tools {
+  display: flex;
+  justify-content: space-between;
+}
+.wall-tools button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--content);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wall-tools svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+}
+.wall-tools i {
+  width: 24px;
+  height: 24px;
+  background: var(--ink);
+  transition: transform 120ms var(--ease-out);
+}
+.wall-tools [aria-pressed="true"] i {
+  transform: scale(1.17);
+  box-shadow: 0 0 0 3px var(--g-hollow), 0 0 0 6px var(--ink);
+}
+.wall-tools button:active i,
+.wall-tools button:active svg {
+  transform: scale(0.9);
+}
+.wall input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--g-edge);
+  border-radius: 0;
+  background: var(--g-lit);
+  color: var(--content);
+  font: inherit;
+  font-size: 1rem;
+  caret-color: var(--accent);
+}
+.wall input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.wall-line {
+  position: relative;
+}
+.wall-line output {
+  position: absolute;
+  right: 0.75rem;
+  top: 0;
+  line-height: 2.75rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.wall-line.near input {
+  padding-right: 2.75rem;
+}
+.wall-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+}
+.wall-note {
+  min-height: 2.6em;
+  font-size: var(--step--1);
+  line-height: 1.3;
+  color: var(--muted);
+}
+.wall-note.fault {
+  color: var(--content);
+  font-weight: 700;
+}
+.wall-form {
+  display: grid;
+  gap: var(--space-1);
+  align-content: end;
+}
+@media (min-width: 1000px) {
+  .wall {
+    grid-template-columns: auto 18rem;
+    column-gap: var(--space-3);
+  }
+  .wall-top {
+    grid-column: 1 / -1;
+    min-height: 3.375rem;
+  }
+}

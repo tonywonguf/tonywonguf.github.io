@@ -2,6 +2,7 @@
 // One full page for one variant. The main page and every role variant use it.
 import Base from "../layouts/Base.astro";
 import Icon from "./Icon.astro";
+import Burrow from "./Burrow.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -24,6 +25,8 @@ interface Props { variant: any }
 const { variant } = Astro.props;
 const { items, resume } = variantData(variant);
 const isMain = variant.id === "main";
+// The guest book is in the page only when it has a store.
+const guestStore = isMain ? (process.env.GUEST_STORE ?? (site as any).guestStore ?? "") : "";
 const email = encodeEmail(site.email.user, site.email.domain);
 const resumeUrl = `/resume/${resume.file}`;
 
@@ -149,7 +152,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
       </figure>
     </section>
 
-    <section id="contact" class="contact wrap" aria-labelledby="contact-h">
+    <section id="contact" class:list={["contact wrap", guestStore && "over-ground"]} aria-labelledby="contact-h">
       <h2 id="contact-h">Contact</h2>
       <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
       <div class="actions">
@@ -157,10 +160,12 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
         <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
         <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
       </div>
+      {guestStore && <p class="offer">Or dig a room under this page and paint its wall. It stays.</p>}
     </section>
+    {guestStore && <Burrow store={guestStore} />}
   </main>
 
-  <footer class="foot wrap">
+  <footer class:list={["foot wrap", guestStore && "under-ground"]}>
     <p>Built with Astro and three.js. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023). <a href="/THIRD-PARTY-NOTICES.txt">Third-party notices</a></p>
   </footer>
 
