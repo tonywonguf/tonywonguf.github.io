@@ -142,7 +142,8 @@ test.describe("resume sheet (G5)", () => {
     const img = sheet.locator(".pdf-fallback img").first();
     await expect(img).toBeVisible();
     await expect(img).toHaveAttribute("alt", /resume of Tony Wong/);
-    expect(await img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(1000);
+    // The box of the picture is on the screen before its file is there.
+    await expect.poll(() => img.evaluate((i) => (i.complete ? i.naturalWidth : 0)), { timeout: 10000 }).toBeGreaterThan(1000);
     await ctx.close();
   });
   test("a browser with a PDF viewer gets the PDF inline, over the pictures", async ({ browser }) => {
