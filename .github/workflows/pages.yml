@@ -33,14 +33,41 @@ jobs:
       - run: npm run build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
-  deploy:
+  # The same browser tests as before, in five parts at the same time. A failure stops the deploy.
+  e2e:
     needs: build
+    name: e2e ${{ matrix.shard }}/5
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/5
+
+  deploy:
+    needs: [build, e2e]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

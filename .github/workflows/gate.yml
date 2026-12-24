@@ -100,3 +100,30 @@ jobs:
       - run: node scripts/mutate.mjs --base "origin/$BASE" --max 120 --workers 4 --limit 360
         env:
           BASE: ${{ github.base_ref || 'main' }}
+
+  # Pictures and a video of the page on a WebKit iPhone, for the review. This job tests nothing.
+  look:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
+      - run: npx playwright install --with-deps webkit
+      - run: node scripts/look.mjs look
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look
+          path: look
+          retention-days: 7
