@@ -1,6 +1,7 @@
 // The guest book on the page, without the DOM: the marks of this device, the marks of all
 // visitors, and the way to the store. docs/guest-book.md is the contract. Nothing here throws:
-// a store that does not answer only means that a mark waits.
+// a store that does not answer only means that a mark waits. `wait` says why: "away" (no answer),
+// "slow" (too many marks from this network today) or "full" (the book is full for today).
 import { VERSION, readMark } from "./mark.js";
 import { solve } from "./pow.js";
 
@@ -11,11 +12,13 @@ const HASHES = 400; // for each step of the proof of work: about 3 ms on a phone
 const TICKET_MIN = 2_200; // the store refuses a ticket that is younger than 2 s
 const TICKET_MAX = 100 * 60_000; // and one that is older than 2 h
 const PATIENCE = 8_000;
+const WHY = { 429: "slow", 503: "full" }; // each other trouble is "away"
 
 const rowToMark = ([id, art, name, text, day]) => {
   const mark = readMark({ v: VERSION, art, name, text });
   return mark && Number.isSafeInteger(id) && id > 0 ? { id, art, name: mark.name, text: mark.text, day: String(day).slice(0, 10) } : null;
 };
+const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10); // the store counts in UTC days
 const same = (a, b) => a.art === b.art && a.name === b.name && a.text === b.text;
 
 export function createGuestbook({
@@ -78,7 +81,7 @@ export function createGuestbook({
       const found = m.id
         ? known.get(m.id)
         : m.sent && [...known.values()].find((k) => same(k, m) && !own.some((o) => o.id === k.id));
-      if (found) change(m.key, { id: found.id, day: found.day, state: "shown" });
+      if (found) change(m.key, { id: found.id, day: found.day, state: "shown", wait: null });
     }
   }
 
@@ -126,7 +129,7 @@ export function createGuestbook({
     try {
       for (let round = 0; round < 2; round++) {
         const ready = await claim();
-        if (!ready) break;
+        if (!ready) return change(mark.key, { wait: "away" });
         const early = TICKET_MIN - (now() - ready.at);
         if (early > 0) await pause(early);
         change(mark.key, { sent: true });
@@ -135,11 +138,11 @@ export function createGuestbook({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ v: VERSION, art: mark.art, name: mark.name, text: mark.text, ticket: ready.ticket, nonce: ready.nonce }),
         });
-        if (answer?.status === 201 && answer.body?.id) return change(mark.key, { id: answer.body.id, day: answer.body.day, state: answer.body.state === "shown" ? "shown" : "held" });
-        if (answer?.status === 400) return change(mark.key, { state: "held" }); // The store never takes it: do not ask again.
-        if (answer?.status !== 409) break;
+        if (answer?.status === 201 && answer.body?.id) return change(mark.key, { id: answer.body.id, day: answer.body.day, state: answer.body.state === "shown" ? "shown" : "held", wait: null });
+        if (answer?.status === 400) return change(mark.key, { state: "held", wait: null }); // The store never takes it: do not ask again.
+        if (answer?.status !== 409) return change(mark.key, { wait: WHY[answer?.status] ?? "away", tried: dayOf(now()) });
       }
-      return own.find((m) => m.key === mark.key);
+      return change(mark.key, { wait: "away" });
     } finally {
       sending.delete(mark.key);
     }
@@ -156,14 +159,14 @@ export function createGuestbook({
       if (!good) return null;
       const at = now();
       const key = `${at.toString(36)}-${own.length}`;
-      const mark = { key, id: null, art, name: good.name, text: good.text, day: new Date(at).toISOString().slice(0, 10), state: "waiting" };
+      const mark = { key, id: null, art, name: good.name, text: good.text, day: dayOf(at), state: "waiting", wait: null };
       own = [...own, mark];
       write();
       return { ...(await send(mark)) };
     },
-    /** Send the marks that wait. */
+    /** Send the marks that wait. When the book was full, the next try is on the next day. */
     async flush() {
-      for (const m of own.filter((m) => m.state === "waiting")) await send(m);
+      for (const m of own) if (m.state === "waiting" && !(m.wait === "full" && m.tried === dayOf(now()))) await send(m);
     },
   };
 }
