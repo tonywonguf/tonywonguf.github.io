@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { guestData } from "../../scripts/guest-data.mjs";
 import { sweep } from "../../scripts/sweep.mjs";
+import { createGuestbook } from "../../src/lib/guestbook.js";
 
 const ART = "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
 const mark = (id, name = "Ana", text = "hello") => [id, ART, name, text, "2026-12-24"];
@@ -118,8 +119,22 @@ describe("the marks of the daily build", () => {
     await guestData({ api, out });
     expect(existsSync(join(out, "all", "009.json"))).toBe(false);
   });
-  it("are written by the script itself, which has no address now", () => {
-    const out = execFileSync(process.execPath, ["scripts/guest-data.mjs"], { encoding: "utf8" });
+  it("have the five fields of a mark and nothing more", async () => {
+    const api = await serve(storeOf([[...mark(1), "a new field"]]));
+    const { latest, file } = await build({ api });
+    expect([latest.marks, file("000").marks]).toEqual([[mark(1)], [mark(1)]]);
+  });
+  it("have the names that the page asks for", async () => {
+    const marks = [mark(1), mark(1000), mark(1001), mark(2000), mark(2001)];
+    const api = await serve(storeOf(marks));
+    const { out } = await build({ api });
+    const get = async (url) => ({ status: 200, json: async () => JSON.parse(readFileSync(join(out, url.replace("/guest/", "")), "utf8")) });
+    const book = createGuestbook({ fetch: get, storage: { getItem: () => null, setItem() {} } });
+    for (const [id] of marks) expect((await book.older(id)).map((m) => m.id)).toContain(id);
+    expect((await book.load()).marks.map((m) => m.id)).toEqual([2001, 2000, 1001, 1000, 1]);
+  });
+  it("are written by the script itself, which makes no request offline", () => {
+    const out = execFileSync(process.execPath, ["scripts/guest-data.mjs"], { encoding: "utf8", env: { ...process.env, SITE_OFFLINE: "1" } });
     expect(out).toBe("guest book: 0 marks (empty)\n");
     expect(JSON.parse(readFileSync("public/guest/latest.json", "utf8"))).toEqual(page([]));
   });

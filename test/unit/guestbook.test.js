@@ -74,6 +74,19 @@ describe("load", () => {
   });
 });
 
+describe("older", () => {
+  test("asks for the file of the site that holds the id, and never the store", async () => {
+    const { book, net } = open({ static: (_, path) => [200, { v: 1, total: 2500, marks: path === "/guest/all/001.json" ? [row(1001), row(2000, other)] : [] }] });
+    expect((await book.older(1001)).map((m) => m.id)).toEqual([1001, 2000]);
+    expect(await book.older(1000)).toEqual([]);
+    await book.older(2001);
+    expect(net.calls.map((c) => c.path)).toEqual(["/guest/all/001.json", "/guest/all/000.json", "/guest/all/002.json"]);
+  });
+  test("gives null when the file does not come", async () => {
+    for (const bad of [null, [404], [200, { v: 1 }], [200, { v: 2, marks: [] }]]) expect(await open({ static: bad }).book.older(5)).toBeNull();
+  });
+});
+
 describe("leave", () => {
   test("keeps the mark on the device before the store answers, then takes its number", async () => {
     let atSend;

@@ -29,7 +29,8 @@ async function fromStore(api) {
   const marks = [];
   for (let after = 0; ; ) {
     const page = (await getMarks(api, `v1/marks?after=${after}&limit=${PAGE}`)).marks;
-    if (!page.length) return { marks: marks.filter(isRow) };
+    // The files are public, so a field that the store adds later does not go into them by itself.
+    if (!page.length) return { marks: marks.filter(isRow).map((row) => row.slice(0, 5)) };
     const last = page.at(-1)[0];
     if (!(last > after)) throw new Error("the store gives the same page again");
     marks.push(...page);
