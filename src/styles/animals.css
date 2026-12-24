@@ -17,6 +17,10 @@ main {
 .wild + .wild {
   margin-top: var(--space-3);
 }
+/* The web keeps room for three names, so the next scene can come nearer. */
+.wild-kumodesu + .wild-murmel {
+  margin-top: var(--space-1);
+}
 .wild-scene {
   position: relative;
   height: calc(var(--h) * var(--c));

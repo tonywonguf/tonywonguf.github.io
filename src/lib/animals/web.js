@@ -99,13 +99,10 @@ export function ripple(w, x, y, amp) {
   if (w.ripples.length > 5) w.ripples.shift();
 }
 
-/** The place of the picked bundle k of n. chars: the length of the longest name below the web. */
-export function spot(w, k, chars = 8, n = 3) {
+/** The place of the picked bundle k. chars: the length of the longest name below the web. */
+export function spot(w, k, chars = 8) {
   const { rows, hub } = w.L;
-  if (rows.x) return { x: rows.x, y: rows.y + k * rows.step };
-  // Fewer bundles hang lower, so there is no empty band below them.
-  const y = rows.y + (k + Math.max(0, 3 - n) / 2) * rows.step;
-  return { x: Math.round(Math.max(hub[0] - 74, hub[0] - (chars * CHAR.narrow) / 2 - 5)), y: Math.round(y) };
+  return { x: rows.x ?? Math.round(Math.max(hub[0] - 74, hub[0] - (chars * CHAR.narrow) / 2 - 5)), y: rows.y + k * rows.step };
 }
 
 /**
@@ -153,7 +150,7 @@ export function ask(w, score, picks, { jump = false, amp = 3, chars = 8 } = {}) 
   const keep = new Set(picks);
   for (const p of w.picks) if (!keep.has(p.i)) p.up = true;
   w.picks = w.picks.filter((p) => !p.up || !jump);
-  const slot = (i) => spot(w, picks.indexOf(i), chars, picks.length);
+  const slot = (i) => spot(w, picks.indexOf(i), chars);
   for (const p of w.picks) if (!p.up) p.slot = slot(p.i);
   w.queue = picks.filter((i) => !w.picks.some((p) => p.i === i && !p.up)).map((i) => ({ i, slot: slot(i) }));
   const [dx, dy] = w.L.door;

@@ -69,7 +69,7 @@ const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HI
             </div>
             <ul class="picks" role="list" aria-label="Picked skills" data-picks>
               {first.hits.map((p: any, k: number) => {
-                const [a, b] = [spot(webs.wide, k), spot(webs.narrow, k, first.chars, first.picks.length)];
+                const [a, b] = [spot(webs.wide, k), spot(webs.narrow, k, first.chars)];
                 return <li class={`at${p.maybe ? " maybe" : ""}`} style={at(a.x, a.y, b.x, b.y)}>{p.name}{p.maybe && <small> maybe</small>}</li>;
               })}
             </ul>
