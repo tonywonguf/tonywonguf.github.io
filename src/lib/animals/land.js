@@ -24,26 +24,25 @@ const LEAF = [
   `),
 ];
 
-/** Bunches of leaves: [x, y, radius] each. The dark ones lie behind the lit ones. */
+/** Bunches of leaves: [x, y, radius] each. Each bunch has its own small surface. */
 export function leaves(g, bunches, seed) {
   const r = rng(seed);
   for (const [x, y, R] of bunches) {
-    const l = grid(g.w, g.h);
-    const n = Math.round(R * 3.2);
-    for (let i = 0; i < n; i++) {
+    const W = Math.ceil(R * 1.5) + 6, H = Math.ceil(R * 0.7) + 6;
+    const l = grid(W * 2, H * 2);
+    for (let i = 0; i < Math.round(R * 3.2); i++) {
       const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
-      stamp(l, LEAF[Math.floor(r() * 3)], x + Math.cos(a) * d * 1.5 - 2, y + Math.sin(a) * d * 0.7 - 2, { flip: r() > 0.5 });
+      stamp(l, LEAF[Math.floor(r() * 3)], W + Math.cos(a) * d * 1.5 - 2, H + Math.sin(a) * d * 0.7 - 2, { flip: r() > 0.5 });
     }
     // The lower side of a bunch is in shadow.
-    for (let j = Math.round(y + R * 0.15); j < l.h; j++)
-      for (let i = 0; i < l.w; i++) if (l.a[j * l.w + i]) l.a[j * l.w + i] = Math.max(T.g2, l.a[j * l.w + i] - 1);
-    cap(l, 1, T.snow, y);
+    for (let i = Math.round(H + R * 0.15) * l.w; i < l.a.length; i++) if (l.a[i]) l.a[i] = Math.max(T.g2, l.a[i] - 1);
+    cap(l, 1, T.snow, H);
     for (let i = 0; i < R * 0.6; i++) {
-      const X = Math.round(x + (r() - 0.5) * R * 2.2), Y = Math.round(y + (r() - 0.5) * R);
+      const X = Math.round(W + (r() - 0.5) * R * 2.2), Y = Math.round(H + (r() - 0.5) * R);
       if (at(l, X, Y) && at(l, X + 1, Y + 1)) { put(l, X, Y, T.bloom); put(l, X + 1, Y, T.bloom); put(l, X, Y + 1, T.bloom); }
     }
     outline(l);
-    stamp(g, l, 0, 0);
+    stamp(g, l, x - W, y - H);
   }
 }
 

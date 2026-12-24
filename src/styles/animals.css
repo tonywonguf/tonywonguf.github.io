@@ -15,7 +15,7 @@ main {
   position: relative;
 }
 .wild + .wild {
-  margin-top: var(--space-5);
+  margin-top: var(--space-3);
 }
 .wild-scene {
   position: relative;
@@ -26,6 +26,7 @@ main {
   --w: 216;
   position: absolute;
   top: 0;
+  left: calc(50% - var(--w) * var(--c) / 2);
   left: round(calc(50% - var(--w) * var(--c) / 2), 1px);
   width: calc(var(--w) * var(--c));
   height: calc(var(--h) * var(--c));
@@ -166,23 +167,28 @@ main {
   outline-offset: -8px;
 }
 
-/* Kumodesu */
+/* While the key is held, a long touch must not select the text around it. */
+.wilds.talking {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Kumodesu. A picked name is one line beside its bundle. */
 .picks li {
-  width: max-content;
-  max-width: calc(60 * var(--c));
-  transform: translateX(-50%);
+  height: calc(11 * var(--c));
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  margin-left: calc(8 * var(--c));
   font-weight: 700;
   font-size: var(--step--1);
-  line-height: 1.2;
-  text-align: center;
-  text-wrap: balance;
+  line-height: 1;
 }
 .picks li.maybe {
-  color: var(--muted);
   font-weight: 400;
 }
 .picks small {
-  display: block;
+  color: var(--muted);
   font-size: inherit;
 }
 .js .moving .picks li {
@@ -193,6 +199,27 @@ main {
     opacity: 0;
     translate: 0 -6px;
   }
+}
+/* A name at its square in the web. */
+.tag {
+  padding-inline: 0.25rem;
+  transform: translateX(-50%);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.tag.under {
+  opacity: 0;
+}
+.tag.hot {
+  color: var(--content);
+}
+.only-wide {
+  display: none;
 }
 .none {
   width: max-content;
@@ -213,12 +240,20 @@ main {
 }
 
 /* Murmel */
+/* A bubble and a room name stay inside a narrow screen; the tail stays above the marmot. */
+.bub,
+.job {
+  --col: calc(50cqw + var(--x) * var(--c));
+  --half: min(28 * var(--c), 16cqw);
+  --mid: clamp(var(--half) + 0.4rem, var(--col), 100cqw - var(--half) - 0.4rem);
+  left: var(--mid);
+  transform: translateX(-50%);
+}
 .bub {
   --p: var(--c);
   width: max-content;
-  /* On a narrow phone the outer bubbles stay inside the screen. */
-  max-width: min(calc(60 * var(--c)), calc(100cqw - 130 * var(--c)));
-  padding: 0.35rem;
+  max-width: calc(2 * var(--half));
+  padding: 0.35rem 0.15rem 0.15rem;
   transform: translate(-50%, -100%);
   background: var(--raised);
   box-shadow: 0 0 0 var(--p) var(--pw-g4);
@@ -231,7 +266,7 @@ main {
 .bub::after {
   content: "";
   position: absolute;
-  left: calc(50% - 3 * var(--c));
+  left: calc(50% + var(--col) - var(--mid) - 3 * var(--c));
   top: 100%;
   width: calc(6 * var(--c));
   height: calc(4 * var(--c));
@@ -239,7 +274,12 @@ main {
   clip-path: polygon(0 0, 100% 0, 100% 50%, 83% 50%, 83% 75%, 66% 75%, 66% 100%, 34% 100%, 34% 75%, 17% 75%, 17% 50%, 0 50%);
 }
 .bub p {
+  padding-inline: 0.35rem;
   text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .bub.quiet p {
   color: var(--muted);
@@ -261,8 +301,8 @@ main {
 }
 .acts {
   display: flex;
-  gap: 0.25rem;
-  margin-top: 0.4rem;
+  gap: 0.2rem;
+  margin-top: 0.35rem;
 }
 .acts button {
   flex: 1;
@@ -285,8 +325,7 @@ main {
   transform: translateY(2px);
 }
 .job {
-  width: calc(60 * var(--c));
-  transform: translateX(-50%);
+  width: calc(2 * var(--half));
   font-size: var(--step--1);
   line-height: 1.25;
   text-align: center;
@@ -309,19 +348,15 @@ main {
 
 /* saola: the text on the glass of the old screen. */
 .glass {
-  --x: -49;
-  --y: 12;
-  --w: 140;
-  --hh: 98;
-  position: absolute;
-  left: calc(50% + var(--x) * var(--c));
-  top: calc(var(--y) * var(--c));
-  width: calc(var(--w) * var(--c));
-  height: calc(var(--hh) * var(--c));
+  --gw: var(--bwn);
+  --gh: var(--bhn);
+  /* On a very narrow screen the right side of the monitor is out of view, and the text is not. */
+  width: min(calc(var(--gw) * var(--c)), calc(50cqw - var(--x) * var(--c) - 0.25rem));
+  height: calc(var(--gh) * var(--c));
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.7rem 0.8rem;
+  padding: 0.6rem 0.75rem;
   overflow: hidden;
 }
 .heard {
@@ -354,11 +389,6 @@ main {
 }
 /* On the frame of the screen, between the vents and the knobs. */
 .rec {
-  --x: 58;
-  --y: 112;
-  position: absolute;
-  left: calc(50% + var(--x) * var(--c));
-  top: calc(var(--y) * var(--c));
   height: calc(11 * var(--c));
   display: grid;
   align-items: center;
@@ -429,55 +459,80 @@ main {
     gap: var(--space-3);
   }
   .wild-name {
-    font-size: var(--step-3);
+    font-size: clamp(2.5rem, 4vw, 3.25rem);
+    letter-spacing: -0.035em;
+  }
+  .wild-gh {
+    font-size: var(--step-0);
+  }
+  .wild-text p {
+    margin-top: var(--space-1);
+    font-size: var(--step-1);
+    line-height: 1.35;
+  }
+  .ctl :is(textarea, input),
+  .key {
+    min-height: 3.75rem;
   }
   .wild-kumodesu .wild-side {
-    top: calc(52 * var(--c));
+    top: calc(26 * var(--c));
   }
   .wild-kumodesu .ctl {
-    margin-top: var(--space-3);
+    margin-top: var(--space-2);
   }
   .wild-murmel .wild-side {
-    top: calc(14 * var(--c));
+    top: calc(12 * var(--c));
   }
   /* The tree of the web goes on into the hill, so there is no gap between these two. */
   .wild-kumodesu + .wild-murmel {
     margin-top: 0;
   }
   .wild-saola .wild-side {
-    top: calc(58 * var(--c));
+    top: calc(44 * var(--c));
   }
   .wild-saola .wild-side > * {
-    width: 21rem;
+    width: 24rem;
   }
   .key-talk {
     min-height: 4.5rem;
     padding-inline: 2.2rem;
     font-size: var(--step-1);
   }
+  /* Here the names stand at the left of the bundles, below the words of the visitor. */
   .picks li {
+    margin-left: calc(-8 * var(--c));
+    translate: -100%;
+    font-size: var(--step-1);
+  }
+  .none {
+    transform: translateX(-100%);
     font-size: var(--step-0);
   }
+  .only-wide {
+    display: block;
+  }
+  .only-narrow {
+    display: none;
+  }
+  .bub,
+  .job {
+    --half: calc(31 * var(--c));
+  }
   .bub {
-    max-width: calc(62 * var(--c));
     padding: 0.7rem 0.8rem;
     font-size: var(--step-0);
   }
+  .bub p {
+    padding: 0;
+  }
   .job {
-    width: calc(90 * var(--c));
     font-size: var(--step-0);
   }
   .glass {
-    --x: 28;
-    --y: 22;
-    --w: 162;
-    --hh: 92;
-    gap: 0.8rem;
-    padding: 1.1rem 1.3rem;
-  }
-  .rec {
-    --x: 172;
-    --y: 116;
+    --gw: var(--bw);
+    --gh: var(--bh);
+    gap: 0.7rem;
+    padding: 1rem 1.25rem;
   }
   .heard {
     font-size: var(--step-0);
@@ -499,4 +554,10 @@ main {
 }
 .case-sum + .case-links {
   margin-top: var(--space-3);
+}
+/* On the smallest phones a prompt needs three lines. */
+@media (max-width: 23.4rem) {
+  .ctl textarea {
+    min-height: 5.6rem;
+  }
 }
