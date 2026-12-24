@@ -4,3 +4,4 @@ node_modules/
 .taste-skill/
 .astro/
 public/guest/
+server/guest/wrangler.toml

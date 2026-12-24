@@ -6,6 +6,7 @@
 //   word    only a full word, also in single letters ("w o r d")
 //   *word   also inside a longer word, and in pieces that give exactly the word ("wo rd")
 //   +word   also over all borders, with other letters around it ("xwo rdx")
+//   =word   a normal word that contains a listed word: it never counts
 //
 // Doubled letters: "wooord" is "word". A double letter of the listed word must be there, so
 // "as" is not a word with "ss".
@@ -22,12 +23,15 @@ const MASKED = /\p{L}\*+\p{L}|(?<![\p{L}*])\p{L}{1,3}\*{2}/u;
 
 const addToSum = (sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 65521;
 
+const runsOf = (word) => word.match(/(.)\1*/gu);
+const singleOf = (word) => runsOf(word).map((run) => run[0]);
+
 /** The list entry of a line of the plain word list. */
 export function wordEntry(line) {
-  const [, reach, word] = /^([*+]?)(.+)$/.exec(line);
-  const runs = fold(plain(word)).match(/(.)\1*/g);
-  const single = runs.map((run) => run[0]);
-  return [single.reduce(addToSum, 0), shortHash(single.join("")), reach, runs.flatMap((run, i) => (run.length > 1 ? [i] : []))];
+  const [, reach, word] = /^([*+=]?)(.+)$/.exec(line);
+  const folded = fold(plain(word));
+  const single = singleOf(folded);
+  return [single.reduce(addToSum, 0), shortHash(single.join("")), reach, runsOf(folded).flatMap((run, i) => (run.length > 1 ? [i] : []))];
 }
 
 export function readList(entries) {
@@ -36,10 +40,17 @@ export function readList(entries) {
   return list;
 }
 
+function isNormal(word, list) {
+  const single = singleOf(word);
+  const near = list.get(single.reduce(addToSum, 0))?.filter((entry) => entry.reach === "=");
+  return Boolean(near?.length) && near.some((entry) => entry.hash === shortHash(single.join("")));
+}
+
 /** True when the name and the text together have a word of the list. */
 export function hasListedWord(name, text, list) {
   if (MASKED.test(`${name} ${text}`)) return true;
-  const letters = wordsOf(`${name} ${text}`).flatMap(({ word, spelled }, at) =>
+  const words = wordsOf(`${name} ${text}`).filter(({ word }) => !isNormal(word, list));
+  const letters = words.flatMap(({ word, spelled }, at) =>
     [...word].map((c, i) => ({ c, at, spelled, first: i === 0, last: i === word.length - 1 })));
   for (let start = 0; start < letters.length; start++) {
     const from = letters[start];

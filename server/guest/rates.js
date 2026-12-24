@@ -2,7 +2,7 @@
 
 export const PER_DAY = 3; // marks of one network
 export const GAP = 10_000; // ms between two marks of one network
-export const DAY_MAX = 500; // marks of all visitors
+export const DAY_MAX = 750; // marks of all visitors
 export const HOUR_MAX = 40; // marks in the last hour that show at once
 export const SAME_MAX = 2; // marks with the same picture that show at once
 

@@ -1,0 +1,28 @@
+# Copy to wrangler.toml in this folder and write the two database ids. Git ignores the copy.
+name = "tile-marks"
+pages_build_output_dir = "./pages"
+compatibility_date = "2026-12-01"
+
+[env.preview.vars]
+ORIGINS = "http://127.0.0.1:4321"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "tile-marks-test"
+database_id = "ID_OF_TILE_MARKS_TEST"
+migrations_dir = "migrations"
+
+[env.preview.ai]
+binding = "AI"
+
+[env.production.vars]
+ORIGINS = "https://tonywonguf.github.io"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "tile-marks"
+database_id = "ID_OF_TILE_MARKS"
+migrations_dir = "migrations"
+
+[env.production.ai]
+binding = "AI"

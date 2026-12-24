@@ -62,9 +62,9 @@ export function sha256(input) {
   return out;
 }
 
-/** The first `bytes` bytes of the hash as hex, for the lists and keys of the store. */
-export const shortHash = (text, bytes = 6) =>
-  [...sha256(text).subarray(0, bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+/** The first 6 bytes of the hash as hex, for the lists and keys of the store. */
+export const shortHash = (text) =>
+  [...sha256(text).subarray(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** True when SHA-256 of `ticket:nonce` starts with `bits` zero bits. */
 export function isSolved(ticket, nonce, bits) {

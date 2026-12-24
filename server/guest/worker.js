@@ -4,8 +4,8 @@
 import { decodeArt, readMark } from "../../src/lib/mark.js";
 import { isSolved } from "../../src/lib/pow.js";
 import { checkWords } from "./check.js";
-import { judge } from "./guard.js";
-import { hasListedShape, pictureKey } from "./pictures.js";
+import { PROOF, judge } from "./guard.js";
+import { hasListedShape, pictureKey, readShapes } from "./pictures.js";
 import { DAY_MAX, GAP, HOUR_MAX, PER_DAY, SAME_MAX, dayBefore, dayOf, firstSlot, networkOf, slotOf } from "./rates.js";
 import { BITS, makeTicket, randomText, readTicket, sign } from "./ticket.js";
 import pictures from "./pictures.json" with { type: "json" };
@@ -16,7 +16,7 @@ const BODY_MAX = 800;
 const PAGE = 200;
 const PAGE_MAX = 500;
 const WORDS = readList(words);
-const PICTURES = new Set(pictures);
+const SHAPES = readShapes(pictures);
 
 const answer = (status, body, keep = "no-store") =>
   Response.json(body, { status, headers: { "Cache-Control": keep, "X-Content-Type-Options": "nosniff" } });
@@ -161,37 +161,42 @@ async function add(request, env, now) {
     .bind(day, who, now, PER_DAY, GAP)
     .first();
   if (!seen) return refuse(429, "SLOW_DOWN");
+  // Why here: the count must come before the call of the model, so its cost has a fixed limit.
+  const open = await db
+    .prepare(
+      `INSERT INTO usage (day, posts) VALUES (?, 1)
+       ON CONFLICT (day) DO UPDATE SET posts = posts + 1 WHERE posts < ?
+       RETURNING posts`,
+    )
+    .bind(day, DAY_MAX)
+    .first();
+  if (!open) return refuse(503, "CLOSED");
 
   const cells = decodeArt(mark.art);
   const key = pictureKey(cells);
-  const [, , hour, same, today] = await db.batch([
+  const [, , hour, same] = await db.batch([
     db.prepare("DELETE FROM pace WHERE slot < ?").bind(firstSlot(now)),
     db.prepare("INSERT INTO pace (slot, n) VALUES (?, 1) ON CONFLICT (slot) DO UPDATE SET n = n + 1").bind(slotOf(now)),
     db.prepare("SELECT SUM(n) AS n FROM pace"),
     db.prepare("SELECT COUNT(*) AS n FROM marks WHERE day IN (?, ?) AND key = ?").bind(day, dayBefore(now), key),
-    db.prepare("SELECT COUNT(*) AS n FROM marks WHERE day = ?").bind(day),
   ]);
-  // The write below has the same rule. Here it keeps the words of a refused mark from the model.
-  if (today.results[0].n >= DAY_MAX) return refuse(503, "CLOSED");
 
   const why = [
     same.results[0].n >= SAME_MAX && "same",
-    hasListedShape(cells, PICTURES) && "picture",
+    hasListedShape(cells, SHAPES) && "picture",
     hour.results[0].n > HOUR_MAX && "busy",
     ...checkWords(mark.name, mark.text, WORDS),
   ].filter(Boolean);
-  if (!why.length && (mark.name || mark.text)) {
-    const verdict = await judge(env, mark.name, mark.text);
-    if (verdict !== "safe") why.push(verdict);
-  }
+  const asks = !why.length && Boolean(mark.name || mark.text);
+  const word = asks ? await judge(env, mark.name, mark.text) : "";
+  if (asks && word !== "safe") why.push(word);
   const state = why.length ? "held" : "shown";
   const row = await db
     .prepare(
-      `INSERT INTO marks (v, art, name, text, day, state, why, key)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM marks WHERE day = ?) < ?
-       RETURNING id`,
+      `INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .bind(mark.v, mark.art, mark.name, mark.text, day, state, why.join(" "), key, day, DAY_MAX)
+    .bind(mark.v, mark.art, mark.name, mark.text, day, state, why.join(" "), key, word, asks ? PROOF : "")
     .first();
-  return row ? answer(201, { id: row.id, day, state }) : refuse(503, "CLOSED");
+  return answer(201, { id: row.id, day, state });
 }

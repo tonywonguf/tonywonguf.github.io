@@ -6,7 +6,7 @@
 //   --judge NAME  the recorded answer of the safety model: safe (default), unsafe, empty, long,
 //              json, error or never. No model is called.
 // For a store that does not answer at all, do not start this server.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
@@ -19,10 +19,13 @@ import { samples } from "./samples.js";
 import { randomText } from "./ticket.js";
 import worker from "./worker.js";
 
+const MIGRATIONS = new URL("migrations/", import.meta.url);
+export const migrations = readdirSync(MIGRATIONS).sort().map((file) => readFileSync(new URL(file, MIGRATIONS), "utf8"));
+
 /** The part of the D1 interface that the worker uses, on node:sqlite. */
-export function openD1(path = ":memory:") {
+export function openD1(path = ":memory:", files = migrations) {
   const db = new DatabaseSync(path);
-  db.exec(readFileSync(new URL("schema.sql", import.meta.url), "utf8"));
+  for (const sql of files) db.exec(sql);
   const statement = (sql, values = []) => {
     const all = () => ({ success: true, results: db.prepare(sql).all(...values) });
     return {
@@ -38,6 +41,7 @@ export function openD1(path = ":memory:") {
   };
   return {
     prepare: (sql) => statement(sql),
+    exec: async (sql) => db.exec(sql),
     // D1 runs a batch as one transaction.
     async batch(statements) {
       db.exec("BEGIN");
@@ -54,7 +58,7 @@ export function openD1(path = ":memory:") {
 }
 
 export async function addSamples(db, count) {
-  const add = db.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key) VALUES (1, ?, ?, ?, ?, 'shown', '', ?)");
+  const add = db.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model) VALUES (1, ?, ?, ?, ?, 'shown', '', ?, 'safe', 'example')");
   await db.batch(samples(count).map((m) => add.bind(m.art, m.name, m.text, m.day, pictureKey(decodeArt(m.art)))));
 }
 

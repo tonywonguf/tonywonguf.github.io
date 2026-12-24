@@ -32,16 +32,21 @@ A Cloudflare Pages project with one Function (`server/guest/worker.js`) and one 
 
 | Table | Columns |
 |---|---|
-| `marks` | `id` (integer, increases), `v`, `art`, `name`, `text`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture) |
+| `marks` | `id` (integer, increases), `v`, `art`, `name`, `text`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture), `judge` (the answer word of the safety model), `model` (its name and the version of our template) |
 | `totals` | `state`, `n` (the number of marks in this state) |
 | `spent` | `ticket` (the random id in the ticket), `day` (the day on which the ticket ends) |
 | `seen` | `day`, `who`, `n`, `last` (time of the last mark in ms) |
 | `salts` | `day`, `salt` |
 | `pace` | `slot` (a step of 10 minutes), `n` (the marks in this step) |
+| `usage` | `day`, `posts` (for the limit of a day), `checks`, `prompt_tokens`, `completion_tokens`, `most` (the largest input of one check). No words. |
 
-`server/guest/schema.sql` makes the tables. A day is always a UTC date. The triggers of `marks` keep `totals` correct, also when a command changes a state.
+The numbered files in `server/guest/migrations/` make the tables. They also work on a database that is there already. A day is always a UTC date. The triggers of `marks` keep `totals` correct, also when a command changes a state.
 
-No command and no code deletes a row of `marks`, and a trigger stops a `DELETE`. A mark that must go away gets the state `hidden`.
+The database itself has these rules, so no code and no command can go around them:
+
+- A row with the state `shown` and a name or a text needs `judge` = `safe` and a `model` that is not empty.
+- The words, the drawing and the day of a mark never change, because the proof is for these words only.
+- No row of `marks` is deleted. A mark that must go away gets the state `hidden`.
 
 ### Privacy
 
@@ -98,24 +103,39 @@ The body has 800 bytes or less. `nonce` is a whole number from 0. Answer `201`:
 | 400 | `BAD_MARK` | The format is wrong, or the body is too long. |
 | 409 | `BAD_TICKET` | The ticket is old, used or not signed, or the nonce is wrong. Get a new ticket and send again. |
 | 429 | `SLOW_DOWN` | More than 3 marks in one day from one network, or less than 10 seconds after the last one. |
-| 503 | `CLOSED` | More than 500 marks in one day. |
+| 503 | `CLOSED` | More than 750 posts in one UTC day, for the whole site. The page keeps the mark and sends it the next day. |
 
 `429` and `503` use up the ticket. For the next try, get a new one.
+
+The 750 posts are all marks that pass the limit of their network, also marks with only a drawing and marks that end as `held`. The store counts a post in one statement before it calls the model, so requests at the same moment cannot pass the limit.
 
 ### The automatic check
 
 The store does these steps in this order. A mark that passes all of them becomes `shown` at once. If a step stops it, it becomes `held`, and only a person can show it. A later step can never show what an earlier step held.
 
 1. Format. A mark with a fault is refused (`BAD_MARK`) and not stored.
-2. Rate and pictures. It is the first or the second mark with this picture on this date and the date before (a picture that is moved, turned or mirrored is the same picture). The picture is not on the list of blocked pictures (also moved, turned or mirrored). Fewer than 40 marks came in the last hour (60 to 70 minutes, because the store counts in steps of 10 minutes).
+2. Rate and pictures. It is the first or the second mark with this picture on this date and the date before (a picture that is moved, turned or mirrored is the same picture). The picture has no shape from the list of blocked shapes. See "The drawing". Fewer than 40 marks came in the last hour (60 to 70 minutes, because the store counts in steps of 10 minutes).
 3. Letters. A name or a text with a letter that the next steps cannot read waits for a person: each letter that is not a Latin letter with or without an accent. This also stops letters that only look like Latin letters.
 4. Word list. The name and the text together have no word from the list. See "The word list".
 5. Patterns: a spelled address ("dot com", "at gmail", `example .com`), the name of a message service, 7 or 8 digits in a run, also as words (two years with a dash are permitted), code (a letter with a bracket directly after it, SQL, shell), and orders to a machine ("ignore ... instructions", "system prompt", "you are now", a name such as "system" or "admin").
-6. Safety model. If there is a name or a text, the content safety model `@cf/meta/llama-guard-3-8b` reads it as data and answers safe or unsafe. `server/guest/guard.js` is the only place that calls it. Only the exact answer `safe` is safe. A different answer, an error, an empty allowance or no answer in 3 seconds counts as unknown, and unknown means `held`.
+6. Safety model. If there is a name or a text, the content safety model `@cf/meta/llama-guard-3-8b` reads the two together in one call, as data, and answers safe or unsafe. `server/guest/guard.js` is the only place that calls it. Only the exact answer `safe` is safe. A different answer, an error, an empty allowance or no answer in 3 seconds counts as unknown, and unknown means `held`.
 
-A mark with only a drawing does not go to the model. A mark that is already held does not go to it either, so its words do not leave the store.
+A mark with only a drawing does not go to the model. A mark that is already held does not go to it either, so its words do not leave the store. There is no other way for words to the page: no exception for a short text, no old answer for the same words, and no way for the owner. `showMark()` in `server/guest/owner.js` asks the model again before it shows a mark, and it shows only a safe one.
 
 `why` has the reasons of a held mark, first step first: `same`, `picture`, `busy`, `letters`, `words`, `patterns`, and from the model `unsafe` or `unknown`.
+
+### The drawing
+
+The model reads words only, so the store has its own check for the drawing. `node scripts/guest-shapes.mjs FILE` makes `server/guest/pictures.json` from plain drawings that are not in this repository. The store compares each shape of this list with the painted cells, with each ink, with each set of inks and with the empty cells, in each position, turn and mirror. The shape needs an empty edge, and two cells can be different. A mark with such a shape is held.
+
+This check cannot find:
+
+- A shape that is not on the list, or that has a different size or three changed cells.
+- A shape that touches other painted cells, or that is one part of a larger scene.
+- Letters and numbers that are drawn as pixels.
+- A picture that two or more marks give together.
+
+For these, the owner hides the mark.
 
 ### The word list
 
@@ -128,6 +148,7 @@ Normal words can contain a listed word or give one together ("Assisi", "a bit ch
 | `word` | Only as a full word, or in single letters ("w o r d"). For short words. |
 | `*word` | Also inside a longer word, and in pieces that give exactly this word ("wo rd", also name "wo" and text "rd"). |
 | `+word` | Also over all borders, with other letters around it ("xwo rdx"). Only for words that no two normal words give together. |
+| `=word` | A normal word that contains a listed word. It never counts. |
 
 ### The test of the check
 
@@ -167,7 +188,22 @@ Measured with the example marks (a name of 4 bytes and a text of 23 bytes on ave
 
 The page always loads `latest.json` only, so its request has the size of the first row.
 
-The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). The free allowance of the model (10,000 neurons in a day, about 13 for one short text) is enough for the 500 marks that the store permits in a day.
+The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). 
+### Tokens of the model
+
+The free allowance is 10,000 neurons in a day, and 1 million input tokens cost 44,003 neurons. So 750 checks in a day can have 303 input tokens on average, and the goal is 290 or less for one check.
+
+Template `t1` is the smallest that the model page permits: one user message with only the words. The host adds the fixed prompt of the model with its list of hazards, and we cannot make it smaller. This is an estimate, because no call was made:
+
+| Part | Tokens | Rule |
+|---|---|---|
+| Fixed prompt | 207 to 234 | The prompt that the maker of the model published, counted with this rule: one token for each word, mark and number, two or more for a long word or a word in capitals, and 10 control tokens. |
+| Words, normal | about 25 | 80 characters of English with a name. |
+| Words, largest possible | 265 | A token has one byte or more, so the bytes are a sure upper limit: a name of 12 letters with 2 bytes, a line break, and a text of 80 letters with 3 bytes (Vietnamese). A letter of a different alphabet never goes to the model, because step 3 holds it. |
+
+A normal check has about 260 tokens or fewer. The largest possible check has 499, which is over 290. By the sure rule, only 31 characters of plain English (or 10 Vietnamese letters) next to the longest name fit in 290. The text limit stays at 80, because a day over the allowance is safe: the model then gives an error, and each further mark with words is held.
+
+To measure it after the deploy, send the two marks of "Deploy", step 6, and read the table `usage`. `most` is the largest check of the day. Write the real numbers here.
 
 ## Local server
 
@@ -181,6 +217,60 @@ The free plan permits 100,000 requests in a day, 5 million read rows in a day an
 | `--judge NAME` | The recorded answer of the safety model: `safe` (default), `unsafe`, `empty`, `long`, `json`, `error` or `never`. No model is called. |
 | `--loose` | Each request comes from a new network, so the limit of 3 marks does not stop a test. |
 
+## Deploy
+
+A person does these steps. Nothing here names the account. The project is `tile-marks`, the databases are `tile-marks` (production) and `tile-marks-test` (preview). The folder `server/guest/pages/` is the full upload: `_worker.js` imports `server/guest/*.js`, the two JSON lists, `src/lib/mark.js` and `src/lib/pow.js`, and Wrangler makes one file of them.
+
+| Name | Kind | Preview | Production |
+|---|---|---|---|
+| `DB` | D1 binding | `tile-marks-test` | `tile-marks` |
+| `AI` | Workers AI binding | yes | yes |
+| `ORIGINS` | variable | `http://127.0.0.1:4321` | `https://tonywonguf.github.io` |
+| `TICKET_KEY` | secret, 32 characters or more | own value | own value |
+
+First the preview. Do all commands in `server/guest/`:
+
+```sh
+# 1. Project and databases (only when they are not there)
+npx wrangler pages project create tile-marks --production-branch main
+npx wrangler d1 create tile-marks-test
+npx wrangler d1 create tile-marks
+# 2. Bindings: write the two database ids into the copy. Git ignores it.
+cp wrangler.example.toml wrangler.toml
+# 3. Tables: 0001_tables.sql, then 0002_judge.sql
+npx wrangler d1 migrations apply tile-marks-test --env preview --remote
+npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT name FROM sqlite_master WHERE type = 'trigger'"   # 4 rows
+# 4. Secret (the value goes through the pipe, not on the screen)
+openssl rand -base64 48 | tr -d '\n' | npx wrangler pages secret put TICKET_KEY --project-name tile-marks --env preview
+# 5. Deploy
+npx wrangler pages deploy --branch preview
+# 6. Proof (use the address that step 5 prints, if it is a different one)
+API=https://preview.tile-marks.pages.dev
+curl -s "$API/v1/marks?newest=5"                                                 # {"v":1,"total":0,"marks":[]}
+curl -si -H "Origin: http://127.0.0.1:4321" "$API/v1/ticket" | grep -iE "^HTTP|allow-origin|ticket"   # 200, the origin, a ticket
+curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://evil.example" "$API/v1/marks"          # 403
+node ../../scripts/guest-try.mjs "$API" --name Ana --text "Lovely snake"         # 201, "state":"shown"
+node ../../scripts/guest-try.mjs "$API" --name "Maximilian W" --text "$(printf 'ế%.0s' $(seq 80))"   # 201, the largest check
+npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT * FROM usage"
+npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT id, state, why, judge, model FROM marks"
+```
+
+If the state is `held` with the reason `unknown`, the binding `AI` or the form of its answer is wrong. Wait 10 seconds between the two marks.
+
+Then production, only after the second column of the test table passes:
+
+```sh
+npx wrangler d1 migrations apply tile-marks --env production --remote
+openssl rand -base64 48 | tr -d '\n' | npx wrangler pages secret put TICKET_KEY --project-name tile-marks --env production
+npx wrangler pages deploy --branch main
+API=https://tile-marks.pages.dev
+curl -s "$API/v1/marks?newest=5"
+curl -si -H "Origin: https://tonywonguf.github.io" "$API/v1/ticket" | grep -iE "^HTTP|allow-origin|ticket"
+curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: http://127.0.0.1:4321" "$API/v1/marks"          # 403
+```
+
+At the end, write the production address into `guestBook.api` of `src/content/site.json`. To go back, empty it again: the page then shows the marks of the last build.
+
 ## Commands for the owner
 
-`node scripts/guest.mjs list|held|show ID|hide ID [WHY]|backup DIR|restore FILE --to preview|stats` operates on the database through the Cloudflare API. The token comes from the environment, and the script finds the account by itself. Nothing in this repository names the account.
+`node scripts/guest.mjs list|held|show ID|hide ID [WHY]|backup DIR|restore FILE --to preview|stats` operates on the database through the Cloudflare API (this script does not exist yet). `show ID` calls `showMark()`, so it asks the model first. The token comes from the environment, and the script finds the account by itself. Nothing in this repository names the account.

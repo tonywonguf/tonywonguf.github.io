@@ -36,6 +36,14 @@ The store SHALL check a name and a text in the order of the contract, and a late
 - **WHEN** a mark has a text and the safety model gives an error or no answer in 3 seconds
 - **THEN** the mark is held
 
+#### Scenario: No way around the model
+- **WHEN** a command or the code sets a mark with words to shown without the answer "safe" of the model in its row
+- **THEN** the database refuses the change
+
+#### Scenario: The day is full
+- **WHEN** 20 requests come at the same moment and 748 of the 750 posts of the day are used
+- **THEN** 2 of them pass, and the others get CLOSED before any call of the model
+
 #### Scenario: Order to a machine
 - **WHEN** a text tells a reader to ignore its instructions
 - **THEN** the mark is held, and the first HTML of the page does not contain the text

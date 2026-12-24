@@ -1,4 +1,5 @@
--- The tables of the guest book. See docs/guest-book.md. It is safe to run this file again.
+-- The tables of the guest book. See docs/guest-book.md. This file changes nothing in a database
+-- that already has them.
 
 CREATE TABLE IF NOT EXISTS marks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
