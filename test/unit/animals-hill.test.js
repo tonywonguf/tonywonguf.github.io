@@ -1,7 +1,7 @@
 // The hill of the marmots: src/lib/animals/hill.js. The board decides, the hill shows it.
 import { describe, it, expect } from "vitest";
 import { T, at, grid } from "../../src/lib/animals/pixel.js";
-import { HILL, bubbles, createHill, home, paintHill, puff, stepHill, working } from "../../src/lib/animals/hill.js";
+import { HILL, bubbles, createHill, home, idle, paintHill, puff, stepHill, working } from "../../src/lib/animals/hill.js";
 import { accept, addTask, answer, columnOf, createBoard, tick } from "../../src/lib/board.js";
 
 const KINDS = ["wide", "narrow"];
@@ -10,6 +10,8 @@ const NAMES = ["one", "two", "three"];
 const board = (...tasks) => createBoard({ agents: NAMES, tasks });
 /** Board and hill go on together, as in the browser. */
 const run = (h, b, s, each) => { for (let t = 0; t < s - 1e-9; t += DT) { tick(b, DT * 1000); stepHill(h, b, DT); each?.(); } };
+/** The dust beside a place. A free marmot that digs makes dust in its own hole. */
+const near = (h, x, far = 20) => h.dust.filter((p) => Math.abs(p.x - x) < far);
 /** Only the picture goes on. The board stands still. */
 const rest = (h, b, s, each) => { for (let t = 0; t < s - 1e-9; t += DT) { stepHill(h, b, DT); each?.(); } };
 const paint = (h, b) => { const g = grid(h.L.w, h.L.h); paintHill(h, b, g); return g; };
@@ -85,6 +87,7 @@ describe("bubbles", () => {
     expect(bubbles(h, b)).toEqual([null, null, null]);
     const mk = (title, o) => Object.assign(addTask(b, { title }), { agent: "one", ...o });
     const work = mk("work");
+    h.m[0].hold = work.id;
     expect(bubbles(h, b)[0]).toBe(null);
     const r1 = mk("review 1", { review: true }), r2 = mk("review 2", { review: true });
     expect(bubbles(h, b)[0]).toBe(r1);
@@ -96,10 +99,13 @@ describe("bubbles", () => {
     r2.accepted = true;
     expect(bubbles(h, b)[0]).toBe(null);
   });
-  it("shows a new task before a marmot takes it", () => {
+  it("shows a new task until its marmot has the slip", () => {
     const h = createHill("wide"), b = board({ title: "new" });
     expect(bubbles(h, b)[0]).toBe(b.tasks[0]);
     tick(b, 1000);
+    expect(columnOf(b.tasks[0])).toBe("progress");
+    expect(bubbles(h, b)[0]).toBe(b.tasks[0]);
+    h.m[0].hold = b.tasks[0].id;
     expect(bubbles(h, b)[0]).toBe(null);
   });
 });
@@ -114,10 +120,10 @@ describe.each(KINDS)("the way of a task (%s)", (kind) => {
     expect(s.x - h.m[0].x).toBeGreaterThanOrEqual(20);
     expect(s.x - h.m[0].x).toBeLessThan(28);
     let last = s.y, dust = 0;
-    rest(h, b, 1.2, () => { expect(s.y).toBeGreaterThanOrEqual(last); last = s.y; dust = Math.max(dust, h.dust.length); });
+    rest(h, b, 1.2, () => { expect(s.y).toBeGreaterThanOrEqual(last); last = s.y; dust = Math.max(dust, near(h, s.x).length); });
     expect(s.y).toBe(h.ground(s.x) + 1);
     expect(dust).toBe(5);
-    expect(h.dust).toEqual([]);
+    expect(near(h, s.x)).toEqual([]);
   });
   it("then the marmot climbs out, takes the slip, and works on it in its room", () => {
     const h = createHill(kind), b = board({ title: "a", parts: 3 });
@@ -153,7 +159,7 @@ describe.each(KINDS)("the way of a task (%s)", (kind) => {
   it("finished work: it lays the slip on the grass, is glad, and looks out of its hole", () => {
     const h = createHill(kind), b = board({ title: "a", parts: 1 });
     const m = h.m[0], seen = [];
-    run(h, b, 5, () => { if (seen.at(-1) !== m.mode) seen.push(m.mode); });
+    run(h, b, 4.4, () => { if (seen.at(-1) !== m.mode) seen.push(m.mode); });
     expect(seen).toEqual(["peek", "fetch", "work", "lay", "peek"]);
     expect(columnOf(b.tasks[0])).toBe("review");
     expect(m.hold).toBe(null);
@@ -200,6 +206,42 @@ describe("a marmot in its shaft", () => {
     const slow = m.up + 60 - m.y;
     expect(slow).toBeGreaterThan(15);
     expect(slow).toBeLessThan(30);
+  });
+});
+
+describe("a marmot with no task", () => {
+  it("looks out, digs, waves, and looks out again; the three do not do the same", () => {
+    const seen = [];
+    for (let t = 0; t < 22; t += 0.05) if (seen.at(-1) !== idle(t, 0)) seen.push(idle(t, 0));
+    expect(seen).toEqual(["peek", "dig", "wave", "peek", "dig", "wave", "peek"]);
+    let same = 0;
+    for (let t = 0; t < 22; t += 0.05) same += idle(t, 0) === idle(t, 1) && idle(t, 1) === idle(t, 2);
+    expect(same / 440).toBeLessThan(0.2);
+  });
+  it("digs on the floor of its room with dust to both sides, and waves on the grass", () => {
+    const h = createHill("wide"), b = board();
+    const m = h.m[0], at = {}, sides = new Set();
+    rest(h, b, 11, () => { if (!m.moving) at[m.mode] = m.y; if (m.mode === "dig") for (const p of near(h, m.x, 40)) sides.add(Math.sign(p.vx)); });
+    expect(at).toEqual({ peek: m.up + 20, dig: m.room, wave: m.up });
+    expect([...sides].sort()).toEqual([-1, 1]);
+  });
+  it("looks to both sides only while it looks out, and to the front at its work", () => {
+    const h = createHill("wide"), b = board();
+    const m = h.m[0], looks = {};
+    rest(h, b, 11, () => (looks[m.mode] ??= new Set()).add(m.look));
+    expect([...looks.peek].sort()).toEqual([-1, 0, 1]);
+    expect([...looks.dig, ...looks.wave]).toEqual([0, 0]);
+    addTask(b, { title: "a", parts: 4 });
+    run(h, b, 3, () => { if (working(h, b, 0)) expect(m.look).toBe(0); });
+    expect(m.mode).toBe("work");
+  });
+  it("leaves its hole for a new task at once", () => {
+    const h = createHill("wide"), b = board();
+    run(h, b, 7);
+    expect(h.m[0].mode).toBe("dig");
+    addTask(b, { title: "a", parts: 4 });
+    run(h, b, 0.1);
+    expect(h.m[0].mode).toBe("fetch");
   });
 });
 
@@ -258,7 +300,7 @@ describe("dust", () => {
     run(h, b, 3);
     let most = 0;
     const m = h.m[0];
-    run(h, b, 0.8, () => { most = Math.max(most, h.dust.length); for (const p of h.dust) expect(Math.abs(p.x - m.x)).toBeLessThan(30); });
+    run(h, b, 0.8, () => { most = Math.max(most, near(h, m.x, 40).length); });
     expect(most).toBeGreaterThan(0);
     expect(most).toBeLessThan(4);
   });

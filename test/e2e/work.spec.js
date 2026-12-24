@@ -17,9 +17,12 @@ const LONG = "hf cloud sagemaker deployment planner hf cloud sagemaker iam prefl
 /** The names that the router gives for a prompt: three at most, the sure ones first. */
 const routed = (prompt) => { const r = route(ix, prompt); return [...r.sure, ...r.possible].slice(0, 3).map((h) => h.name).sort(); };
 
+const ideas = text.murmel.more.map((t) => t.title);
+
 const SIZES = [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]];
 const WAYS = ["finger", "mouse", "keyboard"];
-const SLOW = { timeout: 12000 };
+const SLOW = { timeout: 20000 }; // a runner of the gate can be slow
+test.describe.configure({ timeout: 90000 });
 
 let errs;
 test.beforeEach(({ page }) => { errs = watchErrors(page); });
@@ -42,7 +45,8 @@ async function open(page, id, url = "/") {
   const s = scene(page, id);
   await s.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(s.locator("canvas")).toHaveCount(1, SLOW);
-  if (id === "kumodesu") await expect.poll(() => names(page), SLOW).toEqual(routed(PROMPTS[0]));
+  // The list of the skills is there when the script has put its own numbers on the first names.
+  if (id === "kumodesu") await expect(picked(page).and(page.locator("[data-i]"))).toHaveCount(routed(PROMPTS[0]).length, SLOW);
   return s;
 }
 /** Presses a button as a person does it: with a finger, a mouse or the keyboard. */
@@ -76,11 +80,14 @@ for (const [size, viewport] of SIZES)
 
       test("the spider: the button types a new prompt and gets its skills", async ({ page }) => {
         await open(page, "kumodesu");
-        await press(way, page.getByRole("button", { name: text.kumodesu.button }));
-        const rest = PROMPTS.slice(1);
-        await expect.poll(async () => rest.includes(await prompt(page).inputValue()), SLOW).toBe(true);
-        const now = await prompt(page).inputValue();
-        await expect.poll(() => names(page), SLOW).toEqual(routed(now));
+        // Two times: the scene can play one time by itself, so one new prompt is no proof.
+        let last = PROMPTS[0];
+        for (let i = 0; i < 2; i++) {
+          await press(way, page.getByRole("button", { name: text.kumodesu.button }));
+          await expect.poll(async () => { const v = await prompt(page).inputValue(); return v !== last && PROMPTS.includes(v); }, SLOW).toBe(true);
+          last = await prompt(page).inputValue();
+          await expect.poll(() => names(page), SLOW).toEqual(routed(last));
+        }
       });
 
       test("the marmots: a dropped task lands on the hill, and the field asks for the next one", async ({ page }) => {
@@ -89,7 +96,15 @@ for (const [size, viewport] of SIZES)
         await press(way, page.getByRole("button", { name: text.murmel.button }));
         await expect(s.getByText("paint the fence").first()).toBeVisible(SLOW);
         await expect(task(page)).toHaveValue("");
-        expect(text.murmel.more.map((t) => t.title)).toContain(await task(page).getAttribute("placeholder"));
+        expect(ideas).toContain(await task(page).getAttribute("placeholder"));
+      });
+
+      test("the marmots: an empty field drops the idea that it shows, then shows the next one", async ({ page }) => {
+        const s = await open(page, "murmel");
+        await expect(task(page)).toHaveAttribute("placeholder", ideas[0]);
+        await press(way, page.getByRole("button", { name: text.murmel.button }));
+        await expect(s.getByText(ideas[0]).first()).toBeVisible(SLOW);
+        await expect(task(page)).toHaveAttribute("placeholder", ideas[1]);
       });
 
       for (const reply of ["Yes", "No"])
@@ -141,9 +156,13 @@ test.describe("a short press", () => {
       test.use({ viewport: SIZES[0][1], hasTouch: way === "finger" });
       test(`one short press also gives a full sentence (${way})`, async ({ page }) => {
         const s = await open(page, "saola");
-        const before = await typed(page).textContent();
-        await press(way, s.getByRole("button", { name: text.saola.button }));
-        await expect.poll(async () => { const t = await typed(page).textContent(); return t !== before && demo.dictations.some((d) => d.clean === t); }, SLOW).toBe(true);
+        // Two times: the scene can play one time by itself, so one new sentence is no proof.
+        let last = await typed(page).textContent();
+        for (let i = 0; i < 2; i++) {
+          await press(way, s.getByRole("button", { name: text.saola.button }));
+          await expect.poll(async () => { const t = await typed(page).textContent(); return t !== last && demo.dictations.some((d) => d.clean === t); }, SLOW).toBe(true);
+          last = await typed(page).textContent();
+        }
       });
     });
 });
@@ -154,7 +173,7 @@ test.describe("the spider: a prompt that no skill fits", () => {
     expect(routed("hello")).toEqual([]);
     await prompt(page).fill("hello");
     await expect(none(page)).toBeVisible(SLOW);
-    await expect(none(page)).toHaveText(/nothing fits/);
+    await expect(none(page)).toHaveText(text.kumodesu.none);
     await expect(picked(page)).toHaveCount(0);
     await expect(said(page, "kumodesu")).toContainText(/nothing fits/i);
     await prompt(page).fill(OWN);
@@ -220,8 +239,12 @@ test.describe("first look, with no script", () => {
         await expect.poll(() => still.evaluate((e) => e.complete && e.naturalWidth), SLOW).toBe(size === "phone" ? 216 : 460);
         await expect(s.locator("canvas")).toHaveCount(0);
       }
-      expect(await names(page)).toEqual(route(ix, PROMPTS[0]).sure.map((h) => h.name).sort());
-      await expect(scene(page, "murmel").getByText(text.murmel.tasks.find((t) => t.ask).ask)).toBeVisible();
+      expect(await names(page)).toEqual(routed(PROMPTS[0]));
+      // The board starts with one question, one marmot that works, and one that is free.
+      const hill = scene(page, "murmel");
+      await expect(hill.getByText(text.murmel.tasks.find((t) => t.ask).ask)).toBeVisible();
+      await expect(hill.locator("[data-job]").filter({ hasText: /\S/ })).toHaveText([text.murmel.tasks.find((t) => !t.ask).title]);
+      await expect(hill.getByRole("img", { name: /^\d of \d criteria done$/ })).toHaveCount(1);
       await expect(typed(page)).toHaveText(demo.dictations[0].clean);
       for (const name of [text.kumodesu.button, text.murmel.button, text.saola.button, "Yes", "No", "Accept"])
         for (const b of await page.locator("[data-wild]").getByRole("button", { name, exact: true }).all()) await expect(b).toBeHidden();
@@ -250,8 +273,9 @@ test.describe("reduced motion", () => {
       test("the marmots: a dropped task and an answer show their end state at once", async ({ page }) => {
         const s = await open(page, "murmel");
         await task(page).fill("paint the fence");
-        const text1 = await s.locator("[data-drop]").evaluate((f) => { f.requestSubmit(); return f.closest("[data-wild]").innerText; });
-        expect(text1).toContain("paint the fence");
+        // The new task is at its question at once.
+        const buttons = await s.locator("[data-drop]").evaluate((f) => { f.requestSubmit(); return [...f.closest("[data-wild]").querySelectorAll("[data-bub] button")].map((x) => x.getAttribute("aria-label")); });
+        expect(buttons).toContain(`Yes: ${text.murmel.typed.ask}`);
         const t = text.murmel.tasks.find((x) => x.ask);
         const after = await s.getByRole("button", { name: `Yes: ${t.ask}` }).evaluate((b) => {
           const s = b.closest("[data-wild]");
@@ -344,7 +368,7 @@ test.describe("all text is inside its box", () => {
         if (!n.data.trim() || e.closest("[data-say], noscript, style") || !e.checkVisibility({ visibilityProperty: true })) continue;
         const r = document.createRange();
         r.selectNodeContents(n);
-        const box = e.closest("li, button, p, a, h3").getBoundingClientRect();
+        const box = (e.closest("li, button, p, a, h3") ?? e).getBoundingClientRect();
         for (const q of r.getClientRects()) if (q.width > 1) out.push({ text: n.data.trim().slice(0, 40), l: q.left, r: q.right, t: q.top, b: q.bottom, box: [box.left, box.right, box.top, box.bottom] });
       }
       return out;

@@ -1,10 +1,12 @@
 // The desk of the saola: src/lib/animals/desk.js, and the first picture of each scene (stills.js).
 import { describe, it, expect } from "vitest";
 import { T, TONES, at, grid } from "../../src/lib/animals/pixel.js";
-import { DESK, calm, createDesk, hear, hit, paintDesk, stepDesk } from "../../src/lib/animals/desk.js";
+import { DESK, createDesk, hear, hit, paintDesk, stepDesk } from "../../src/lib/animals/desk.js";
 import { HILL, bubbles, paintHill, working } from "../../src/lib/animals/hill.js";
+import { first, known, names } from "../../src/lib/animals/first.js";
+import { chosen, label, spoken } from "../../src/lib/animals/picks.js";
 import { startBoard, startHill, startWeb, still } from "../../src/lib/animals/stills.js";
-import { LAYOUT, busy, landed, paintWeb } from "../../src/lib/animals/web.js";
+import { COUNT, LAYOUT, busy, landed, paintWeb, spot } from "../../src/lib/animals/web.js";
 import { columnOf } from "../../src/lib/board.js";
 
 const KINDS = ["wide", "narrow"];
@@ -39,10 +41,8 @@ describe("hit: one letter goes in", () => {
     hit(d, "a");
     run(d, 0.12);
     expect(d.keys.size).toBe(1);
-    expect(calm(d)).toBe(false);
     run(d, 0.08);
     expect(d.keys.size).toBe(0);
-    expect(calm(d)).toBe(true);
   });
   it("a spark goes from the key to the text, only when the text has a place", () => {
     const d = later("wide");
@@ -55,7 +55,6 @@ describe("hit: one letter goes in", () => {
     for (const s of d.sparks) { expect(s.x).toBeGreaterThan(d.kb.x); expect(s.x).toBeLessThan(d.kb.x + 66); }
     run(d, 0.15);
     expect(d.sparks).toHaveLength(2);
-    expect(calm(d)).toBe(false);
     run(d, 0.08);
     expect(d.sparks).toEqual([]);
   });
@@ -186,17 +185,18 @@ describe("the first picture of each scene", () => {
   const SIZE = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
   const cases = Object.keys(SIZE).flatMap((id) => KINDS.map((k) => [id, k]));
   it.each(cases)("%s %s: is as large as the layout, with known tones, and each build gives the same one", (id, k) => {
-    const g = still(id, k, PICKS);
+    const g = still(id, k, first);
     expect([g.w, g.h]).toEqual([SIZE[id][k].w, SIZE[id][k].h]);
     expect(Math.max(...g.a)).toBeLessThanOrEqual(TONES.length);
     expect(count(g, 0) / g.a.length).toBeLessThan(0.9);
-    expect(diff(g, still(id, k, PICKS))).toBe(0);
+    expect(diff(g, still(id, k, first))).toBe(0);
   });
   it.each(KINDS)("is the picture that the browser starts from, so nothing jumps (%s)", (k) => {
-    const w = startWeb(k, PICKS);
+    const w = startWeb(k, first.picks, first.score, first.chars);
+    w.still = true;
     const web = grid(w.L.w, w.L.h);
     paintWeb(w, web);
-    expect(diff(web, still("kumodesu", k, PICKS))).toBe(0);
+    expect(diff(web, still("kumodesu", k, first))).toBe(0);
     const b = startBoard(), h = startHill(k, b), hill = grid(h.L.w, h.L.h);
     paintHill(h, b, hill);
     expect(diff(hill, still("murmel", k))).toBe(0);
@@ -207,6 +207,16 @@ describe("the first picture of each scene", () => {
     expect(landed(w)).toEqual(PICKS);
     expect(busy(w)).toBe(false);
     expect([w.heat[3], w.heat[80], w.heat[4]]).toEqual([1, 0.5, 0]);
+    const n = startWeb("narrow", [3], [], 20);
+    expect(n.picks[0].slot).toEqual(spot(n, 0, 20));
+  });
+  it("the first prompt has a pick, and each known skill is in the list", () => {
+    expect(first.picks.length).toBeGreaterThan(0);
+    expect(first.picks.map((i) => names[i])).toEqual(first.hits.map((h) => h.name));
+    expect(first.chars).toBe(Math.max(...first.hits.map((h) => label(h).length)));
+    expect(names).toHaveLength(COUNT);
+    expect(known.length).toBeGreaterThan(3);
+    for (const i of known) expect(i).toBeGreaterThanOrEqual(0);
   });
   it("the hill starts with one question, one marmot that works, and one that is free", () => {
     const b = startBoard();
@@ -219,5 +229,20 @@ describe("the first picture of each scene", () => {
       expect(bubbles(h, b).filter((t) => t && columnOf(t) === "needs-you")).toHaveLength(1);
       expect(h.dust).toEqual([]);
     }
+  });
+});
+
+describe("the picks of the spider", () => {
+  const hit = (name, index) => ({ name, index });
+  it("takes the sure skills first, then the possible ones, three at most", () => {
+    const r = { sure: [hit("a", 5), hit("b", 2)], possible: [hit("c", 9), hit("d", 1)] };
+    expect(chosen(r)).toEqual([{ name: "a", index: 5, maybe: false }, { name: "b", index: 2, maybe: false }, { name: "c", index: 9, maybe: true }]);
+    expect(chosen({ sure: [], possible: [] })).toEqual([]);
+  });
+  it("says maybe for a possible one, in the label and in the sentence for a screen reader", () => {
+    const [a, c] = chosen({ sure: [hit("a", 5)], possible: [hit("c", 9)] });
+    expect([label(a), label(c)]).toEqual(["a", "c maybe"]);
+    expect(spoken([a, c])).toBe("Picked a, maybe c.");
+    expect(spoken([])).toMatch(/nothing fits/i);
   });
 });
