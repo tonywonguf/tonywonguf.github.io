@@ -23,8 +23,8 @@ See [lib](lib.md) and [pages](pages.md) for the code under test.
 ## Invariants and gotchas
 
 - The end-to-end tests need `npm run build` first, because they use the preview server.
-- `.github/workflows/gate.yml` runs all checks on each pull request: unit tests, browser tests in Chromium and WebKit, the speed gate and the mutation run.
+- `.github/workflows/gate.yml` runs all checks on each pull request: unit tests, browser tests in Chromium and WebKit, the speed gate and the mutation run. Its job `look` saves pictures and a video of the page on a WebKit iPhone (artifact `look`). It tests nothing.
 - The browser tests use one worker, because some of them measure time. `fullyParallel` is on only so that `--shard` can divide the one test file.
-- Merging to `main` deploys the site (workflow `pages.yml`).
+- Merging to `main` deploys the site (workflow `pages.yml`). The browser tests run there again in five parallel parts, and a failure stops the deploy.
 
 Back to the [index](index.md).

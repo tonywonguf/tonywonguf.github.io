@@ -14,6 +14,7 @@ Node scripts for the build and for resumes.
 - `resume.mjs` and `resume-preview.mjs`: build a public resume PDF and make page pictures. They run only when the author makes a resume.
 - `skills-data.mjs`: writes `public/work/skills.json`, the index of the router demo.
 - `lighthouse-gate.mjs`: runs Lighthouse 3 times on the built site and fails when a median is over its limit. A small proxy adds gzip, because the preview server sends plain text and GitHub Pages does not.
+- `look.mjs`: saves pictures of each screen of the built page and of each press in the work section, as an iPhone and as a desktop.
 - `mutate.mjs`: puts small faults into files of `src/lib` and checks that the unit tests fail. It works on scratch copies.
 
 ## Data and state

@@ -5,3 +5,5 @@
 - [x] Speed gate script
 - [x] Mutation script
 - [x] Component tests for the router, the phrase rules and the board, with 80 percent or more
+- [x] Pictures and a video of the page in WebKit for each pull request
+- [x] Browser tests of the deploy in parallel parts
