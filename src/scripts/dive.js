@@ -100,11 +100,7 @@ export function wireDive(api, { reduced = false } = {}) {
     if (open) hide({ fromPop: true });
   });
 
-  for (const c of api.cards) {
-    const btn = c.el.querySelector(".card-hit");
-    const d = document.getElementById(btn?.getAttribute("commandfor") || "");
-    const cv = d?.querySelector(".dive-gl");
-    if (!(d instanceof HTMLDialogElement) || !cv) continue;
+  const wire = (c, btn, d, cv) => {
     d.classList.add("dive");
     // The script opens and closes the dive itself (the invoker commands would skip the move).
     const x = d.querySelector(".sheet-bar .x");
@@ -147,5 +143,16 @@ export function wireDive(api, { reduced = false } = {}) {
     d.addEventListener("close", () => {
       if (open && open.d === d) finish();
     });
+  };
+
+  for (const c of api.cards) {
+    const btn = c.el.querySelector(".card-hit");
+    const d = document.getElementById(btn?.getAttribute("commandfor") || "");
+    const cv = d?.querySelector(".dive-gl");
+    if (!(d instanceof HTMLDialogElement) || !cv) continue;
+    // A visitor can open the case study before this script is ready. That one stays a plain
+    // sheet, with its own ways to close, and the dive starts with the next one.
+    if (d.open) d.addEventListener("close", () => wire(c, btn, d, cv), { once: true });
+    else wire(c, btn, d, cv);
   }
 }
