@@ -148,21 +148,21 @@ exports[`the pictures (3 columns) > the earth of nine levels, under the first ro
 exports[`the pictures (3 columns) > the grass, the way in and the sign in each season > autumn 1`] = `
 [
   "0c2fbeda",
-  "bdf8a027",
+  "3bf2a65d",
 ]
 `;
 
 exports[`the pictures (3 columns) > the grass, the way in and the sign in each season > spring 1`] = `
 [
   "1c02d09c",
-  "addabfdd",
+  "3bf2a65d",
 ]
 `;
 
 exports[`the pictures (3 columns) > the grass, the way in and the sign in each season > summer 1`] = `
 [
   "1c02d09c",
-  "addabfdd",
+  "3bf2a65d",
 ]
 `;
 
@@ -184,7 +184,7 @@ exports[`the pictures (3 columns) > the rooms with lamps, paintings, flags and r
 ]
 `;
 
-exports[`the pictures (3 columns) > the still picture of the HTML 1`] = `"3cca244e"`;
+exports[`the pictures (3 columns) > the still picture of the HTML 1`] = `"6bdddbd0"`;
 
 exports[`the pictures (6 columns) > a new level has only the shaft, the first rooms and the mark of the next one 1`] = `
 [
@@ -211,21 +211,21 @@ exports[`the pictures (6 columns) > the earth of nine levels, under the first ro
 exports[`the pictures (6 columns) > the grass, the way in and the sign in each season > autumn 1`] = `
 [
   "1cbaafc0",
-  "339330d4",
+  "d739dab7",
 ]
 `;
 
 exports[`the pictures (6 columns) > the grass, the way in and the sign in each season > spring 1`] = `
 [
   "303d9a07",
-  "83c1cc28",
+  "d739dab7",
 ]
 `;
 
 exports[`the pictures (6 columns) > the grass, the way in and the sign in each season > summer 1`] = `
 [
   "303d9a07",
-  "83c1cc28",
+  "d739dab7",
 ]
 `;
 
@@ -247,7 +247,7 @@ exports[`the pictures (6 columns) > the rooms with lamps, paintings, flags and r
 ]
 `;
 
-exports[`the pictures (6 columns) > the still picture of the HTML 1`] = `"022a2a11"`;
+exports[`the pictures (6 columns) > the still picture of the HTML 1`] = `"82e7538c"`;
 
 exports[`the plan > is the same plan each time 1`] = `
 [

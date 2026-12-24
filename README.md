@@ -53,6 +53,17 @@ At build time, `src/pages/work/[still].png.ts` draws the first picture of each s
 
 The start data, the ideas and the example prompts are in `src/content/animals.json`.
 
+## The guest book
+
+The page ends in a hill. A visitor taps "Dig a room", paints a wall of 12 by 8 cells with three inks, can add a name and one line of words, and leaves it. The painting jumps into its room at once. Other visitors see it after an automatic check of the words. A tap on a room opens its words. "Your room" finds the last mark of this device.
+
+- `src/lib/burrow.js`: the plan of the rooms and all pixels, as tone numbers. The CSS gives the tones their colors (`src/styles/burrow.css`).
+- `src/lib/guestbook.js`: the marks of this device, the marks of all visitors, and the way to the store. A mark that cannot go now waits on the device.
+- `src/scripts/burrow.js`: the canvas, the marmot, the painter and the words. It loads when the hill comes within 400 px of the view.
+- `server/guest/`: the store. `scripts/guest.mjs` is the command of the owner, and `scripts/guest-data.mjs` writes the marks into each build.
+
+The format, the checks, the limits and the deploy steps are in `docs/guest-book.md`. `guestStore` in `src/content/site.json` is the address of the store. With an empty address the hill is not on the page.
+
 ## Card worlds and the dive
 
 The main projects now show as animal scenes, so no page shows the card worlds of Kumodesu, Murmel and saola. The other projects on the role pages still use the cards and the dive.

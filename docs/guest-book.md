@@ -176,13 +176,17 @@ If the answers of the model are not available, only the first column has a resul
 
 ## The page
 
+The section is a hill at the end of the main page. A marmot digs one room for each mark. `src/lib/burrow.js` has the plan and draws the pixels, `src/lib/guestbook.js` has the marks and the way to the store, and `src/scripts/burrow.js` connects them to the page. The place of a room follows only from its id, so a room never moves.
+
 - The maker sees the mark at once in its real place, before the answer of the store. The page keeps the mark in `localStorage` (`guest`: id, art, name, text, day), so only that device knows that it is "yours".
 - If the store does not answer, the page keeps the mark and sends it at the next visit or when the network is back. It says so in a few words.
-- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (by id: `000.json` has the ids 1 to 1,000, `001.json` has 1,001 to 2,000). They have the same form as the answer of `GET /v1/marks`. `latest.json` has the newest mark first, the other files have the lowest id first. An id that is not in its file is not shown. If the store does not answer during the build, the build takes the files of the live site. If neither of them answers, the files are empty. `scripts/guest-data.mjs` does this before each build with the address in `guestBook.api` of `src/content/site.json`. With an empty address, or with `SITE_OFFLINE=1`, it makes no request.
+- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (by id: `000.json` has the ids 1 to 1,000, `001.json` has 1,001 to 2,000). They have the same form as the answer of `GET /v1/marks`. `latest.json` has the newest mark first, the other files have the lowest id first. An id that is not in its file is not shown. If the store does not answer during the build, the build takes the files of the live site. If neither of them answers, the files are empty. `scripts/guest-data.mjs` does this before each build with the address in `guestStore` of `src/content/site.json`. With an empty address, or with `SITE_OFFLINE=1`, it makes no request. A row in these files has the five fields of the answer and nothing more.
 - The page draws the words of a visitor only as text (`textContent` or a canvas), never as HTML.
 - Next to the field, one short line says that the words are public and stay.
 - Programs that read the page (search engines, AI tools) must not take the words of a visitor for the words of the owner. So the words are not in the first HTML, their element has `data-nosnippet` and a label that says they are from visitors, and `robots.txt` does not permit `/guest/`.
-- The page loads `/guest/latest.json` when the guest book comes near the view, then asks the store for newer marks. It needs neither of them for its first look.
+- The page loads `/guest/latest.json` when the guest book comes near the view, then asks the store for newer marks. It needs neither of them for its first look. When a visitor goes deeper, the page loads the file with the older ids. `fileOf()` and `fileName()` in `src/lib/mark.js` give the number of the file to the page and to the build.
+- The live store answers only the live site. On each other address (a preview, the speed gate) the page does not ask it, because the refused request is an error in the console. For a test with a local store, build with `GUEST_STORE=http://127.0.0.1:8788`.
+- With no mark, the hill is empty and says so. The page never shows an invented mark.
 
 ## Limits
 
@@ -288,7 +292,7 @@ curl -si -H "Origin: https://tonywonguf.github.io" "$API/v1/ticket" | grep -iE "
 curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: http://127.0.0.1:4321" "$API/v1/marks"          # 403
 ```
 
-At the end, write the production address into `guestBook.api` of `src/content/site.json`. To go back, empty it again: the page then shows the marks of the last build.
+At the end, write the production address into `guestStore` of `src/content/site.json`. The page and the daily build both read it. To go back, empty it again: the section then goes away and the old end of the page shows. The marks stay in the store.
 
 ## Commands for the owner
 

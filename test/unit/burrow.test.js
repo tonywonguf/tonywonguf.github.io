@@ -258,6 +258,7 @@ describe.each(SIZES)("the pictures ($cols columns)", (size) => {
     const buf = stillScene(o);
     expect(buf).toHaveLength(260 * REST[cols]);
     expect(sum(buf)).toMatchSnapshot();
-    expect(buf.slice(-18 * 260).every((t) => t === T.rock)).toBe(true);
+    expect(buf.slice(-18 * 260).every((t) => t === T.none)).toBe(true);
+    expect(buf.slice(TOP * 260).includes(T.earth)).toBe(false);
   });
 });

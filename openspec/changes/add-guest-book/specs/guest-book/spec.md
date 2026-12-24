@@ -69,3 +69,32 @@ If the store does not answer, the page SHALL show the marks of the last build an
 #### Scenario: Store down
 - **WHEN** a visitor places a mark and the store does not answer
 - **THEN** the mark shows for that visitor, and the page sends it at the next visit
+
+#### Scenario: Another address
+- **WHEN** the page is on an address that the store refuses, for example a preview
+- **THEN** the page does not ask the store, shows the marks of the last build and gives no error in the console
+
+### Requirement: The hill shows each mark in its own room
+The page SHALL end in a hill with one room for each shown mark. The place of a room SHALL follow only from the id of the mark. The page SHALL say that it is a guest book, and it SHALL NOT show an invented mark.
+
+#### Scenario: No mark yet
+- **WHEN** the store has no mark
+- **THEN** the hill has no room, one key to dig the first one, and a line that says what it is
+
+#### Scenario: The mark lands
+- **WHEN** a visitor leaves a mark
+- **THEN** the painting goes from the painter into its room in less than 1.2 seconds, the marmot stands beside it, and the rooms near it light up
+
+#### Scenario: Open words
+- **WHEN** a visitor presses a room
+- **THEN** its words open directly on the ring of this room, and a second press closes them
+
+#### Scenario: An older room
+- **WHEN** a visitor goes deeper than the newest 200 marks
+- **THEN** the page loads the file of the site with these ids
+
+#### Scenario: Reduced motion or no script
+- **WHEN** the visitor wants reduced motion
+- **THEN** each action goes directly to its result
+- **WHEN** the browser runs no script
+- **THEN** the hill is a still picture of the same size, with no control

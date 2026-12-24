@@ -2,7 +2,7 @@
 // The guest book: a marmot burrow under the last line of the page. src/scripts/burrow.js draws
 // the live one. This file gives the still picture, with the same size and no visitor content.
 import "../styles/burrow.css";
-import { REST, paths, stillScene } from "../lib/burrow.js";
+import { REST, TOP, paths, stillScene } from "../lib/burrow.js";
 // home: the only origin that this store answers, or nothing for a local store.
 interface Props { store: string; home?: string }
 const { store, home } = Astro.props;
@@ -16,6 +16,7 @@ const views = [
   <div class="burrow-stage">
     {views.map((v) => (
       <svg class={`burrow-still ${v.kind}`} viewBox={`0 0 ${v.w} ${v.H}`} aria-hidden="true" shape-rendering="crispEdges" style={`--w:${v.w};--h:${v.H}`}>
+        <rect y={TOP} width={v.w} height={v.H - v.solid - TOP} fill="var(--g-earth)" />
         {Object.entries(v.tones).map(([t, d]) => <path stroke={`var(--g-${t})`} d={d} />)}
       </svg>
     ))}

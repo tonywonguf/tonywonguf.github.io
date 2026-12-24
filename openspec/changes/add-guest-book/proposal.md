@@ -14,6 +14,10 @@ The end of the page is empty and repeats the links of the first screen. The owne
 
 Three different versions compete with each other in a blind pick, in both orders. The best one goes live after the gate.
 
+Result: version C, the burrow, won 4 of 4 judgments in both orders: 76 and 72 points over version A, 66 and 64 over version B.
+
 ## Impact
 
-`docs/guest-book.md`, `src/lib/mark.js`, `server/guest/`, `scripts/guest.mjs`, the daily build, one part of the page near Contact.
+`docs/guest-book.md`, `src/lib/mark.js`, `server/guest/`, `scripts/guest.mjs`, the daily build, and the end of the main page: `src/components/Burrow.astro`, `src/lib/burrow.js`, `src/lib/guestbook.js`, `src/scripts/burrow.js` and `src/styles/burrow.css`.
+
+Undo: `git revert -m 1 SHA` of the merge. For the page only, empty `guestStore` in `src/content/site.json`.

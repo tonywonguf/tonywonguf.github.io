@@ -391,7 +391,7 @@ export function earthBand(o) {
     const p = BONES[names[Math.floor(h(level * 53 + s, 32) * names.length)]];
     const x = ox + Math.round((s + 0.5) * pitch - p.w / 2 + (h(level * 53 + s, 33) - 0.5) * 20);
     const y = level === -1 ? 3 + Math.floor(h(level * 53 + s, 34) * 16) : 14 + Math.floor(h(level * 53 + s, 34) * 18); // over the water
-    if (s !== o.plot && free(x, y, p.w, p.h)) stamp(buf, w, p, x, y, h(level * 53 + s, 35) < 0.5);
+    if (!plain && s !== o.plot && free(x, y, p.w, p.h)) stamp(buf, w, p, x, y, h(level * 53 + s, 35) < 0.5);
   }
   if (den) {
     stamp(buf, w, STRAW, den.x - 14, den.y + 6);
@@ -498,7 +498,7 @@ export function surfaceBand({ w, ox, cols, pitch, top, total, season, plain, sid
       if (season === "winter" && tall < 2) buf[g * w + x] = T.tooth;
     }
     const f = rand(SEED, X + 5000, 52);
-    if (!pile && f < (season === "winter" ? 0 : season === "autumn" ? 0.05 : 0.045)) {
+    if (!pile && !plain && f < (season === "winter" ? 0 : season === "autumn" ? 0.05 : 0.045)) {
       const at = season === "autumn" ? g - 1 : g - 5 - Math.floor(f * 60);
       if (season !== "autumn") for (let y = at + 2; y < g; y++) buf[y * w + x] = T.grassd;
       for (const [dx, dy] of season === "autumn" ? [[0, 0], [1, 0], [1, -1]] : [[-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]])
@@ -552,7 +552,7 @@ export const intoRock = (x, y, H, solid) => {
   return d <= 0 || (d < 18 && threshold(x & 7, y & 7) > d / 18);
 };
 
-/** One path of 1 px rows for each tone: the still picture in the HTML. */
+/** One path of 1 px rows for each tone, but not for tone 0: the still picture in the HTML. */
 export function paths(buf, w) {
   const out = {};
   for (let i = 0; i < buf.length; ) {
@@ -566,17 +566,20 @@ export function paths(buf, w) {
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join("")]));
 }
 
-/** A complete scene with no rooms, for the HTML. */
-export function stillScene({ w, H, cols, pitch, season = "winter", solid }) {
+/**
+ * A complete scene with no rooms, for the HTML. It has no bones, no flowers and no snow, and under
+ * TOP the plain earth is empty (tone 0), because the page draws that as one box. So it is small.
+ */
+export function stillScene({ w, H, cols, pitch, solid }) {
   const ox = Math.round((w - cols * pitch) / 2);
   const buf = new Uint8Array(w * H).fill(T.earth);
   const base = { w, ox, cols, pitch, top: 0, plain: true };
-  buf.set(surfaceBand({ ...base, total: 0, season }), 0);
+  buf.set(surfaceBand({ ...base, total: 0 }), 0);
   for (let l = 0, y = TOP; y < H; l--, y += LEVEL_H) buf.set(earthBand({ ...base, level: l, rooms: [], plot: spot(1, cols).slot }).buf.subarray(0, Math.min(LEVEL_H, H - y) * w), y * w);
   const s = seat(0, cols, pitch);
   const g = groundAt(s, shaftX(0, cols, pitch));
   stamp(buf, w, MARMOT.sit, ox + s - 10, g - 19);
   stamp(buf, w, SHOVEL.down, ox + s - 15, g - 12);
-  for (let y = H - solid; y < H; y++) for (let x = 0; x < w; x++) buf[y * w + x] = T.rock;
+  for (let i = TOP * w; i < buf.length; i++) if (i >= (H - solid) * w || buf[i] === T.earth) buf[i] = T.none;
   return buf;
 }

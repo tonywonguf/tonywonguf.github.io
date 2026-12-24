@@ -17,6 +17,7 @@ The site is one pixel world. The same dither, the same cell and the same season 
 
 - The snake moves on Spectre tiles, an aperiodic tiling.
 - The koi grows from the GitHub activity of Tony.
+- The page ends in the hill of a marmot. Each room is the mark of a visitor.
 - The main projects are animals that do the work of the tool: a spider, marmots and a saola. The picture shows the rule of the tool. The words are page text beside it.
 - The season comes from the date of the visitor. Light and dark mode come from the system.
 

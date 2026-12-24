@@ -24,6 +24,7 @@ Use [lib](lib.md) and the components in `src/components/`. Built by Astro (see [
 
 ## Invariants and gotchas
 
+- The guest book is only on the main page, and only when `guestStore` in `src/content/site.json` has an address.
 - Hidden pages must stay out of `sitemap.xml` and `robots.txt`. The leak sweep checks the build.
 
 Back to the [index](index.md).
