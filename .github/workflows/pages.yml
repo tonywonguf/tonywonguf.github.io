@@ -1,9 +1,11 @@
-# Build the site each day and publish it to GitHub Pages. The daily build gets the list of
-# public repositories with the topic "portfolio" again, so "More on GitHub" stays current.
+# Build the site each day and publish it to GitHub Pages. A pull request only builds and tests.
+# The daily build gets the list of public repositories with the topic "portfolio" again, so "More on GitHub" stays current.
 name: pages
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   schedule:
     - cron: "17 9 * * *"
@@ -15,7 +17,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,11 +38,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

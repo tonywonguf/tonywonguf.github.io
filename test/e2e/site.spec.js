@@ -1586,3 +1586,32 @@ test.describe("field: fast fling on a phone (hotfix)", () => {
         expect(flips, "the field moves against the scroll").toBe(0);
       });
 });
+
+test.describe("content security policy", () => {
+  for (const path of ["/", `/p/${reviewSlug}`, ...hidden.map((v) => `/r/${v.slug}`)]) {
+    test(`${path} has a CSP and breaks none of its rules`, async ({ page }) => {
+      const errs = watchErrors(page);
+      await page.addInitScript(() => {
+        window.cspBlocked = [];
+        document.addEventListener("securitypolicyviolation", (e) => window.cspBlocked.push(`${e.violatedDirective} ${e.blockedURI}`));
+      });
+      await page.goto(path);
+      await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
+      await page.mouse.wheel(0, 2000);
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => window.cspBlocked)).toEqual([]);
+      expect(errs).toEqual([]);
+    });
+  }
+
+  test("an injected inline script does not run", async ({ page }) => {
+    await page.goto("/");
+    const ran = await page.evaluate(() => {
+      const s = document.createElement("script");
+      s.textContent = "window.injected = true";
+      document.head.appendChild(s);
+      return window.injected === true;
+    });
+    expect(ran).toBe(false);
+  });
+});
