@@ -174,13 +174,14 @@ test.describe("feed the snake", () => {
   test("a mouse: the tile under the pointer gets a line, and a click puts food there", async ({ browser }) => {
     const { ctx, page } = await open(browser, { ...DESKTOP, reducedMotion: "reduce" });
     await floorIsLive(page);
-    // The cells around the pointer: the eyes of the snake follow the pointer too.
+    // The strength of the cells around the pointer. Not the full canvas, because the eyes of
+    // the snake follow the pointer too.
     const tile = () =>
       page.evaluate(() => {
         const c = document.querySelector(".floor canvas");
         const r = c.getBoundingClientRect();
         const cell = r.width / c.width;
-        return c.getContext("2d").getImageData((120 - r.left) / cell - 15, (400 - r.top) / cell - 15, 30, 30).data.join();
+        return c.getContext("2d").getImageData((120 - r.left) / cell - 15, (400 - r.top) / cell - 15, 30, 30).data.filter((_, i) => i % 4 === 3).join();
       });
     const before = await tile();
     await page.mouse.move(120, 400);
