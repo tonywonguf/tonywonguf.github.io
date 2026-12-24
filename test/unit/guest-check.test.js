@@ -250,7 +250,7 @@ describe("scripts/guest-check.mjs", () => {
       res.end(JSON.stringify({ success: true, result: { response, usage: { prompt_tokens: 240, completion_tokens: 3 } } }));
     });
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
-    const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok", GUEST_MODEL_API: `http://127.0.0.1:${server.address().port}` };
+    const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok", CLOUDFLARE_API: `http://127.0.0.1:${server.address().port}` };
     const child = spawn(process.execPath, ["scripts/guest-check.mjs", fileOf(rows), "--model"], { env });
     let out = "";
     child.stdout.on("data", (part) => (out += part));

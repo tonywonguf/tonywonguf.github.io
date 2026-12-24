@@ -54,6 +54,8 @@ The store keeps the drawing, the name, the text and the date. It keeps no email 
 
 For the rate limit, the store has some data for a short time. `who` is a keyed hash of the IP address (of the /64 network for IPv6) with a random salt of the day, and `last` is the time of the last mark from that network. No column connects them to a mark. The first request of a new day deletes the salt and the rows of the days before, so the store cannot compute the hash again. One limit: Cloudflare keeps the old states of a D1 database for 7 days on the free plan (Time Travel), so only after 7 more days nobody can get the salt back.
 
+A backup file has all tables except `salts`. So it keeps the rows of `seen` that were in the store at that time: the hash with no salt, and the time in `last`. Keep the files private and out of this repository.
+
 ## API
 
 All answers are JSON. CORS permits only the origin of the site (and the local preview address in the preview environment). Errors have the form `{"error": "CODE"}`.
@@ -133,6 +135,7 @@ This check cannot find:
 - A shape that is not on the list, or that has a different size or three changed cells.
 - A shape that touches other painted cells, or that is one part of a larger scene.
 - Letters and numbers that are drawn as pixels.
+- A shape that the edge of the drawing cuts.
 - A picture that two or more marks give together.
 
 For these, the owner hides the mark.
@@ -215,6 +218,7 @@ To measure it after the deploy, do steps 6 and 7 of "Deploy" and read `usage`. `
 |---|---|
 | `--seed N` | Starts with N example marks, always the same ones. |
 | `--port P` | A different port. |
+| `--file FILE` | Keeps the database in this file. `scripts/guest.mjs --local FILE` can use it at the same time. |
 | `--down` | The database is dead: each request gets `500 BROKEN`. |
 | `--judge NAME` | The recorded answer of the safety model: `safe` (default), `unsafe`, `empty`, `long`, `json`, `error` or `never`. No model is called. |
 | `--loose` | Each request comes from a new network, so the limit of 3 marks does not stop a test. |
@@ -281,4 +285,20 @@ At the end, write the production address into `guestBook.api` of `src/content/si
 
 ## Commands for the owner
 
-`node scripts/guest.mjs list|held|show ID|hide ID [WHY]|backup DIR|restore FILE --to preview|stats` operates on the database through the Cloudflare API (this script does not exist yet). `show ID` calls `showMark()`, so it asks the model first. The token comes from the environment, and the script finds the account by itself. Nothing in this repository names the account.
+`node scripts/guest.mjs COMMAND` operates on the production database. Add `--env preview` for the test database.
+
+| Command | Result |
+|---|---|
+| `list [--limit 20]` | The newest marks first, with the state, the reason, the words and the drawing. |
+| `held [--limit 20]` | The same, but only the marks that wait for a person. |
+| `show ID` | Shows a mark. If the mark has words, the command asks the model first, and only the answer `safe` shows it. |
+| `hide ID [WHY]` | Takes a mark off the page. The mark stays in the store. |
+| `backup DIR` | Writes all tables except `salts` to `DIR/NAME-DATE.json`. It stops when rows are missing, and it never replaces a file. |
+| `restore FILE --to preview` | Writes a backup into the test database and compares all rows. It has no way to write to production. |
+| `stats` | The posts and the tokens of today, from `usage`. |
+
+The command reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from the environment and never prints them. The token needs the rights to edit D1 and to run Workers AI. Nothing deletes a mark.
+
+`restore` needs an empty database, because no mark can be deleted. If the test database has marks, a person first replaces it with a new empty database of the same name and applies the migrations.
+
+With `--local FILE`, each command uses a database file on this computer and no account. `restore FILE --local NEW` makes the file. `--judge NAME` then gives the recorded answer of the model.

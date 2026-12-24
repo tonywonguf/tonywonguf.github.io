@@ -67,6 +67,10 @@ describe("the marks of the daily build", () => {
     const api = await serve(storeOf([mark(1), ...wrong.slice(0, 5), mark(7), mark(1_000_001)]));
     expect((await build({ api })).latest.marks.map(([id]) => id)).toEqual([7, 1]);
   });
+  it("start with the id 1", async () => {
+    const api = await serve((url) => page(url.searchParams.get("after") === "0" ? [mark(0), mark(1)] : []));
+    expect((await build({ api })).latest.marks.map(([id]) => id)).toEqual([1]);
+  });
   it("come from the live site when the store does not answer", async () => {
     const live = { "/guest/latest.json": page(range(1101, 1300).reverse(), 1299), "/guest/all/000.json": page(range(1, 999), 1299), "/guest/all/001.json": page(range(1001, 1300), 1299) };
     const site = await serve(siteOf(live));

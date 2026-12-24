@@ -1,5 +1,6 @@
 // The guest book on this computer, with a database in memory. It needs no network and no account.
-// Use: node server/guest/dev.mjs [--port 8788] [--seed N] [--down] [--loose] [--judge NAME]
+// Use: node server/guest/dev.mjs [--port 8788] [--file FILE] [--seed N] [--down] [--loose] [--judge NAME]
+//   --file FILE  keeps the database in this file, so scripts/guest.mjs --local FILE can use it
 //   --seed N   starts with N example marks, always the same ones
 //   --down     the database is dead: each request gets 500 BROKEN
 //   --loose    each request comes from a new network, so the limit of 3 marks does not stop a test
@@ -25,7 +26,9 @@ export const migrations = readdirSync(MIGRATIONS).sort().map((file) => readFileS
 /** The part of the D1 interface that the worker uses, on node:sqlite. */
 export function openD1(path = ":memory:", files = migrations) {
   const db = new DatabaseSync(path);
-  for (const sql of files) db.exec(sql);
+  db.exec("PRAGMA busy_timeout = 2000"); // the server and the owner command can use one file
+  const ready = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'marks'").get();
+  if (!ready) for (const sql of files) db.exec(sql);
   const statement = (sql, values = []) => {
     const all = () => ({ success: true, results: db.prepare(sql).all(...values) });
     return {
@@ -71,9 +74,9 @@ const deadD1 = {
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 
 /** Starts the store on 127.0.0.1 and gives the server. Port 0 takes a free port. */
-export async function startDev({ port = 8788, seed = 0, down = false, loose = false, judge = "safe" } = {}) {
+export async function startDev({ port = 8788, file = ":memory:", seed = 0, down = false, loose = false, judge = "safe" } = {}) {
   if (!RECORDED[judge]) throw new Error(`--judge has no answer "${judge}"`);
-  const db = down ? deadD1 : openD1();
+  const db = down ? deadD1 : openD1(file);
   if (!down) await addSamples(db, seed);
   const secret = randomText(32);
   let networks = 0;
@@ -104,7 +107,7 @@ export async function startDev({ port = 8788, seed = 0, down = false, loose = fa
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
-    options: { port: { type: "string", default: "8788" }, seed: { type: "string", default: "0" }, down: { type: "boolean" }, loose: { type: "boolean" }, judge: { type: "string" } },
+    options: { port: { type: "string", default: "8788" }, file: { type: "string" }, seed: { type: "string", default: "0" }, down: { type: "boolean" }, loose: { type: "boolean" }, judge: { type: "string" } },
   });
   const server = await startDev({ ...values, port: Number(values.port), seed: Number(values.seed) });
   console.info(`guest book on http://127.0.0.1:${server.address().port}`);

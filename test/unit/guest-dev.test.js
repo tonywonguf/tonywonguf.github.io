@@ -2,6 +2,9 @@
 // the real proof of work and scripts/guest-try.mjs.
 import { afterEach, describe, expect, it } from "vitest";
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { solve } from "../../src/lib/pow.js";
 
@@ -21,13 +24,14 @@ async function serve(...args) {
 }
 const get = async (url, headers = { Origin }) => (await fetch(url, { headers })).json();
 
-async function tryIt(api, ...args) {
-  const child = spawn(process.execPath, ["scripts/guest-try.mjs", api, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+async function script(name, ...args) {
+  const child = spawn(process.execPath, [`scripts/${name}`, ...args], { stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (part) => (out += part));
   const code = await new Promise((done) => child.on("close", done));
   return [code, out.trim()];
 }
+const tryIt = (...args) => script("guest-try.mjs", ...args);
 
 describe("the local server", () => {
   it("does the full flow: ticket, proof of work, mark, list", async () => {
@@ -52,6 +56,25 @@ describe("the local server", () => {
     const api = await serve("--judge", "unsafe", "--loose");
     const results = await Promise.all([tryIt(api, "--text", "hello"), tryIt(api)]);
     expect(results.map(([code, out]) => [code, /"state":"(\w+)"/.exec(out)?.[1]])).toEqual([[0, "held"], [0, "shown"]]);
+  }, 20_000);
+
+  it("keeps a held mark in a file, and the owner shows it and hides it again", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "guest-dev-")), "store.db");
+    const api = await serve("--file", file, "--seed", "2", "--judge", "unsafe");
+    const owner = (...args) => script("guest.mjs", ...args, "--local", file);
+    const seen = async () => (await get(`${api}/v1/marks`)).marks.map(([id]) => id);
+    expect((await tryIt(api, "--text", "hello"))[1]).toContain('"state":"held"');
+    expect((await owner("held"))[1]).toMatch(/#3 .* held \(unsafe\) .*"hello"/);
+    expect((await owner("show", "3", "--judge", "unsafe"))[0]).toBe(1);
+    expect(await seen()).toEqual([1, 2]);
+    expect((await owner("show", "3"))[0]).toBe(0);
+    expect(await seen()).toEqual([1, 2, 3]);
+    expect((await owner("hide", "3"))[0]).toBe(0);
+    expect(await seen()).toEqual([1, 2]);
+
+    // The file keeps its marks when the server starts again.
+    const again = await serve("--file", file);
+    expect((await get(`${again}/v1/marks`)).total).toBe(2);
   }, 20_000);
 
   it("fails each request when the database is down", async () => {

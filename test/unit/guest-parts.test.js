@@ -155,6 +155,13 @@ describe("blocked shapes", () => {
     expect(hasListedShape(on(2, 0), list)).toBe(true);
     expect(hasListedShape(on(2, 2), list)).toBe(false);
   });
+  it("need only one empty row below them", () => {
+    expect(found([...F, ".....", "11111"], 3, 0)).toBe(true);
+  });
+  it("are not found when the edge of the drawing cuts them", () => {
+    expect(found(F.slice(0, 4), 3, 4)).toBe(false);
+    expect(found(["1111", "1...", "111.", "1...", "1..."], 8, 1)).toBe(false);
+  });
   it("need an empty edge, and an empty list has none", () => {
     expect(found(["1111111", "11....1", "11111.1", "11....1", "11....1"], 0, 0)).toBe(false);
     expect(hasListedShape(draw(F), readShapes([]))).toBe(false);

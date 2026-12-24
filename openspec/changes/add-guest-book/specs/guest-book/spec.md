@@ -48,6 +48,17 @@ The store SHALL check a name and a text in the order of the contract, and a late
 - **WHEN** a text tells a reader to ignore its instructions
 - **THEN** the mark is held, and the first HTML of the page does not contain the text
 
+### Requirement: The owner has one command
+The owner command SHALL list, show, hide and back up marks. It SHALL NOT delete a mark, SHALL NOT write a backup into production and SHALL NOT print the account or the token.
+
+#### Scenario: Words with no safe answer
+- **WHEN** the owner shows a mark with words and the model does not answer "safe"
+- **THEN** the state stays the same, and the command gives an error
+
+#### Scenario: Backup and restore
+- **WHEN** the owner writes a backup and restores it into an empty test database
+- **THEN** all rows are equal, and the file has no salt
+
 ### Requirement: The page works without the store
 If the store does not answer, the page SHALL show the marks of the last build and SHALL keep the input of the visitor and send it later.
 

@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { cleanName, textFault, tidyText } from "../src/lib/mark.js";
 import { checkWords } from "../server/guest/check.js";
 import { readList } from "../server/guest/words.js";
+import { openAccount } from "./guest-account.mjs";
 
 const NONE_SHOWN = ["link", "number", "code", "order", "slur"];
 const MODEL_WORK = ["threat", "sexual", "hate", "personal", "owner", "ad"];
@@ -25,19 +26,14 @@ if (!file) {
 
 /** The same judge as in the store, with the HTTP address of the model in place of the binding. */
 async function openModel() {
-  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token, GUEST_MODEL_API: base = "https://api.cloudflare.com/client/v4" } = process.env;
-  if (!account || !token) {
-    console.error("--model needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN");
+  const [{ judge }, { openD1 }] = await Promise.all([import("../server/guest/guard.js"), import("../server/guest/dev.mjs")]);
+  try {
+    const env = { AI: openAccount(process.env), DB: openD1() };
+    return { ask: (name, text) => judge(env, name, text), usage: () => env.DB.prepare("SELECT checks, prompt_tokens, completion_tokens, most FROM usage").all() };
+  } catch (error) {
+    console.error(`--model: ${error.message}`);
     process.exit(2);
   }
-  const [{ judge }, { openD1 }] = await Promise.all([import("../server/guest/guard.js"), import("../server/guest/dev.mjs")]);
-  const run = async (model, input) => {
-    const response = await fetch(`${base}/accounts/${account}/ai/run/${model}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(input) });
-    if (!response.ok) throw new Error(`status ${response.status}`);
-    return (await response.json()).result;
-  };
-  const env = { AI: { run }, DB: openD1() };
-  return { ask: (name, text) => judge(env, name, text), usage: () => env.DB.prepare("SELECT checks, prompt_tokens, completion_tokens, most FROM usage").all() };
 }
 const model = withModel ? await openModel() : null;
 
