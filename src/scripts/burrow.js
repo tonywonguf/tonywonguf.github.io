@@ -67,7 +67,10 @@ export function start(root, { still = false } = {}) {
   let grown = 0;
   let total = 0; // the number on the sign
   let loaded = { total: 0, newest: 0 };
-  let marks = new Map(); // id -> { id, art, name, text, day, state?, mine?, cells }
+  let marks = new Map(); // id -> { id, no, art, name, text, day, state?, mine?, cells }
+  // The store can give a mark a different number than the page expected, because a mark that is held
+  // also has a number. The room stays where it landed, and it goes to its own place on the next visit.
+  const landed = new Map(); // key -> id of the place
   let loadedFrom = Infinity; // each room from this id is known
   const files = new Set(); // and each room of these files of the site
   let nextId = 1;
@@ -142,9 +145,11 @@ export function start(root, { still = false } = {}) {
   function takeMine() {
     for (const [id, m] of marks) if (m.mine) marks.delete(id);
     const own = book.mine();
-    for (const m of own) if (m.id) marks.set(m.id, { ...m, mine: true, cells: decodeArt(m.art) });
+    const put = (m, id) => marks.set(id, { ...m, id, no: m.id, mine: true, cells: decodeArt(m.art) });
+    const fixed = (m) => landed.get(m.key) ?? m.id;
+    for (const m of own) if (fixed(m)) put(m, fixed(m));
     let free = Math.max(loaded.total, ...marks.keys()) + 1;
-    for (const m of own) if (!m.id) marks.set(free, { ...m, id: free++, mine: true, cells: decodeArt(m.art) });
+    for (const m of own) if (!fixed(m)) put(m, free++);
     nextId = free;
     total = loaded.total + own.filter((m) => !(m.id <= loaded.newest && m.state === "shown")).length;
     ground = null;
@@ -197,6 +202,11 @@ export function start(root, { still = false } = {}) {
     canvas.height = H;
     stage.style.height = canvas.style.height = `${H * M.px}px`;
     g.imageSmoothingEnabled = false;
+  }
+  /** Gives the page its size back when the painter closes. */
+  function lower(tall, t) {
+    grown = t < 1 ? Math.round(lerp(tall, M.H, t)) : 0;
+    high();
   }
   /** The way down ends at the water under the first rooms. */
   const maxCam = () => Math.max(0, TOP + (top + 2) * LEVEL_H + 8 - (H - M.solid));
@@ -579,7 +589,7 @@ export function start(root, { still = false } = {}) {
     say.replaceChildren();
     say.setAttribute("aria-label", m.mine ? "Your room" : "Written by a visitor");
     if (m.text) say.append(make("p", { className: "words", textContent: m.text }));
-    say.append(make("p", { className: "who", textContent: `${m.name ? `${m.name}, ` : ""}${m.state === "waiting" ? "your room" : `room ${num(id)}`}, ${dayText(m.day)}` }));
+    say.append(make("p", { className: "who", textContent: `${m.name ? `${m.name}, ` : ""}${m.state === "waiting" ? "your room" : `room ${num(m.no ?? id)}`}, ${dayText(m.day)}` }));
     if (m.mine && m.state !== "shown") say.append(make("p", { className: "who", textContent: m.state === "held" ? WAITS.check : (WAITS[m.wait] ?? WAITS.check) }));
     say.hidden = tip.hidden = false;
     // The words touch the ring of their room. Over the newest rooms there is only grass and sky, so
@@ -635,7 +645,7 @@ export function start(root, { still = false } = {}) {
     const c = M.cols === 3 ? Math.floor(Math.min(root.clientWidth - 28, 372) / COLS / M.px) : Math.round(30 / M.px);
     const form = make("form", { className: "wall", hidden: true, noValidate: true, "aria-label": "Your room" });
     const x = make("button", { type: "button", className: "x wall-x", "aria-label": "Close, and fill the room with earth again" }, icon(CROSS));
-    const head = make("div", { className: "wall-top" }, make("span", { textContent: `Room ${num(nextId)}` }), x);
+    const head = make("div", { className: "wall-top" }, make("span", { textContent: "Your room" }), x);
     const grid = make("canvas", { className: "wall-grid", width: COLS * c, height: ROWS * c, tabIndex: 0, role: "application", "aria-label": "The wall, 12 by 8 cells. Arrow keys move, space or 1, 2, 3 paint, 0 empties, Control Z takes back." });
     grid.style.width = css(COLS * c);
     const tools = make("div", { className: "wall-tools" });
@@ -921,26 +931,6 @@ export function start(root, { still = false } = {}) {
     return y;
   }
 
-  /** The big room goes down to its real size and place. The marmot goes to `to`. */
-  function shrink(from, ms, to) {
-    const room = roomBox();
-    const at = { ...man.free };
-    const tall = H;
-    let n = 0;
-    return over(ms, (t) => {
-      const e = inOut(t);
-      blob = between(from, room, e);
-      grown = t < 1 ? Math.round(lerp(tall, M.H, e)) : 0;
-      high();
-      man.free = { x: lerp(at.x, to.x, e), y: lerp(at.y, to.y, e) - Math.sin(e * Math.PI) * 22 };
-      const k = Math.floor(t * 7);
-      if (k > n && k < 7) {
-        n = k;
-        dust(blob.x + 4, blob.y + blob.h * 0.6, 4);
-        dust(blob.x + blob.w - 4, blob.y + blob.h * 0.6, 4);
-      }
-    });
-  }
   /** A light that goes from the new room to its neighbors, one after the other. */
   function wave(id) {
     const here = spot(id, M.cols);
@@ -959,6 +949,8 @@ export function start(root, { still = false } = {}) {
     phase = "leave";
     const art = cells.slice();
     const done = book.leave({ art: encodeArt(art), name: cleanName(name), text: tidyText(text) });
+    const id = nextId;
+    landed.set(book.mine().at(-1).key, id);
     document.activeElement?.blur?.();
     wall.form.hidden = true;
     const s = plotSpot();
@@ -966,15 +958,20 @@ export function start(root, { still = false } = {}) {
     const door = { level: s.level, x: doorX(s.level, s.slot, M.cols, M.pitch) };
     const a = { x: wall.gridLeft, y: wall.gridTop, w: COLS * wall.c };
     const b = { x: M.ox + place.x, y: levelY(s.level) + place.y, w: place.w };
-    // The earth falls into the part under the painting at once, so no empty room is there to see.
-    for (let x = big.x + 8; x < big.x + big.w; x += 14) dust(x, a.y + (a.w * ROWS) / COLS + 14, 5);
-    shrink({ x: a.x - 5, y: a.y - 5, w: a.w + 10, h: (a.w * ROWS) / COLS + 10 }, 420, { x: M.ox + door.x, y: footY(door) });
+    const from = { ...man.free };
+    const to = { x: M.ox + door.x, y: footY(door) };
+    const tall = H;
+    // The earth falls into the big room at once, so nobody looks at an empty one.
+    blob = null;
+    for (let x = big.x + 8; x < big.x + big.w; x += 10) for (const y of [0.2, 0.6, 0.95]) dust(x, big.y + big.h * y, 2, ["earth", "earthl", "stone"], 0.8);
     // The painting jumps out of the painter and falls into its room.
     await over(560, (t) => {
       const e = t * t * (3 - 2 * t);
       fly = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, t * t) - Math.sin(t * Math.PI) * 22, w: lerp(a.w, b.w, e), cells: art };
+      man.free = { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e) - Math.sin(t * Math.PI) * 16 };
+      lower(tall, e);
     });
-    blob = fly = null;
+    fly = null;
     man.free = null;
     man.at = door;
     plotHole = 0;
@@ -982,7 +979,6 @@ export function start(root, { still = false } = {}) {
     const here = plotAt();
     showPlot = false;
     takeMine();
-    const id = [...marks.values()].find((m) => m.key === book.mine().at(-1)?.key)?.id;
     light.set(id, 1);
     // The house grows a level: the earth moves down under the same view, and nothing jumps.
     if (top !== wasTop) cam = LEVEL_H;
@@ -1011,14 +1007,10 @@ export function start(root, { still = false } = {}) {
       buttons();
       draw();
     });
-    const sent = await done;
-    const shown = open === id;
+    await done;
     takeMine();
-    const now = sent && [...marks.values()].find((m) => m.key === sent.key);
-    if (shown && now) {
-      buttons();
-      show(now.id);
-    }
+    buttons();
+    if (open === id) show(id); // The words now say if others see the room.
     draw();
   }
 
@@ -1028,7 +1020,15 @@ export function start(root, { still = false } = {}) {
     wall.form.hidden = true;
     const s = plotSpot();
     man.at = { level: s.level, x: doorX(s.level, s.slot, M.cols, M.pitch) };
-    await shrink(big, 320, { x: M.ox + man.at.x, y: footY(man.at) });
+    const from = { ...man.free };
+    const room = roomBox();
+    const tall = H;
+    await over(320, (t) => {
+      const e = inOut(t);
+      blob = between(big, room, e);
+      man.free = { x: lerp(from.x, M.ox + man.at.x, e), y: lerp(from.y, footY(man.at), e) };
+      lower(tall, e);
+    });
     blob = man.free = null;
     plotHole = 0;
     phase = "rest";
