@@ -15,11 +15,12 @@ for (let n = 2, i = 0; i < 64; n++) {
 }
 
 const W = new Uint32Array(64);
+const utf8 = new TextEncoder();
 const turn = (x, n) => (x >>> n) | (x << (32 - n));
 
 /** SHA-256 of a text (UTF-8) or of bytes. Gives 32 bytes. */
 export function sha256(input) {
-  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  const bytes = typeof input === "string" ? utf8.encode(input) : input;
   const size = Math.ceil((bytes.length + 9) / 64) * 64;
   const block = new Uint8Array(size);
   block.set(bytes);
@@ -34,7 +35,7 @@ export function sha256(input) {
       const y = W[i - 2];
       W[i] = W[i - 16] + (turn(x, 7) ^ turn(x, 18) ^ (x >>> 3)) + W[i - 7] + (turn(y, 17) ^ turn(y, 19) ^ (y >>> 10));
     }
-    let [a, b, c, d, e, f, g, k] = h;
+    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
     for (let i = 0; i < 64; i++) {
       const one = (k + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
       const two = ((turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
@@ -47,16 +48,23 @@ export function sha256(input) {
       b = a;
       a = (one + two) | 0;
     }
-    [a, b, c, d, e, f, g, k].forEach((x, i) => (h[i] += x));
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+    h[5] += f;
+    h[6] += g;
+    h[7] += k;
   }
-  const out = new DataView(new ArrayBuffer(32));
-  h.forEach((x, i) => out.setUint32(i * 4, x));
-  return new Uint8Array(out.buffer);
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) out[i] = h[i >> 2] >>> (24 - (i % 4) * 8);
+  return out;
 }
 
-/** The first `bytes` bytes of the hash as hex, for the lists and keys of the store. */
-export const shortHash = (text, bytes = 6) =>
-  [...sha256(text).subarray(0, bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+/** The first 6 bytes of the hash as hex, for the lists and keys of the store. */
+export const shortHash = (text) =>
+  [...sha256(text).subarray(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** True when SHA-256 of `ticket:nonce` starts with `bits` zero bits. */
 export function isSolved(ticket, nonce, bits) {

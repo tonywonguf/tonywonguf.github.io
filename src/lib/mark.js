@@ -46,7 +46,10 @@ export function cleanName(raw) {
 }
 
 const PLAIN = { "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-" };
-const TEXT = /^[\p{L}\p{N} .,!?'"():;&+%*-]*$/u;
+const TEXT = /^[\p{L}\p{M}\p{N} .,!?¡¿'"():;&+%*-]*$/u;
+// Hindi, Thai and others need their own vowel signs (\p{M}). Not permitted: the free accents that
+// fit on each letter (Inherited), a pile of signs, and letters that show nothing.
+const STRANGE = /\p{Script=Inherited}|\p{M}{4}|\p{Default_Ignorable_Code_Point}/u;
 const LINK = /[\p{L}\p{N}]\.\p{L}{2,}|\bwww\b/iu;
 const NUMBER = /(?:\p{N}[ ().-]*){9,}/u;
 
@@ -57,7 +60,7 @@ export const tidyText = (raw) =>
 /** Why a text is not permitted: "LONG", "SIGN", "LINK" or "NUMBER"; null when it is good. */
 export function textFault(raw) {
   const text = tidyText(raw);
-  if (!TEXT.test(text)) return "SIGN";
+  if (!TEXT.test(text) || STRANGE.test(text)) return "SIGN";
   if ([...text].length > TEXT_MAX) return "LONG";
   if (LINK.test(text)) return "LINK";
   return NUMBER.test(text) ? "NUMBER" : null;
