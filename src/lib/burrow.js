@@ -104,32 +104,56 @@ export function route(from, to, top, cols, pitch) {
 const KEYS = { o: "ol", f: "fur", d: "furd", l: "furl", e: "ol", n: "ol", w: "tooth", b: "bone", s: "stone", S: "stonel", r: "root", a: "bloom", g: "grass", y: "lamp", E: "earthd" };
 const pic = (...rows) => ({ w: Math.max(...rows.map((r) => r.length)), h: rows.length, rows: rows.map((r) => [...r].map((c) => (c === "." || c === " " ? 0 : T[KEYS[c]]))) });
 
-const HEAD = [
-  "..oo.......oo..",
-  ".oddoooooooddo.",
-  ".odfffffffffdo.",
-  "..offfffffffo..",
+const SIT = [
+  "....oo.........oo....",
+  "...oddoooooooooddo...",
+  "...odfffffffffffdo...",
+  "...offfffffffffffo...",
+  "..offfffffffffffffo..",
+  "..offfwefffffwefffo..",
+  "..offfeefffffeefffo..",
+  "..offflllnnnlllfffo..",
+  "..offllllnnnllllffo..",
+  "..offlllllolllllffo..",
+  "...offlllwwwlllffo...",
+  "...ooffllwowllffoo...",
+  "..offffflllllfffffo..",
+  ".offfofflllllffofffo.",
+  ".offfoflllllllfofffo.",
+  ".offddollllllloddffo.",
+  ".offfflllllllllffffo.",
+  ".offfflllllllllffffo.",
+  ".odffflllllllllfffdo.",
+  "..oddddoooooooddddo..",
 ];
-const face = (a, b) => [a, b, "..ofllnnnllfo..", "..offllnllffo..", "...oflwwwlfo...", "...oflwowlfo..."];
-const BODY = ["..offflllfffo..", ".offfolllofffo.", ".offfolllofffo.", ".ofdfolllofdfo.", ".offflllllfffo.", ".odfflllllffdo.", "..odddooodddo.."];
-const EYES = "..offofffoffo..";
+const swap = (rows, at, ...lines) => rows.map((r, i) => lines[i - at] ?? r);
+const RUN = [
+  "..................oo......",
+  "......oooooooo...oddoo....",
+  "....ooffffffffoooffffffo..",
+  "...offffffffffffffffwefffo",
+  ".oooffffffffffffffffeefffn",
+  "oddoffffffffffffffffffllln",
+  "oddddffffffffffffffflllllo",
+  ".oddfffffllllllfffffllwwo.",
+  "..ooffffllllllllffffoooo..",
+  "...offfflllllllllfffo.....",
+];
 export const MARMOT = {
-  sit: pic(...HEAD, ...face(EYES, EYES), ...BODY),
-  blink: pic(...HEAD, ...face("..offfffffffo..", "..ofooffoofo.."), ...BODY),
-  left: pic(...HEAD, ...face("..ofofffofffo..", "..ofofffofffo.."), ...BODY),
-  right: pic(...HEAD, ...face("..offfofffofo..", "..offfofffofo.."), ...BODY),
+  sit: pic(...SIT),
+  blink: pic(...swap(SIT, 5, "..offfffffffffffffo..", "..offfoofffffoofffo..")),
+  left: pic(...swap(SIT, 5, "..offwefffffweffffo..", "..offeefffffeeffffo..")),
+  right: pic(...swap(SIT, 5, "..offffwefffffweffo..", "..offffeefffffeeffo..")),
   // Arms up: the new room is good.
   cheer: pic(
-    "..oo.......oo..", ".oddoooooooddo.", ".odfffffffffdo.", "o.offfffffffo.o", "fooffofffoffoof", "ofoffofffoffofo", "offofllnnnllfofo".slice(0, 15),
-    ".ofofllnllfofo.", "..offlwwwlffo..", "...oflwowlfo...", "...offlllffo...", "..offlllllffo..", "..offlllllffo..", "..offlllllffo..", "..odflllllfdo..", "..odddooodddo..",
+    ...swap(SIT, 13, ".offfffflllllfffffFo.".replace("F", "f"), "..offflllllllllfffo..", "..offflllllllllfffo..").map((r, i) =>
+      i === 3 ? `oo.${r.slice(3, 18)}.oo` : i === 4 ? `ddo${r.slice(3, 18)}odd` : i > 4 && i < 13 ? `off${r.slice(3, 18)}ffo` : r,
+    ),
   ),
-  run: [
-    pic("...............oo...", ".....ooooooo..odfoo.", "...oofffffffoooffffo", "oo.offfffffffffffefo", "odoffffffffffffffffn", "oddfffffffffffffllno", ".oodfffllllllfffwwo.", "...odffllllllffoo...", "..ofoo.......ofoo...", ".odo..........odo..."),
-    pic("...............oo...", ".....ooooooo..odfoo.", "...oofffffffoooffffo", "oo.offfffffffffffefo", "odoffffffffffffffffn", "oddfffffffffffffllno", ".oodfffllllllfffwwo.", "...odffllllllffoo...", "....ofodo..ofodo....", "....oo.oo..oo.oo...."),
-  ],
+  run: [pic(...RUN, "..oddo..........oddo......", "..oo.............oo......."), pic(...RUN, "....oddo......oddo........", ".....oo........oo.........")],
 };
 export const SHOVEL = {
-  down: pic("fff", ".f.", ".f.", ".f.", ".f.", ".f.", ".f.", "SSS", "SSS", "SSS", ".S."),
+  down: pic("fff", ".f.", ".f.", ".f.", ".f.", ".f.", ".f.", ".f.", ".f.", ".f.", "SSS", "SSS", "SSS", ".S."),
   up: pic(".........rr", "ff......SSr", ".ff....SSS.", "...ff.SSS..", ".....ffS...", "......f...."),
 };
 const BONES = {
@@ -151,7 +175,6 @@ const BONES = {
   key: pic(".bbb.......", "b...bbbbbbb", "b...b...b.b", ".bbb....b.b"),
   cup: pic("bbbbbb..", "bbbbbbb.", "bbbbbb.b", "bbbbbbb.", ".bbbb..."),
   rock: pic("...ssss....", ".ssSSssss..", "sSSssssssss", "sSsssssssss", ".sssssssss."),
-  boot: pic(".bbbb....", ".bbbb....", ".b.bb....", ".bbbbb...", ".bbbbbbb.", ".bbbbbbbb", "bbbbbbbbb"),
 };
 const PEBBLES = [pic(".ss.", "sSss", "ssss"), pic("sS", "ss"), pic(".sSs.", "sSsss", ".sss."), pic("s"), pic("ss")];
 // Things on the floor of a room, near the left wall.
@@ -176,7 +199,7 @@ export function stamp(buf, w, p, x, y, flip = false, tone = 0) {
 const FONT = {
   0: "### #.# #.# #.# ###", 1: ".# ## .# .# .#", 2: "### ..# ### #.. ###", 3: "### ..# .## ..# ###", 4: "#.# #.# ### ..# ..#",
   5: "### #.. ### ..# ###", 6: "### #.. ### #.# ###", 7: "### ..# ..# .#. .#.", 8: "### #.# ### #.# ###", 9: "### #.# ### ..# ###",
-  ",": ". . . # #", " ": ".. .. .. .. ..", r: "... ### #.. #.. #..", o: "... ### #.# #.# ###", m: "..... ##### #.#.# #.#.# #.#.#",
+  ",": ".. .. .. .# .# #.", " ": ".. .. .. .. ..", r: "... ### #.. #.. #..", o: "... ### #.# #.# ###", m: "..... ##### #.#.# #.#.# #.#.#",
   s: "... .## #.. .## ##.", d: "..# ### #.# #.# ###", i: "# . # # #", g: "... ### #.# ### ..# ##.", h: "#.. #.. ### #.# #.#", e: "... ### #.# #.. ###".replace("#.. ###", "### ##."),
 };
 const glyphs = Object.fromEntries(Object.entries(FONT).map(([k, v]) => [k, v.split(" ")]));
@@ -216,12 +239,12 @@ export function roomHalf(dy, hw, hh, floor = 14 / 17) {
 const wobble = (abs) => Math.round(1.6 * Math.sin(abs * 0.17) + 0.8 * Math.sin(abs * 0.41));
 
 /**
- * The picture of one level, w x LEVEL_H tones.
+ * The earth of one level with its rooms, still empty: { buf, hole }, w x LEVEL_H tones.
  * o: { w, ox, cols, pitch, level, top, rooms: [{ slot, id, cells, light, mine }], plot, plain }
  * ox is the left side of the house. A room with cells = null is not loaded: it stays dark.
- * light is 0 to 1. plain gives no texture (the still picture in the HTML).
+ * light is 0 to 1 and is for drawRooms(). plain gives no texture (the still picture in the HTML).
  */
-export function levelBand(o) {
+export function earthBand(o) {
   const { w, ox, cols, pitch, level, top, rooms, plain } = o;
   const H = LEVEL_H;
   const buf = new Uint8Array(w * H).fill(T.earth);
@@ -239,7 +262,7 @@ export function levelBand(o) {
     const floor = (x) => floorAt(level, x, cols, pitch);
     for (let x = Math.min(...xs) - 4; x <= Math.max(...xs) + 4; x++) {
       const f = floor(x);
-      const roof = 11 + Math.round(noise(x, abs0, 9, 9, 3) * 2);
+      const roof = 12 + Math.round(noise(x, abs0, 9, 9, 3) * 2);
       for (let y = f - roof; y < f; y++) carve(ox + x, y, 1);
     }
     const shaft = (cx, y0, y1) => {
@@ -263,9 +286,12 @@ export function levelBand(o) {
     return y >= 0 && y + ph <= H;
   };
 
+  let n = 0;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
+      // The noise is smooth, so one value for three pixels is enough.
+      if (!plain && x % 3 === 0) n = noise(x - ox, abs0 + y, 26, 11, 1);
       if (hole[i]) {
         buf[i] = hole[i] === 1 ? T.tunnel : T.hollow;
         continue;
@@ -279,7 +305,6 @@ export function levelBand(o) {
       const X = x - ox;
       const Y = abs0 + y;
       const t = threshold(X & 1023, Y & 1023);
-      const n = noise(X, Y, 26, 11, 1);
       const k = darkness(depth0 + y - 18);
       const seam = (Y + Math.round(5 * noise(X, 0, 40, 9, 4)) + 4096) % 24;
       if (t < k * 0.92 - (n - 0.5) * 0.5) buf[i] = T.earthd;
@@ -317,8 +342,14 @@ export function levelBand(o) {
     if (s !== o.plot && free(x, y, p.w, p.h)) stamp(buf, w, p, x, y, h(level * 53 + s, 35) < 0.5);
   }
 
-  for (const r of rooms) drawRoom(buf, w, ox, level, top, pitch, r, hole);
-  return buf;
+  return { buf, hole };
+}
+
+/** The paintings, the lamps and the things in the rooms, on a copy of the earth. */
+export function drawRooms({ buf, hole }, { w, ox, level, top, pitch, rooms }) {
+  const out = buf.slice();
+  for (const r of rooms) drawRoom(out, w, ox, level, top, pitch, r, hole);
+  return out;
 }
 
 function drawRoom(buf, w, ox, level, top, pitch, r, hole) {
@@ -432,7 +463,7 @@ export function surfaceBand({ w, ox, cols, pitch, top, total, season, plain, sid
 }
 
 /** Where the marmot sits on the grass. */
-export const seat = (top, cols, pitch, side = 1) => shaftX(Math.max(0, top), cols, pitch) - side * 20;
+export const seat = (top, cols, pitch, side = 1) => shaftX(Math.max(0, top), cols, pitch) - side * 27;
 
 /** The measures of the scene for a width in CSS pixels. */
 export function measure(width, wrap) {
@@ -469,11 +500,11 @@ export function stillScene({ w, H, cols, pitch, season = "winter", solid }) {
   const buf = new Uint8Array(w * H).fill(T.earth);
   const base = { w, ox, cols, pitch, top: 0, plain: true };
   buf.set(surfaceBand({ ...base, total: 0, season }), 0);
-  for (let l = 0, y = TOP; y < H; l--, y += LEVEL_H) buf.set(levelBand({ ...base, level: l, rooms: [], plot: spot(1, cols).slot }).subarray(0, Math.min(LEVEL_H, H - y) * w), y * w);
+  for (let l = 0, y = TOP; y < H; l--, y += LEVEL_H) buf.set(earthBand({ ...base, level: l, rooms: [], plot: spot(1, cols).slot }).buf.subarray(0, Math.min(LEVEL_H, H - y) * w), y * w);
   const s = seat(0, cols, pitch);
   const g = groundAt(s, shaftX(0, cols, pitch));
-  stamp(buf, w, MARMOT.sit, ox + s - 7, g - 16);
-  stamp(buf, w, SHOVEL.down, ox + s - 11, g - 10);
+  stamp(buf, w, MARMOT.sit, ox + s - 10, g - 19);
+  stamp(buf, w, SHOVEL.down, ox + s - 15, g - 12);
   for (let y = H - solid; y < H; y++) for (let x = 0; x < w; x++) buf[y * w + x] = T.rock;
   return buf;
 }

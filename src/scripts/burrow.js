@@ -1,7 +1,7 @@
 // The live burrow: it connects src/lib/burrow.js (the plan and the pixels) and
 // src/lib/guestbook.js (the marks) to the page.
 import {
-  LEVEL_H, MARMOT, ROOM_W, SHOVEL, T, TONES, TOP, darkness, floorAt, groundAt, idsOf, intoRock, levelBand,
+  LEVEL_H, MARMOT, ROOM_W, SHOVEL, T, TONES, TOP, drawRooms, earthBand, floorAt, groundAt, idsOf, intoRock,
   measure, roomAt, roomHalf, route, seat, shaftX, spot, surfaceBand, wallAt,
 } from "../lib/burrow.js";
 import { CELLS, COLS, NAME_MAX, ROWS, TEXT_MAX, MIN_CELLS, canPaint, cleanName, decodeArt, encodeArt, textFault, tidyText } from "../lib/mark.js";
@@ -9,7 +9,14 @@ import { rand } from "../lib/fx.js";
 import { createGuestbook } from "../lib/guestbook.js";
 
 const FAULTS = { LONG: "too long: 80 signs at most", SIGN: "only letters, digits and simple signs", LINK: "no links", NUMBER: "no long numbers" };
-const NOTE = "The drawing, the words, the name and the date are public and stay.";
+const NOTE = "The drawing, words, name and date are public and stay. Others see them after a word check.";
+// Why a room of this visitor is not there for others yet.
+const WAITS = {
+  check: "Others see it after a word check.",
+  away: "Not sent yet. It goes in when the line is back.",
+  slow: "Many rooms from here today. It goes in later.",
+  full: "The burrow is full for today. It goes in tomorrow.",
+};
 const ease = (t) => 1 - (1 - t) ** 3;
 const inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,7 +59,8 @@ export function start(root, { still = false } = {}) {
   let H; // the height in world pixels
   let solid;
   let grown = 0;
-  let total = 0;
+  let total = 0; // the number on the sign
+  let loaded = { total: 0, newest: 0 };
   let marks = new Map(); // id -> { id, art, name, text, day, state?, mine?, cells }
   let loadedFrom = Infinity;
   let nextId = 1;
@@ -126,14 +134,17 @@ export function start(root, { still = false } = {}) {
     for (const [id, m] of marks) if (m.mine) marks.delete(id);
     const own = book.mine();
     for (const m of own) if (m.id) marks.set(m.id, { ...m, mine: true, cells: decodeArt(m.art) });
-    let free = Math.max(total, 0, ...marks.keys()) + 1;
+    let free = Math.max(loaded.total, ...marks.keys()) + 1;
     for (const m of own) if (!m.id) marks.set(free, { ...m, id: free++, mine: true, cells: decodeArt(m.art) });
     nextId = free;
+    total = loaded.total + own.filter((m) => !(m.id <= loaded.newest && m.state === "shown")).length;
+    ground = null;
+    bands.clear();
     top = spot(nextId, M?.cols ?? 3).level;
   }
   const myRooms = () => [...marks.values()].filter((m) => m.mine).sort((a, b) => b.id - a.id);
   // In some rooms of the newest levels somebody is at home.
-  const homely = (id) => nextId - id <= M.cols * 2 + 1 && marks.has(id) && rand(7, id) < 0.4;
+  const homely = (id) => marks.has(id) && (id === nextId - 1 || (nextId - id <= M.cols * 2 + 2 && rand(7, id) < 0.42));
   const lit = (id) => id === open || id === visit || marks.get(id)?.mine || homely(id);
   /** The rooms of a level that exist. A held mark leaves its number free, so there is no room. */
   const roomsOf = (level) =>
@@ -182,14 +193,17 @@ export function start(root, { still = false } = {}) {
   /* Drawing */
   function band(level) {
     const rooms = roomsOf(level);
-    const key = `${top}|${rooms.map((r) => `${r.id}.${Math.round(r.light * 5)}.${r.cells ? 1 : 0}`)}`;
-    const old = bands.get(level);
-    if (old?.key === key) return old.c;
-    if (bands.size > 24) bands.clear();
     const plot = plotSpot();
-    const c = toCanvas(levelBand({ ...M, level, top, rooms, plot: plot.level === level ? plot.slot : null }), M.w);
-    bands.set(level, { key, c });
-    return c;
+    const o = { ...M, level, top, rooms, plot: plot.level === level ? plot.slot : null };
+    const earth = `${top}|${o.plot}|${rooms.map((r) => r.id)}`;
+    const key = rooms.map((r) => `${Math.round(r.light * 5)}${r.cells ? 1 : 0}${r.mine ? 1 : 0}`).join();
+    let old = bands.get(level);
+    if (old?.earth !== earth) {
+      if (bands.size > 24) bands.clear();
+      bands.set(level, (old = { earth, base: earthBand(o) }));
+    }
+    if (old.key !== key) Object.assign(old, { key, c: toCanvas(drawRooms(old.base, o), M.w) });
+    return old.c;
   }
   const fill = (tone, x, y, w = 1, h = 1) => {
     g.fillStyle = colors[T[tone]];
@@ -217,6 +231,7 @@ export function start(root, { still = false } = {}) {
       }
     if (!art) return;
     const s = art.w / COLS;
+    if (art.w > 60) fill("lit", Math.round(art.x), Math.round(art.y), Math.round(art.w), Math.round(s * ROWS));
     for (let i = 0; i < CELLS; i++) {
       if (!art.cells[i]) continue;
       const cx = i % COLS;
@@ -232,13 +247,13 @@ export function start(root, { still = false } = {}) {
     const Y = Math.round(y) - Math.round(man.hop);
     if (man.pose === "run") {
       const p = MARMOT.run[Math.floor(performance.now() / 70) % 2];
-      g.drawImage(picture(p, man.flip), X - 10, Y - p.h);
+      g.drawImage(picture(p, man.flip), X - 13, Y - p.h);
       return;
     }
     const p = MARMOT[man.pose] ?? MARMOT.sit;
-    g.drawImage(picture(p), X - 7, Y - p.h);
-    if (man.shovel === "down") g.drawImage(picture(SHOVEL.down), X - 11, Y - 11);
-    if (man.shovel === "up") g.drawImage(picture(SHOVEL.up, man.flip), man.flip ? X - 15 : X + 4, Y - 12);
+    g.drawImage(picture(p), X - 10, Y - p.h);
+    if (man.shovel === "down") g.drawImage(picture(SHOVEL.down), X - 15, Y - 13);
+    if (man.shovel === "up") g.drawImage(picture(SHOVEL.up, man.flip), man.flip ? X - 19 : X + 8, Y - 14);
   }
   function draw() {
     if (!M) return;
@@ -264,6 +279,13 @@ export function start(root, { still = false } = {}) {
       return toCanvas(buf, M.w);
     })();
     g.drawImage(rock, 0, H - solid - 18);
+    if (cam > 2) {
+      // Under the grass the section has no upper edge, so the earth ends in the same dither.
+      const n = Math.min(16, Math.round(cam / 2));
+      g.globalCompositeOperation = "destination-out";
+      g.drawImage(rock, 0, 0, M.w, 17, 0, 16 - n, M.w, -17);
+      g.globalCompositeOperation = "source-over";
+    }
     drawMan();
     for (const b of bits) fill(b.tone, Math.round(b.x), Math.round(b.y), b.s, b.s);
   }
@@ -293,7 +315,7 @@ export function start(root, { still = false } = {}) {
   }
   function frame(now) {
     if (!seen || document.hidden) return void (running = false);
-    const dt = Math.min(50, now - last);
+    const dt = Math.min(120, now - last);
     last = now;
     let busy = tasks.size > 0 || bits.length > 0;
     for (const t of [...tasks]) {
@@ -395,7 +417,10 @@ export function start(root, { still = false } = {}) {
     if (phase === "rest" && !man.way && man.pose !== "cheer") {
       const beat = now % 5200;
       man.pose = beat < 160 ? "blink" : hot ? (plotAt().x < M.ox + man.at.x ? "left" : "right") : beat > 2600 && beat < 3500 ? "left" : beat > 3500 && beat < 4300 ? "right" : "sit";
-      if (!think) think = now + 3500;
+      if (!think) {
+        think = now + 5000;
+        return void cheer(2); // hello
+      }
       if (now > think && open === null && cam < 1) stroll();
     }
     if (phase === "paint" && man.pose !== "cheer") man.pose = now % 4100 < 150 ? "blink" : man.look ?? "sit";
@@ -425,7 +450,7 @@ export function start(root, { still = false } = {}) {
   const say = make("div", { className: "say", hidden: true, role: "status", "data-nosnippet": "" });
   const tip = make("div", { className: "say-tip", hidden: true, "aria-hidden": "true" });
   const lift = make("div", { className: "lift wrap" });
-  const mineBtn = make("button", { type: "button" }, icon(HOME), "Your room");
+  const mineBtn = make("button", { type: "button", className: "yours" }, icon(HOME), "Your room");
   const upBtn = make("button", { type: "button" }, icon(UP), "Up");
   const downBtn = make("button", { type: "button" }, icon(DOWN), "Deeper");
   const levels = make("span", { className: "levels" });
@@ -526,9 +551,8 @@ export function start(root, { still = false } = {}) {
     say.replaceChildren();
     say.setAttribute("aria-label", m.mine ? "Your room" : "Written by a visitor");
     if (m.text) say.append(make("p", { className: "words", textContent: m.text }));
-    say.append(make("p", { className: "who", textContent: `${m.name ? `${m.name}, ` : ""}${m.state === "waiting" && !m.sent ? "your room" : `room ${num(id)}`}, ${dayText(m.day)}` }));
-    if (m.state === "held") say.append(make("p", { className: "who", textContent: "Shows for others after a quick look." }));
-    if (m.state === "waiting") say.append(make("p", { className: "who", textContent: navigator.onLine && !m.failed ? "On its way." : "Will be sent when you are back online." }));
+    say.append(make("p", { className: "who", textContent: `${m.name ? `${m.name}, ` : ""}${m.state === "waiting" ? "your room" : `room ${num(id)}`}, ${dayText(m.day)}` }));
+    if (m.mine && m.state !== "shown") say.append(make("p", { className: "who", textContent: m.state === "held" ? WAITS.check : (WAITS[m.wait] ?? WAITS.check) }));
     say.hidden = tip.hidden = false;
     const mid = (M.ox + c.x) * M.px;
     const under = (y + 18) * M.px;
@@ -580,7 +604,7 @@ export function start(root, { still = false } = {}) {
   function buildWall() {
     const c = M.cols === 3 ? Math.floor(Math.min(root.clientWidth - 28, 372) / COLS / M.px) : Math.round(30 / M.px);
     const form = make("form", { className: "wall", hidden: true, noValidate: true, "aria-label": "Your room" });
-    const x = make("button", { type: "button", className: "x", "aria-label": "Close, and fill the room with earth again" }, icon(CROSS));
+    const x = make("button", { type: "button", className: "x wall-x", "aria-label": "Close, and fill the room with earth again" }, icon(CROSS));
     const head = make("div", { className: "wall-top" }, make("span", { textContent: `Room ${num(nextId)}` }), x);
     const grid = make("canvas", { className: "wall-grid", width: COLS * c, height: ROWS * c, tabIndex: 0, role: "application", "aria-label": "The wall, 12 by 8 cells. Arrow keys move, space or 1, 2, 3 paint, 0 empties, Control Z takes back." });
     grid.style.width = css(COLS * c);
@@ -746,6 +770,13 @@ export function start(root, { still = false } = {}) {
       say(wrong || NOTE, wrong);
       return !wrong;
     };
+    // A mark stays for good, so the Enter key in a field never leaves it.
+    for (const f of [line, name])
+      f.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        f.blur();
+      });
     line.addEventListener("input", () => check());
     name.addEventListener("input", () => check());
     form.addEventListener("submit", (e) => {
@@ -771,7 +802,8 @@ export function start(root, { still = false } = {}) {
     const w = f.offsetWidth;
     const h = f.offsetHeight;
     const pad = M.cols === 3 ? 6 : 8;
-    const left = Math.max((M.cols === 3 ? 0 : 24), Math.min(root.clientWidth - w - (M.cols === 3 ? 0 : 24), p.x * M.px - w / 2));
+    const edge = pad * M.px + 24;
+    const left = Math.max(edge, Math.min(root.clientWidth - w - edge, p.x * M.px - w / 2));
     const x = M.cols === 3 ? Math.round((root.clientWidth - w) / 2 / M.px) : Math.round(left / M.px);
     const y = TOP + 3;
     Object.assign(f.style, { left: css(x), top: css(y) });
@@ -882,26 +914,20 @@ export function start(root, { still = false } = {}) {
   async function leave(text, name) {
     phase = "leave";
     const art = cells.slice();
-    const id = nextId;
     const done = book.leave({ art: encodeArt(art), name: cleanName(name), text: tidyText(text) });
     document.activeElement?.blur?.();
     wall.form.hidden = true;
     await shrink(art, 520);
     blob = null;
     plotHole = 0;
-    light.set(id, 0.001);
     const wasTop = top;
-    const mine = book.mine().at(-1);
-    marks.set(id, { ...mine, id, mine: true, cells: art });
-    showPlot = false;
     const here = roomBox();
-    nextId = id + 1;
-    total += 1;
-    ground = null;
+    showPlot = false;
+    takeMine();
+    const id = [...marks.values()].find((m) => m.key === book.mine().at(-1)?.key)?.id;
+    light.set(id, 0.001);
     // The house grows a level: the earth moves down under the same view, and nothing jumps.
-    top = spot(nextId, M.cols).level;
     if (top !== wasTop) cam = LEVEL_H;
-    bands.clear();
     dust(here.x + 44, here.y + 26, 12, ["lamp", "lamp", "ink1"], 0.8);
     draw();
     await cheer(2);
@@ -926,9 +952,7 @@ export function start(root, { still = false } = {}) {
     const sent = await done;
     const shown = open === id;
     takeMine();
-    bands.clear();
     const now = sent && [...marks.values()].find((m) => m.key === sent.key);
-    if (now && now.state === "waiting") now.failed = true;
     if (shown && now) {
       buttons();
       show(now.id);
@@ -962,24 +986,26 @@ export function start(root, { still = false } = {}) {
   buttons();
   draw();
   root.classList.add("live");
-  book.load().then(({ total: n, marks: list }) => {
-    total = Math.max(n, 0);
+  const fresh = ({ total: n, marks: list }) => {
+    if (n < loaded.total) return;
+    loaded = { total: n, newest: list[0]?.id ?? 0 };
     take(list);
+    if (phase !== "rest") return; // The painter is open: its place stays until the mark is left.
     takeMine();
-    bands.clear();
-    ground = null;
-    if (phase === "rest") man.at = home();
+    if (!man.way) man.at = home();
     buttons();
     draw();
-    book.flush().then(() => {
-      if (phase !== "rest") return;
-      takeMine();
-      bands.clear();
-      buttons();
-      draw();
-    });
-  });
-  addEventListener("online", () => book.flush().then(() => phase === "rest" && (takeMine(), bands.clear(), buttons(), draw())));
+  };
+  const settle = () => {
+    if (phase !== "rest") return;
+    takeMine();
+    buttons();
+    draw();
+  };
+  // The file of the site comes first, because the store can be slow or away.
+  createGuestbook().load().then(fresh);
+  book.load().then(fresh).then(book.flush).then(settle);
+  addEventListener("online", () => book.flush().then(settle));
   let wide = root.clientWidth;
   addEventListener("resize", () => {
     if (root.clientWidth === wide || phase !== "rest") return;

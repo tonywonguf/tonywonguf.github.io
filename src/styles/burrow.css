@@ -3,15 +3,15 @@
 :root {
   --warm: var(--signal);
   --cool: var(--accent);
-  --g-earth: color-mix(in oklab, var(--surface), var(--warm) 20%);
-  --g-earthl: color-mix(in oklab, var(--surface), var(--warm) 29%);
-  --g-earthd: color-mix(in oklab, var(--surface), var(--warm) 12%);
+  --g-earth: color-mix(in oklab, var(--surface), var(--warm) 23%);
+  --g-earthl: color-mix(in oklab, var(--surface), var(--warm) 33%);
+  --g-earthd: color-mix(in oklab, var(--surface), var(--warm) 14%);
   --g-rock: var(--surface);
   --g-on-rock: var(--muted);
-  --g-hollow: var(--surface);
-  --g-tunnel: color-mix(in oklab, var(--surface), var(--warm) 5%);
-  --g-lit: color-mix(in oklab, var(--surface), var(--warm) 15%);
-  --g-edge: color-mix(in oklab, var(--surface), var(--warm) 46%);
+  --g-hollow: color-mix(in oklab, var(--surface), var(--warm) 4%);
+  --g-tunnel: var(--surface);
+  --g-lit: color-mix(in oklab, var(--surface), var(--warm) 21%);
+  --g-edge: color-mix(in oklab, var(--surface), var(--warm) 54%);
   --g-ink1: var(--content);
   --g-ink2: var(--accent);
   --g-ink3: var(--signal);
@@ -44,8 +44,8 @@
   --g-earthd: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--warm) 42%), var(--content) 30%);
   --g-rock: var(--content);
   --g-on-rock: color-mix(in oklab, var(--surface), var(--content) 14%);
-  --g-hollow: color-mix(in oklab, var(--surface), var(--warm) 9%);
-  --g-tunnel: color-mix(in oklab, var(--surface), var(--warm) 18%);
+  --g-hollow: color-mix(in oklab, var(--surface), var(--warm) 11%);
+  --g-tunnel: color-mix(in oklab, var(--surface), var(--warm) 22%);
   --g-lit: var(--surface);
   --g-edge: color-mix(in oklab, var(--warm), var(--content) 62%);
   --g-dim1: color-mix(in oklab, var(--surface), var(--content) 72%);
@@ -249,7 +249,12 @@ html:not(.js) .contact .offer {
 }
 .lift .levels {
   margin-left: auto;
-  text-align: right;
+  white-space: nowrap;
+}
+@media (max-width: 639px) {
+  .yours:not([hidden]) ~ .levels {
+    display: none;
+  }
 }
 
 /* The painter: the content of the big room. The room itself is in the canvas. */
@@ -271,8 +276,13 @@ html:not(.js) .contact .offer {
   font-size: var(--step--1);
   color: var(--muted);
 }
-.wall .x {
-  margin-right: -0.6rem;
+.wall-x {
+  margin-right: -0.8rem;
+}
+.wall-x svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
 }
 .wall-grid {
   display: block;
@@ -323,7 +333,7 @@ html:not(.js) .contact .offer {
   padding: 0 0.75rem;
   border: 1px solid var(--g-edge);
   border-radius: 0;
-  background: var(--g-lit);
+  background: var(--surface);
   color: var(--content);
   font: inherit;
   font-size: 1rem;
@@ -376,4 +386,8 @@ html:not(.js) .contact .offer {
     grid-column: 1 / -1;
     min-height: 3.375rem;
   }
+}
+/* In two light sets, --muted on the wall of a room is under 4.5:1. */
+[data-mode="light"] :is(.wall-top, .wall-note) {
+  color: var(--content);
 }
