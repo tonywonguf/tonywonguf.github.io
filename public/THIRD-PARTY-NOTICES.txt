@@ -17,10 +17,6 @@ koi-grain (the koi pond)
   It contains a changed copy of git-koi, MIT License, Copyright (c) 2026 Anthony Yalong.
   Notice: /pond/koi/NOTICE.txt. License text: /pond/koi/git-koi-LICENSE.txt
 
-miltoast (the vector search demo)
-  MIT License, Copyright (c) 2026 Tony Wong. https://github.com/tonywonguf/miltoast
-  Compiled to /work/miltoast.wasm with no change. The commit is in /work/miltoast.json.
-
 Seasonal pixel effects and card foil (method only, no code copied)
   The seasonal particles (petals, fireflies, leaves, snow) and the cosmos foil on the work
   cards are our own code. Their method follows pixelfx and the pixel art effects of
