@@ -178,6 +178,19 @@ const detectGpu = () => {
 // Page count: after the first paint, so it never adds to LCP or TBT.
 after(() => loadCounter());
 
+// The still pictures of the scenes in the season set of the visitor. They load late (lazy), so
+// this runs before the first request.
+for (const s of document.querySelectorAll("[data-still] > *")) {
+  const at = s.srcset ? "srcset" : "src";
+  const url = s.getAttribute(at).replace("winter-dark", `${root.dataset.season}-${root.dataset.mode}`);
+  if (url !== s.getAttribute(at)) s.setAttribute(at, url);
+}
+
+// The animals of the work section need only a 2D canvas, so they do not wait for the GPU check.
+after(() => near(document.querySelector(".wilds"), () => {
+  import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
+}, "400px"));
+
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
   const gpu = detectGpu();

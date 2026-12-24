@@ -1,0 +1,109 @@
+---
+// The three projects as animals that do the work: a spider, marmots and a saola. The HTML holds
+// the first state of each scene (picture and text); src/scripts/animals.js makes it move.
+import Icon from "./Icon.astro";
+import data from "../content/animals.json";
+import demo from "../content/work-demo.json";
+import palettes from "../content/palettes.json";
+import { RULES, applyRules, parseRules } from "../lib/phrases.js";
+import { LAYOUT, spot, tags } from "../lib/animals/web.js";
+import { HILL, bubbles, working } from "../lib/animals/hill.js";
+import { DESK } from "../lib/animals/desk.js";
+import { first, known, names } from "../lib/animals/first.js";
+import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
+import { toneCss } from "../lib/animals/tones.js";
+import "../styles/animals.css";
+
+interface Props { items: any[] }
+const { items } = Astro.props;
+const webs = Object.fromEntries(["wide", "narrow"].map((k) => [k, startWeb(k, first.picks, first.score, first.chars)]));
+const board = startBoard();
+const hill = startHill("narrow", board);
+const bub = bubbles(hill, board);
+const said = demo.dictations[0];
+const heard = applyRules(said.heard, parseRules(RULES)).parts;
+const L: any = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
+// A place in cells for each layout: x from the middle of the scene, y from its top.
+const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
+const box = ([wx, wy, ww, wh]: number[], [nx, ny, nw, nh]: number[]) => `${at(wx, wy, nx, ny)};--bw:${ww};--bh:${wh};--bwn:${nw};--bhn:${nh}`;
+const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HILL[kind].xs[i]));
+---
+<style is:inline set:html={toneCss(palettes)} />
+<noscript><style is:inline>.ctl, .acts { display: none !important; }</style></noscript>
+<div class="wilds">
+  {items.map((w: any) => {
+    const t = (data as any)[w.id];
+    return (
+      <article class={`wild wild-${w.id}`} data-wild={w.id} style={`--hw:${L[w.id].wide.h};--hn:${L[w.id].narrow.h}`}>
+        <div class="wild-side wrap">
+          <div class="wild-text">
+            <h3>
+              <button type="button" class="wild-name" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog">{w.title}</button>
+              <a class="wild-gh" href={w.repo} aria-label={`${w.title} on GitHub`}><Icon name="github" />GitHub</a>
+            </h3>
+            <p>{t.line}</p>
+          </div>
+          {w.id === "kumodesu" && (
+            <form class="ctl" data-ask>
+              <textarea rows="2" maxlength="160" aria-label="A prompt for the spider" placeholder="type a prompt" autocomplete="off" spellcheck="false" enterkeyhint="go">{t.prompts[0]}</textarea>
+              <button type="button" class="key" data-next>{t.button}</button>
+            </form>
+          )}
+          {w.id === "murmel" && (
+            <form class="ctl" data-drop>
+              <input type="text" maxlength="48" aria-label="A task for the marmots" placeholder={t.more[0].title} autocomplete="off" enterkeyhint="go" />
+              <button type="submit" class="key">{t.button}</button>
+            </form>
+          )}
+          {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
+        </div>
+        <div class="wild-scene">
+          {/* Winter dark is the set of the page with no script; boot.js puts in the set of the visitor. */}
+          <picture data-still>
+            <source media="(min-width: 76rem)" srcset={`/work/${w.id}-wide-winter-dark.png`} />
+            <img class="still" src={`/work/${w.id}-narrow-winter-dark.png`} alt="" width="216" height={L[w.id].narrow.h} loading="lazy" decoding="async" />
+          </picture>
+          {w.id === "kumodesu" && (<>
+            <div class="tags" data-tags aria-hidden="true">
+              {["wide", "narrow"].map((k) => tags(webs[k], names, known).map((g) => <span class={`at tag only-${k}`} style={at(g.x, g.y, g.x, g.y)}>{names[g.i]}</span>))}
+            </div>
+            <ul class="picks" role="list" aria-label="Picked skills" data-picks>
+              {first.hits.map((p: any, k: number) => {
+                const [a, b] = [spot(webs.wide, k), spot(webs.narrow, k, first.chars)];
+                return <li class={`at${p.maybe ? " maybe" : ""}`} style={at(a.x, a.y, b.x, b.y)}>{p.name}{p.maybe && <small> maybe</small>}</li>;
+              })}
+            </ul>
+            <p class="none at" style={at(174, 113, 108, 163)} data-none hidden>{t.none}</p>
+            <span class="tip" data-tip aria-hidden="true" hidden></span>
+          </>)}
+          {w.id === "murmel" && HILL.wide.xs.map((x, i) => {
+            const b: any = bub[i];
+            const job: any = working(hill, board, i);
+            const nx = HILL.narrow.xs[i];
+            const [W, N] = [HILL.wide, HILL.narrow];
+            const [yw, yn] = [top("wide", i), top("narrow", i)];
+            return (<>
+              <div class={`bub at${b?.ask ? " asks" : ""}`} data-bub={i} style={at(x, yw - 36, nx, yn - 36)} hidden={!b}>
+                {b && <p>{b.ask ?? b.title}</p>}
+                {b?.ask && <span class="acts"><button type="button">Yes</button><button type="button">No</button></span>}
+                {b?.review && <span class="acts"><button type="button">Accept</button></span>}
+              </div>
+              <div class="job at" data-job={i} style={at(x, yw + W.deep + W.room[1] + 3, nx, yn + N.deep + N.room[1] + 3)}><p>{job && !job.ask ? job.title : ""}</p></div>
+              <span class="ticks at" data-ticks={i} role="img" aria-label={job && !job.ask ? `${job.done} of ${job.parts} criteria done` : ""} style={at(x + 26, yw + W.deep - 12, nx + 18, yn + N.deep - 11)}>
+                {job && !job.ask && Array.from({ length: job.parts }, (_, k) => <i class={k < job.done ? "on" : undefined} />)}
+              </span>
+            </>);
+          })}
+          {w.id === "saola" && (<>
+            <div class="glass at" data-glass style={box(DESK.wide.screen, DESK.narrow.screen)}>
+              <p class="heard" data-heard>{heard.map((p: any, i: number) => <>{i > 0 && " "}{p.fixed ? <><del>{p.heard}</del> <ins>{p.text}</ins></> : <span>{p.text}</span>}</>)}</p>
+              <p class="typed" data-typed>{said.clean}</p>
+            </div>
+            <p class="rec at" data-rec style={at(402, DESK.wide.screen[1] + DESK.wide.screen[3] + 2, 166, DESK.narrow.screen[1] + DESK.narrow.screen[3] + 2)}>recorded, {said.ms} ms</p>
+          </>)}
+          <p class="sr" aria-live="polite" data-say></p>
+        </div>
+      </article>
+    );
+  })}
+</div>
