@@ -90,13 +90,20 @@
   color: var(--muted);
   font-size: inherit;
 }
-@media (min-width: 76rem) {
+@media (min-width: 37.5rem) {
+  .river-text,
   .verdict {
     left: calc(50% + var(--x) * var(--c));
+  }
+  .river .key {
+    width: 22rem;
+  }
+}
+@media (min-width: 76rem) {
+  .verdict {
     font-size: var(--step-0);
   }
   .river-text {
-    left: calc(50% + var(--x) * var(--c));
     width: 21rem;
   }
   .river-text:first-of-type {

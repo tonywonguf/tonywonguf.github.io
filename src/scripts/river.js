@@ -32,7 +32,8 @@ export function start(root, { reduced = false } = {}) {
     for (let i = 0; i < g.a.length; i++) px[i] = lut[g.a[i]];
     ctx.putImageData(img, 0, 0);
     const { log, mode } = v.dam, { L } = v;
-    tag.hidden = mode === "gone" || mode === "come" || (mode === "over" && v.dam.u > 0.5);
+    const { u } = v.dam;
+    tag.hidden = mode === "gone" || mode === "come" || mode === "build" || (mode === "over" && (u < 0.6 || u > 1.4));
     tag.style.left = `clamp(5.2rem, calc(50% + ${(log.x - L.w / 2).toFixed(1)} * var(--c)), 100% - 5.2rem)`;
     tag.style.top = `calc(${(log.y - 7).toFixed(1)} * var(--c))`;
   };
@@ -67,16 +68,18 @@ export function start(root, { reduced = false } = {}) {
     const hits = ix.nearest(x, y, CATCH);
     ms += performance.now() - t0;
     runs++;
-    while (now && ms < 3) { const t1 = performance.now(); ix.nearest(x, y, CATCH); ms += performance.now() - t1; runs++; }
-    ix.free();
-    if (ms >= 3) {
+    do {
+      while (now && ms < 3) { const t1 = performance.now(); ix.nearest(x, y, CATCH); ms += performance.now() - t1; runs++; }
+      if (ms < 3) break;
       means = [...means, ms / runs].slice(-4);
       ms = runs = 0;
-      if (now || t0 - told > 1500) {
+      // The first searches run before the browser has its fast code, so they do not show.
+      if (means.length === 4 && (now || t0 - told > 1500)) {
         told = t0;
         setText(found, `${FISH.toLocaleString("en-US")} compared in ${Math.min(...means).toFixed(2)} ms`);
       }
-    }
+    } while (now && means.length < 4);
+    ix.free();
     return hits;
   };
   const dive = (x, y) => {
