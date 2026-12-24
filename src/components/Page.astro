@@ -58,12 +58,19 @@ const vbH = (PLATE_H * 100).toFixed(1);
 // The main page shows a short subline under the hero line (the name is already the h1).
 const subline = variant.subline?.replace(/^Tony Wong, software engineer\.\s*/, "");
 const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role} (${variant.role})`;
+const FLOORS = [
+  [`/floor/tall.css?${floor.tall.v}`, `not all and ${WIDE}`],
+  [`/floor/wide.css?${floor.wide.v}`, WIDE],
+];
+// "blocking" keeps the floor in the first paint. The other floor loads when the width passes the limit.
+const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media]=f[+m.matches],l=document.createElement("link");l.setAttribute("blocking","render");l.rel="stylesheet";l.media=media;l.href=href;document.head.append(l)};add();m.addEventListener("change",add,{once:true})})(${JSON.stringify(FLOORS)})`;
 ---
 <Base title={title} description={variant.hero} noindex={!isMain}>
   <Fragment slot="head">
     <style is:inline set:html={screenCss} />
-    <link rel="stylesheet" href={`/floor/tall.css?${floor.tall.v}`} media={`not all and ${WIDE}`} />
-    <link rel="stylesheet" href={`/floor/wide.css?${floor.wide.v}`} media={WIDE} />
+    {/* A browser loads each linked style sheet, also when its media query does not match. A phone needs only its own floor. */}
+    <script is:inline set:html={floorScript} />
+    <noscript set:html={FLOORS.map(([href, media]) => `<link rel="stylesheet" href="${href}" media="${media}">`).join("")} />
   </Fragment>
   <a class="skip" href="#work">Skip to work</a>
   {/* The floor: a still picture in masks, one for each colour. src/scripts/floor.js takes over. */}

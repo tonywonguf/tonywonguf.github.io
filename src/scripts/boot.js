@@ -217,9 +217,14 @@ for (const s of document.querySelectorAll("[data-still] > *")) {
 }
 
 // The animals of the work section need only a 2D canvas, so they do not wait for the GPU check.
-after(() => near(document.querySelector(".wilds"), () => {
-  import("./animals.js").then((m) => m.start(document.querySelector(".wilds"), { reduced: reduced.matches })).catch(() => {});
-}, "400px"));
+// Before the first input they load only when a control is on the screen: the first load stays small.
+const wilds = document.querySelector(".wilds");
+const wake = () => import("./animals.js").then((m) => m.start(wilds, { reduced: reduced.matches })).catch(() => {});
+let awake;
+after(() => {
+  near(wilds?.querySelector(".ctl"), () => (awake ??= wake()), "0px");
+  firstInput.then(() => near(wilds, () => (awake ??= wake()), "400px"));
+});
 
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
