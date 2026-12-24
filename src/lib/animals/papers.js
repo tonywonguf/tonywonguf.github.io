@@ -56,7 +56,7 @@ const top = (L, x) => L.ridge + ((x - L.w / 2) / (L.w / 2)) ** 2 * (L.bend + 8) 
 function land(L) {
   const g = grid(L.w, L.h);
   const cx = L.w / 2, half = L.w / 2;
-  const edge = (x) => Math.min(1, (half - Math.abs(x - cx)) / 30);
+  const edge = (x) => Math.min(1, (half - Math.abs(x - cx)) / (L.w > 300 ? 30 : 9));
   for (let x = 0; x < L.w; x++) for (let y = Math.round(top(L, x)); y < L.fade; y++) put(g, x, y, y - top(L, x) < 2 ? T.snow : T.g1);
   // Steps in the slope: a light band below each row of sheets.
   const r = rng(12);
@@ -67,7 +67,6 @@ function land(L) {
   dither(g, 0, L.ridge + 2, L.w, L.fade - L.ridge, T.g2, (x, y) => (y < top(L, x) + 2 ? 0 : 0.55 - (y - top(L, x)) / 46));
   // The hill goes out below: the page is its shadow.
   dither(g, 0, L.floor - 60, L.w, L.h - L.floor + 60, 0, (x, y) => (y - (L.w > 300 ? L.floor - 66 : L.floor + 2)) / (L.w > 300 ? 40 : 9));
-  if (L.w > 300) dither(g, 0, 0, L.w, L.h, 0, (x) => 1 - edge(x));
   grass(g, (x) => Math.round(top(L, x)) - 1, 2, L.w - 2, 5, T.g4);
   // The floor where the otter sits.
   const [a, b] = L.ground;
@@ -77,6 +76,7 @@ function land(L) {
     for (let y = lip(x); y < Math.min(L.h, lip(x) + 11); y++) dither(g, x, y, 1, 1, y - lip(x) < 2 ? T.snow : T.g2, () => out * (1.1 - (y - lip(x)) / 10));
   }
   grass(g, (x) => lip(x) - 1, a + 6, b - 6, 9, T.g4);
+  dither(g, 0, 0, L.w, L.h, 0, (x) => 1 - edge(x));
   things(L, g);
   return g;
 }

@@ -133,6 +133,31 @@ button.thing:active span {
   gap: var(--space-1);
 }
 
+/* On the smallest phones the whole picture is a little smaller, so each word stays in view. */
+@media (max-width: 22rem) {
+  .papers-field {
+    --c: 1.5px;
+  }
+  .thing {
+    font-size: 0.6875rem;
+  }
+  .count b {
+    font-size: 1.25rem;
+  }
+  button.thing::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+}
+@media (min-width: 37.5rem) {
+  .thing {
+    font-size: var(--step-1);
+  }
+  .count b {
+    font-size: 2.75rem;
+  }
+}
 @media (max-width: 75.99rem) {
   .papers {
     padding-block: var(--space-4) var(--space-5);
