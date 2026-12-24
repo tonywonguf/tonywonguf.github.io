@@ -1,7 +1,7 @@
 // The web of the spider: src/lib/animals/web.js.
 import { describe, it, expect } from "vitest";
 import { T, at, grid } from "../../src/lib/animals/pixel.js";
-import { COUNT, LAYOUT, ask, busy, createWeb, landed, nodeOf, paintWeb, ripple, skillAt, stepWeb } from "../../src/lib/animals/web.js";
+import { COUNT, LAYOUT, ask, busy, createWeb, landed, nodeOf, paintWeb, ripple, skillAt, spot, stepWeb, tags } from "../../src/lib/animals/web.js";
 
 const KINDS = ["wide", "narrow"];
 const DT = 1 / 60;
@@ -19,7 +19,7 @@ describe.each(KINDS)("a new web (%s)", (kind) => {
     for (let i = 0; i < COUNT; i++) {
       const n = nodeOf(w, i);
       seen.add(n);
-      expect(n.x > 0 && n.x < w.L.w && n.y > 0 && n.y < w.L.slotY, `skill ${i} at ${n.x},${n.y}`).toBe(true);
+      expect(n.x > 0 && n.x < w.L.w && n.y > 0 && n.y < w.L.h, `skill ${i} at ${n.x},${n.y}`).toBe(true);
     }
     expect(seen.size).toBe(COUNT);
   });
@@ -104,28 +104,21 @@ describe.each(KINDS)("ask with a jump (%s)", (kind) => {
     expect(landed(w)).toEqual([3, 9]);
     expect(busy(w)).toBe(false);
     expect([w.sp.x, w.sp.y]).toEqual(w.L.hub);
-    const x = w.picks.map((p) => p.x);
+    const a = JSON.stringify(w.picks);
     run(w, 0.5);
-    expect(w.picks.map((p) => p.x)).toEqual(x);
+    expect(JSON.stringify(w.picks)).toBe(a);
   });
-  it("puts one pick below the hub, and more side by side around it, inside the picture", () => {
-    for (const picks of [[3], [3, 9], [3, 9, 27]]) {
+  it("puts the picks one below the other in their order, inside the picture", () => {
+    for (const picks of [[3], [9, 3], [27, 3, 9]]) {
       const w = createWeb(kind);
       ask(w, flat(), picks, { jump: true });
-      const s = slots(w).sort((a, b) => a - b);
-      expect(s.reduce((a, b) => a + b) / s.length).toBeCloseTo(w.L.hub[0], 6);
-      for (let i = 1; i < s.length; i++) expect(s[i] - s[i - 1]).toBeGreaterThanOrEqual(w.L.slots);
-      expect(s[0]).toBeGreaterThan(20);
-      expect(s.at(-1)).toBeLessThan(w.L.w - 20);
-    }
-  });
-  it("gives the places from left to right as the bundles are, so no two threads cross", () => {
-    for (const picks of [[3, 9, 27], [80, 14, 141], [60, 61, 62]]) {
-      const w = createWeb(kind);
-      ask(w, flat(), picks, { jump: true });
-      const byNode = picks.slice().sort((a, b) => nodeOf(w, a).x - nodeOf(w, b).x);
-      const bySlot = w.picks.slice().sort((a, b) => a.slot - b.slot).map((p) => p.i);
-      expect(bySlot).toEqual(byNode);
+      const s = slots(w);
+      expect(w.picks.map((p) => p.i)).toEqual(picks);
+      expect(new Set(s.map((p) => p.x)).size).toBe(1);
+      // A cocoon is 9 cells high, so two never lie over each other.
+      for (let i = 1; i < s.length; i++) expect(s[i].y - s[i - 1].y).toBeGreaterThan(9);
+      for (const p of s) expect(p.x > 4 && p.x < w.L.w - 4).toBe(true);
+      for (const p of s.slice(0, 2)) expect(p.y > 0 && p.y < w.L.h - 8, `${p.y}`).toBe(true);
     }
   });
   it("takes the picks of the last prompt away at once", () => {
@@ -171,7 +164,7 @@ describe.each(KINDS)("the spider gets the picks (%s)", (kind) => {
       expect(Math.abs(where[i][1] + 13 - n.y)).toBeLessThan(1);
     }
     expect(landed(w)).toEqual([3, 80, 120]);
-    for (const p of w.picks) expect(p.x).toBeCloseTo(p.slot, 1);
+    expect(slots(w)).toEqual([0, 1, 2].map((k) => spot(w, k)));
     expect(Math.hypot(w.sp.x - w.L.hub[0], w.sp.y - w.L.hub[1])).toBeLessThan(0.01);
     expect(busy(w)).toBe(false);
   });
@@ -193,7 +186,7 @@ describe.each(KINDS)("the spider gets the picks (%s)", (kind) => {
       const v = Math.hypot(w.sp.x - x, w.sp.y - y) / DT;
       fast = Math.max(fast, v);
       [x, y] = [w.sp.x, w.sp.y];
-      expect(x > 0 && x < w.L.w && y > -14 && y < w.L.slotY).toBe(true);
+      expect(x > 0 && x < w.L.w && y > -14 && y < w.L.h).toBe(true);
     });
     expect(fast).toBeGreaterThan(200);
     expect(fast).toBeLessThanOrEqual(321);
@@ -213,7 +206,8 @@ describe.each(KINDS)("the spider gets the picks (%s)", (kind) => {
     run(w, 2.5);
     expect(landed(w)).toEqual([80, 120]);
     expect(w.picks[0]).toBe(kept);
-    expect(kept.x).toBeCloseTo(kept.slot, 1);
+    // It moves up to the first place, because it is the first pick now.
+    expect(slots(w)).toEqual([spot(w, 0), spot(w, 1)]);
   });
   it("takes a new prompt in the middle of a run: only the new picks come down", () => {
     const w = createWeb(kind);
@@ -292,7 +286,7 @@ describe.each(KINDS)("paintWeb (%s)", (kind) => {
     expect(near(hot, n.x, n.y, 3, T.light)).toBeGreaterThan(6);
     expect(near(hot, n.x, n.y, 3, T.ink)).toBeGreaterThan(near(cold, n.x, n.y, 3, T.ink));
   });
-  it("shows a waiting pick in the signal tone, then a cocoon on its thread at its place below the web", () => {
+  it("shows a waiting pick in the signal tone, then a cocoon on its thread at its place", () => {
     const w = createWeb(kind);
     const none = paint(w);
     const i = Array.from({ length: COUNT }, (_, k) => k).find((k) => { const n = nodeOf(w, k); return n.y < w.L.hub[1] - 50; });
@@ -304,7 +298,7 @@ describe.each(KINDS)("paintWeb (%s)", (kind) => {
     expect(near(g, n.x, n.y, 3, T.mark)).toBe(0);
     const { slot } = w.picks[0];
     let more = 0;
-    for (let y = w.L.slotY; y < w.L.slotY + 10; y++) for (let x = slot - 4; x < slot + 4; x++) if (at(g, Math.round(x), y) !== at(none, Math.round(x), y)) more++;
+    for (let y = slot.y; y < slot.y + 10; y++) for (let x = slot.x - 4; x < slot.x + 4; x++) if (at(g, x, y) !== at(none, x, y)) more++;
     expect(more).toBeGreaterThan(30);
   });
   it("sends a pulse from the words to the web, for a short time", () => {
@@ -333,8 +327,72 @@ describe.each(KINDS)("paintWeb (%s)", (kind) => {
   });
 });
 
-describe("the layouts", () => {
-  it("have room for the names of the skills below the web", () => {
-    for (const k of KINDS) expect(LAYOUT[k].h - LAYOUT[k].slotY).toBeGreaterThanOrEqual(24);
+describe("spot: the place of a picked bundle", () => {
+  it("has room for a second name in the picture, and goes down by the same step each time", () => {
+    for (const k of KINDS) {
+      const w = createWeb(k), y = [0, 1, 2].map((i) => spot(w, i).y);
+      expect(y[2] - y[1]).toBe(y[1] - y[0]);
+      expect(y[1]).toBeLessThan(LAYOUT[k].h - 8);
+    }
+  });
+  it("on a phone goes to the left for a long name, so bundle and name are in the middle, up to a limit", () => {
+    const w = createWeb("narrow"), x = (chars) => spot(w, 0, chars).x;
+    expect(x(3)).toBeLessThan(w.L.hub[0]);
+    expect(x(20)).toBeLessThan(x(8));
+    expect(x(60)).toBe(x(90));
+    expect(x(90)).toBeGreaterThan(20);
+    expect(spot(w, 0)).toEqual(spot(w, 0, 8));
+  });
+  it("on a desktop stays beside the words of the visitor", () => {
+    const w = createWeb("wide");
+    expect(spot(w, 0, 3)).toEqual(spot(w, 0, 60));
+    expect(spot(w, 0).x).toBeLessThan(w.L.hub[0] - w.L.rx);
+  });
+});
+
+describe.each(KINDS)("tags: names at their bundles (%s)", (kind) => {
+  const names = Array.from({ length: COUNT }, (_, i) => `skill-${i}`);
+  const all = names.map((_, i) => i);
+  const most = kind === "wide" ? 5 : 4;
+  const free = (w) => tags(w, names, all)[0].i;
+  it("shows a few names, and none over another or over the spider", () => {
+    const w = createWeb(kind);
+    const list = tags(w, names, all);
+    expect(list).toHaveLength(most);
+    for (const [k, a] of list.entries()) {
+      const n = nodeOf(w, a.i);
+      expect(a.x).toBe(n.x);
+      expect(a.y).toBeGreaterThan(n.y);
+      expect(a.x - a.half > 0 && a.x + a.half < w.L.w && a.y < w.L.h, names[a.i]).toBe(true);
+      expect(Math.abs(a.x - w.L.hub[0]) > a.half + 20 || Math.abs(a.y - w.L.hub[1]) > 20, names[a.i]).toBe(true);
+      for (const b of list.slice(k + 1)) expect(Math.abs(a.x - b.x) > a.half + b.half || Math.abs(a.y - b.y) > 7).toBe(true);
+    }
+  });
+  it("shows the best scores before the known ones, and each name one time", () => {
+    const w = createWeb(kind);
+    const [a, b, c] = tags(w, names, all, 3).map((t) => t.i);
+    ask(w, flat({ [b]: 4, [c]: 3 }), [], { jump: true });
+    expect(tags(w, names, [a, b, c]).map((t) => t.i)).toEqual([b, c, a]);
+    // A weak score is no match, so its name does not come first.
+    ask(w, flat({ [b]: 4, [c]: 1 }), [], { jump: true });
+    expect(tags(w, names, [a]).map((t) => t.i)).toEqual([b, a]);
+  });
+  it("does not show a skill that is picked, one that waits, or one that is not in the list", () => {
+    const w = createWeb(kind);
+    const i = free(w);
+    expect(tags(w, names, [-1, i]).map((t) => t.i)).toEqual([i]);
+    ask(w, flat({ [i]: 1 }), [i]);
+    expect(tags(w, names, [i])).toEqual([]);
+    run(w, 3);
+    expect(tags(w, names, [i])).toEqual([]);
+    ask(w, flat(), []);
+    expect(tags(w, names, [i]).map((t) => t.i)).toEqual([i]);
+  });
+  it("leaves out a name that is too long for its place", () => {
+    const w = createWeb(kind);
+    const i = free(w);
+    const long = names.slice();
+    long[i] = "x".repeat(120);
+    expect(tags(w, long, [i])).toEqual([]);
   });
 });
