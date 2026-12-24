@@ -158,7 +158,9 @@ for (const a of document.querySelectorAll("a[data-resume]")) {
 // The first scroll, pointer move, touch or key (listened for from the start).
 const firstInput = new Promise((res) => {
   const evs = ["scroll", "pointermove", "pointerdown", "keydown", "touchstart", "wheel"];
-  const go = () => {
+  const go = (ev) => {
+    // After a layout, Chrome sends a pointer move for a mouse that did not move.
+    if (ev.type === "pointermove" && !ev.movementX && !ev.movementY) return;
     for (const e of evs) removeEventListener(e, go, true);
     res();
   };
