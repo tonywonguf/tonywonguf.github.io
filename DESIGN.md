@@ -43,11 +43,13 @@ Headings use sentence case. There is no small label in capitals above a heading.
 
 ## Spacing and layout
 
-Use the tokens `--space-1` to `--space-6`, `--wrap` and `--gutter`. Never write a raw spacing value in a layout rule. The left edge of the text is the same on the full page. A block that a finger uses is 44 px high or more.
+Use the tokens `--space-1` to `--space-6`, `--wrap` and `--gutter`. Never write a raw spacing value in a layout rule. The left edge of the text is the same on the full page. The first screen is the only exception: its text stands in the middle of a clearing. A block that a finger uses is 44 px high or more.
 
 The page has different block shapes. Three equal cards in a row are not a shape that this site uses for new work.
 
 The first screen is complete at the first paint, without a script and without a GPU.
+
+The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour.
 
 ## Motion
 

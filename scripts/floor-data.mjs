@@ -46,7 +46,7 @@ const starts = {};
 for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const tiles = F.allTiles(layout);
   const { body, food, route } = startOf(layout, tiles);
-  const look = F.newLook(tiles.length);
+  const look = F.newLook(tiles.length, null); // the fruit is an inline SVG: it changes with the season
   body.forEach((k, i) => (look.order[k] = i));
   look.length = body.length;
   route.forEach((k) => (look.route[k] = 1));
@@ -64,9 +64,7 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const view = { ids: F.raster(tiles, left, cols, rows), cols };
   for (const [x, y, code] of F.marks(F.startFace(tiles, body, food)))
     if (F.onFace(view, look, x - left, y)) all[y * cols + x - left] = code;
-  // The fruit is an inline SVG, because it changes with the season.
   const [hx, hy] = tiles[food].heart.map(Math.floor);
-  for (let y = hy - 4; y <= hy + 4; y++) for (let x = hx - 4; x <= hx + 4; x++) all[y * cols + x - left] = 0;
   const part = (from, n, f) => uri(cols, n, all.subarray(from * cols, (from + n) * cols).map(f));
   const only = (code) => (c) => (c === code ? 255 : 0);
   const css = [
@@ -94,7 +92,7 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   }
   const text = css.join("\n");
   writeFileSync(`public/floor/${name}.css`, text);
-  starts[name] = { body, food, v: createHash("sha256").update(text).digest("hex").slice(0, 8) };
+  starts[name] = { body, food, route, v: createHash("sha256").update(text).digest("hex").slice(0, 8) };
   console.log(`floor/${name}.css: ${text.length} bytes`);
 }
 writeFileSync("src/content/floor.json", JSON.stringify(starts) + "\n");

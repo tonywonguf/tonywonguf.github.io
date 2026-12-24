@@ -266,13 +266,13 @@ main,
   align-items: center;
   gap: var(--space-2);
   height: calc(var(--deep) * var(--c));
+  font-size: calc(7 * var(--c));
 }
 .top nav {
   display: flex;
   gap: var(--space-3);
 }
 .top nav a {
-  font-size: var(--step--1);
   color: var(--muted);
   text-decoration: none;
   line-height: 2.75rem;
@@ -424,6 +424,7 @@ h1 {
   font-size: calc(7.5 * var(--c));
 }
 .hero .btn {
+  min-height: calc(23 * var(--c));
   flex-basis: 100%;
   justify-content: center;
 }
@@ -434,13 +435,13 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.6em;
-  font-size: var(--step--1);
+  font-size: calc(7 * var(--c));
   color: var(--muted);
   white-space: nowrap;
 }
 .feed-fruit {
-  width: 18px;
-  height: 18px;
+  width: 1.3em;
+  height: 1.3em;
 }
 .feed .act {
   padding: 0;
@@ -457,6 +458,7 @@ h1 {
   .top {
     --deep: 29;
     gap: var(--space-3);
+    font-size: calc(4.8 * var(--c));
   }
   .hero {
     min-height: calc((var(--rows) - 29) * var(--c));
@@ -496,6 +498,7 @@ h1 {
     font-size: calc(6 * var(--c));
   }
   .hero .btn {
+    min-height: calc(15.5 * var(--c));
     flex-basis: auto;
   }
   .hero .act .icon {

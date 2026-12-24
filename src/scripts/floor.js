@@ -7,8 +7,9 @@ import { Snake, rng } from "../lib/snake.js";
 import starts from "../content/floor.json";
 
 const WALK_MS = 230; // one tile when the snake goes around by itself
-const RUN_MS = 105; // one tile when a visitor put food down
+const RUN_MS = 95; // one tile when a visitor put food down
 const FRAME_MS = 30;
+const LONG_MS = 600;
 const CRUMB_MS = 22; // the route shows one tile at a time
 const RING_MS = 55; // the wave of a tap goes one tile outward
 const EAT_MS = 420;
@@ -40,7 +41,7 @@ async function measure(floor, before) {
   const c = floor.clientHeight / rows;
   const layout = F.LAYOUTS[name];
   const width = floor.clientWidth;
-  const cols = 2 * Math.ceil(width / c / 2);
+  const cols = 2 * Math.ceil(width / c / 2) + 2; // one more column at each side, for the lines
   const left = -cols / 2;
   const tiles = before?.name === name ? before.tiles : F.allTiles(layout);
   await frameDone();
@@ -140,7 +141,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
     for (let k = 0; k < now.length; k++) if (now[k] >= 0 || look.order[k] >= 0) dirty.add(k);
     look.order = now;
     look.length = n;
-    const berry = new Set(meals.map((m) => tileOf(snake.body[m])));
+    const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
     const food = new Set(snake.wanted.map(tileOf));
     if (snake.food >= 0) food.add(tileOf(snake.food));
     if (eaten && eaten.tile === tileOf(snake.head)) food.add(eaten.tile);
@@ -150,8 +151,8 @@ export async function start(floor, { reduced, note, buttons, places }) {
     }
   }
 
-  function setRoute(fresh, now) {
-    route = snake.path().slice(0, -1).map(tileOf);
+  function setRoute(fresh, now, given) {
+    route = (given ?? snake.path().map(tileOf)).slice(0, -1);
     if (fresh) routeAt = now;
     showRoute(now);
   }
@@ -198,6 +199,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
     }
     meals = meals.filter((x) => x < snake.body.length);
     stepMs = snake.given ? RUN_MS : WALK_MS;
+    moved = 0;
     setLook();
     setRoute(m.ate, m.ate ? now + stepMs : now);
   }
@@ -316,17 +318,17 @@ export async function start(floor, { reduced, note, buttons, places }) {
   function frame(now) {
     raf = 0;
     if (now - last < FRAME_MS - 4) return wake();
-    // A long gap (a hidden tab, a busy page) plays as one frame: the snake never jumps.
-    const dt = last ? Math.min(now - last, 100) : 0;
+    // A slow frame plays the time that passed. A very long gap plays as LONG_MS.
+    let time = last ? Math.min(now - last, LONG_MS) : 0;
     last = now;
-    if (moved < 1) {
-      moved = Math.min(1, moved + dt / stepMs);
-      setEnds();
-    } else if (now >= waitUntil) {
-      advance(now);
-      moved = Math.min(0.99, dt / stepMs);
-      setEnds();
+    if (moved === 1 && now >= waitUntil) advance(now);
+    while (moved < 1 && time > 0) {
+      const part = Math.min(time, (1 - moved) * stepMs);
+      time -= part;
+      moved = Math.min(1, moved + part / stepMs + 1e-6);
+      if (moved === 1 && time > 0 && now >= waitUntil) advance(now);
     }
+    setEnds();
     if (shown < route.length) showRoute(now);
     showWaves(now);
     draw(now);
@@ -418,14 +420,16 @@ export async function start(floor, { reduced, note, buttons, places }) {
     });
 
   setSize();
-  setSnake(starts[V.name].body, starts[V.name].food);
-  function show() {
+  function show(given) {
     const now = performance.now();
     setLook();
-    setRoute(false, now - 9999);
+    routeAt = 0;
+    setRoute(false, now, given);
     drawAll(now);
   }
-  show();
+  setSnake(starts[V.name].body, starts[V.name].food);
+  // The route of the still picture: a wider floor can have a second route of the same length.
+  show(starts[V.name].route);
   floor.append(canvas);
   floor.classList.add("live");
   waitUntil = performance.now() + 500;

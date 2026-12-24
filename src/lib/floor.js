@@ -23,12 +23,12 @@ export const LIP = 28; // the bottom rows that change with the height of the scr
 export const LAYOUTS = {
   tall: {
     unit: 5,
-    part: [-24, -60, 38, 102],
+    part: [-6, -85, 52, 102],
     width: 280,
     narrow: 180,
     ends: [424, 446, 490],
     margin: 6,
-    shift: [-6, -18],
+    shift: [-24, -21],
     pond: [0, 214, 78, 130],
     start: { at: [34, 78], length: 7 },
     boxes: [
@@ -213,7 +213,7 @@ const FRUIT_CODE = { ".": 0, f: SIGNAL, l: ACCENT, k: INK, s: SHINE };
 /** The part of a slab that has specks: quiet patterns, so that the floor is not flat. */
 const grain = (k) => [0, 0, 8 / 64, 0, 16 / 64][(k * 73 + 41) % 5];
 
-/** What lies on the floor. order: -1, or the place of the tile in the snake (0 = head). */
+/** What lies on the floor. season: null draws food with no fruit. order: -1, or the place of the tile in the snake (0 = head). */
 export function newLook(n, season = "winter") {
   return {
     season,
@@ -280,7 +280,7 @@ export function cell(view, look, x, y) {
     return t < 1.45 - (0.9 * (n + 1)) / look.length ? ACCENT : 0;
   }
   if (look.food[k]) {
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) return 0;
+    if (look.season === null || Math.abs(dx) > 4 || Math.abs(dy) > 4) return 0;
     return FRUIT_CODE[FRUITS[look.season][dy + 4][dx + 4]];
   }
   if (look.route[k] && far < 3) return ACCENT;
@@ -304,15 +304,17 @@ export function marks(f) {
   const cx = Math.floor(f.x);
   const cy = Math.floor(f.y);
   for (const side of [-1, 1]) {
-    const ex = Math.round(cx + f.dx - f.dy * 3 * side) - 1;
-    const ey = Math.round(cy + f.dy + f.dx * 3 * side) - 1;
+    const ex = Math.round(cx - f.dy * 2.8 * side) - 1;
+    const ey = Math.round(cy + f.dx * 2.8 * side) - 1;
     const gx = 1 + Math.round(f.look[0]);
     const gy = 1 + Math.round(f.look[1]);
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 4; x++) {
         if (f.blink && y !== 2) continue;
-        const glint = !f.blink && x >= gx && x < gx + 2 && y >= gy && y < gy + 2;
-        out.push([ex + x, ey + y, glint ? SHINE : INK, 1]);
+        // The pupil stays inside the white: ink is the colour of the ground in the dark sets,
+        // so ink at the edge of the head looks like a hole.
+        const pupil = f.blink || (x >= gx && x < gx + 2 && y >= gy && y < gy + 2);
+        out.push([ex + x, ey + y, pupil ? INK : SHINE, 1]);
       }
   }
   if (f.tongue > 0) {
