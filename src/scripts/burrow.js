@@ -183,18 +183,20 @@ export function start(root, { still = false } = {}) {
     const wrap = contact.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     const before = M?.cols;
     M = measure(root.clientWidth, M?.cols === 3 || root.clientWidth < 640 ? root.clientWidth : wrap);
-    H = Math.max(M.H, grown);
-    stage.style.height = `${H * M.px}px`;
     canvas.width = M.w;
-    canvas.height = H;
     canvas.style.width = `${M.w * M.px}px`;
-    canvas.style.height = `${H * M.px}px`;
-    g.imageSmoothingEnabled = false;
+    high();
     bands.clear();
     ground = rock = null;
     if (before !== M.cols) top = spot(nextId, M.cols).level;
     if (!man.way && man.at.level === null) man.at.x = seat(top, M.cols, M.pitch);
     camTo = cam = Math.min(cam, maxCam());
+  }
+  function high() {
+    H = Math.max(M.H, grown);
+    canvas.height = H;
+    stage.style.height = canvas.style.height = `${H * M.px}px`;
+    g.imageSmoothingEnabled = false;
   }
   /** The way down ends at the water under the first rooms. */
   const maxCam = () => Math.max(0, TOP + (top + 2) * LEVEL_H + 8 - (H - M.solid));
@@ -669,7 +671,7 @@ export function start(root, { still = false } = {}) {
         if (!cells[i]) dot("edge", X + (c >> 1), Y + (c >> 1));
         else {
           dot(`ink${cells[i]}`, X, Y, c, c);
-          for (let k = 0; k < 5; k++) dot("lit", X + Math.floor(rand(14, i, k) * c), Y + Math.floor(rand(15, i, k) * c));
+          for (let k = 0; k < 3; k++) dot("lit", X + Math.floor(rand(14, i, k) * c), Y + Math.floor(rand(15, i, k) * c));
         }
       }
       for (let x = 0; x < W; x += 3) for (const [k, y] of [[16, 0], [17, V - 1]]) if (x < 3 || x > W - 4 || rand(k, x) < 0.3) dot("hollow", x, y, 3);
@@ -923,10 +925,13 @@ export function start(root, { still = false } = {}) {
   function shrink(from, ms, to) {
     const room = roomBox();
     const at = { ...man.free };
+    const tall = H;
     let n = 0;
     return over(ms, (t) => {
       const e = inOut(t);
       blob = between(from, room, e);
+      grown = t < 1 ? Math.round(lerp(tall, M.H, e)) : 0;
+      high();
       man.free = { x: lerp(at.x, to.x, e), y: lerp(at.y, to.y, e) - Math.sin(e * Math.PI) * 22 };
       const k = Math.floor(t * 7);
       if (k > n && k < 7) {

@@ -320,7 +320,9 @@ export function earthBand(o) {
   const den = level === -1 ? { x: ox + Math.round((cols === 3 ? 0.62 : 4.1) * pitch), y: 15 } : null;
   if (den) for (let dy = -10; dy < 9; dy++) for (let dx = -20; dx <= 20; dx++) if (Math.abs(dx) <= roomHalf(dy, 20, 10, 0.86)) carve(den.x + dx, den.y + dy, 2);
 
+  const taken = [];
   const free = (x, y, pw, ph) => {
+    if (taken.some((t) => x < t.x + t.w && t.x < x + pw && y < t.y + t.h && t.y < y + ph)) return false;
     for (let j = -2; j < ph + 2; j++)
       for (let i = -2; i < pw + 2; i++) if (x + i >= 0 && x + i < w && y + j >= 0 && y + j < H && hole[(y + j) * w + x + i]) return false;
     return y >= 0 && y + ph <= H;
@@ -373,21 +375,24 @@ export function earthBand(o) {
         x = clamp(x + Math.floor(rand(SEED, i * 40 + y, 64) * 3) - 1, 0, w - 1);
       }
     }
+  // Large stones where nobody digs. They are first, so a bone never lies under one.
+  if (!plain && level < 0)
+    for (let i = 0; i < Math.round(w / 90); i++) {
+      const p = BOULDERS[i % 2];
+      const x = Math.floor(h(level * 71 + i, 24) * (w - p.w));
+      const y = (level === -1 ? 1 : 8) + Math.floor(h(level * 71 + i, 25) * 18);
+      if (!free(x, y, p.w, p.h)) continue;
+      taken.push({ x, y, w: p.w, h: p.h });
+      stamp(buf, w, p, x, y);
+    }
   const names = Object.keys(BONES);
   for (let s = -3; s < cols + 3; s++) {
     if (h(level * 53 + s, 31) < (level < 0 ? 0.12 : 0.3)) continue;
     const p = BONES[names[Math.floor(h(level * 53 + s, 32) * names.length)]];
     const x = ox + Math.round((s + 0.5) * pitch - p.w / 2 + (h(level * 53 + s, 33) - 0.5) * 20);
-    const y = 14 + Math.floor(h(level * 53 + s, 34) * 18);
+    const y = level === -1 ? 3 + Math.floor(h(level * 53 + s, 34) * 16) : 14 + Math.floor(h(level * 53 + s, 34) * 18); // over the water
     if (s !== o.plot && free(x, y, p.w, p.h)) stamp(buf, w, p, x, y, h(level * 53 + s, 35) < 0.5);
   }
-  if (level < 0)
-    for (let i = 0; i < Math.round(w / 90); i++) {
-      const p = BOULDERS[i % 2];
-      const x = Math.floor(h(level * 71 + i, 24) * (w - p.w));
-      const y = (level === -1 ? 1 : 8) + Math.floor(h(level * 71 + i, 25) * 18);
-      if (free(x, y, p.w, p.h)) stamp(buf, w, p, x, y);
-    }
   if (den) {
     stamp(buf, w, STRAW, den.x - 14, den.y + 6);
     stamp(buf, w, SLEEPER, den.x - 12, den.y - 3);
