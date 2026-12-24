@@ -111,11 +111,12 @@ export function paintOtter(g, x, y, p, o) {
   }
   // Near arm, and the stamp in the hand.
   const [ex, ey] = P("elbow", 0, b), [wx, wy] = P("hand", 0, p.lazy ? b : 0);
-  if (o.held) {
-    stamp(S, STAMP, wx - 5, wy - 2);
-  }
   limb(S, cx + (p.lazy ? 1 : 2), cy + 3, 4.4, ex, ey, 3.4, COAT, 0.8);
   limb(S, ex, ey, 3.2, wx, wy, 2.5, COAT, 0.8);
+  if (o.held) {
+    stamp(S, STAMP, wx - 4, wy - 4);
+    limb(S, wx - 2, wy + 1, 2.4, wx + 3, wy + 1, 1.8, [T.deep, T.shade, T.body]);
+  }
   outline(S);
   stamp(g, S, x - OX, y - OY);
 }

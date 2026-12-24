@@ -119,8 +119,9 @@ button.thing:active span {
   }
 }
 .fact {
-  min-height: 4.65em;
+  min-height: 4.2em;
   margin-top: var(--space-2);
+  line-height: 1.4;
   text-wrap: pretty;
 }
 .koi-line {
@@ -166,19 +167,20 @@ button.thing:active span {
     position: absolute;
     left: var(--gutter);
     top: calc(var(--space-5) + 158 * 3px);
-    width: 20rem;
+    width: 18.5rem;
   }
   .papers-do .ctl {
     margin-top: 0;
   }
   .papers-do .key {
     min-height: 4rem;
+    padding-inline: 0.8rem;
   }
   .papers .koi {
     position: absolute;
     right: var(--gutter);
     top: calc(var(--space-5) + 143 * 3px);
-    width: 26rem;
+    width: 27rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

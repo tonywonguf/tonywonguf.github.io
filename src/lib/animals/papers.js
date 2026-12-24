@@ -9,10 +9,10 @@ export const TOTAL = 600;
 const many = (n, ...row) => Array.from({ length: n }, () => row);
 export const PAPERS = {
   wide: {
-    w: 460, h: 252, floor: 204, x: 196, ridge: 32, bend: 13, side: [24, 436], hill: 226,
+    w: 460, h: 252, floor: 204, x: 210, ridge: 32, bend: 13, side: [24, 436], hill: 226,
     rows: [...many(4, 60, 5, 8, 7), ...many(4, 54, 6, 9, 8), ...many(3, 48, 7, 11, 10)],
-    first: 34, ground: [112, 296], fade: 236,
-    flag: [96, 5, 54, 24], board: [199, 0, 62, 29], sign: [248, 168, 46, 23], books: [126, 56],
+    first: 34, ground: [132, 286], fade: 236,
+    flag: [96, 5, 54, 24], board: [199, 0, 62, 29], sign: [326, 9, 50, 23], books: [142, 54],
   },
   narrow: {
     w: 216, h: 188, floor: 178, x: 92, ridge: 30, bend: 9, side: [14, 202], hill: 112,
@@ -100,7 +100,8 @@ function things(L, g) {
   rect(t, bx, by + bh, bw, 1, T.g2);
   // The sign.
   const [sx, sy, sw, sh] = L.sign;
-  rect(t, sx + sw / 2 - 2, sy + sh, 4, L.floor - sy - sh + 1, T.g3);
+  const foot = sy > L.ridge ? L.floor : Math.round(top(L, sx + sw / 2)) + 1;
+  rect(t, sx + sw / 2 - 2, sy + sh, 4, foot - sy - sh + 1, T.g3);
   rect(t, sx, sy, sw, sh, T.g4);
   rect(t, sx, sy, sw, 1, T.g5);
   rect(t, sx, sy + sh - 2, sw, 2, T.g3);
@@ -265,7 +266,7 @@ export function paintPapers(s, g) {
   const flat = (tone) => { rect(g, deskX - 10, deskY - 2, 20, 1, T.ink); rect(g, deskX - 10, deskY - 1, 20, 2, tone); };
   if (s.cur && s.u >= HAND.come && s.u < HAND.slam + 0.1) flat(T.paper);
   if (s.run != null) {
-    stamp(g, STAMP, deskX - 4, deskY - 12);
+    stamp(g, STAMP, deskX + 1, deskY - 12);
   }
   paintOtter(g, L.x, L.floor + 1, pose, { breath: Math.floor(s.t * 1.2) % 2, shut: s.blink < 0, wag: Math.floor(s.t * 1.6) % 2, held: s.run == null });
   for (const d of s.dust) rect(g, d.x, d.y, 1, 1, T.light);
