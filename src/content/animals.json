@@ -6,10 +6,9 @@
     "prompts": [
       "merge these three PDF files into one",
       "why is this spreadsheet formula wrong",
-      "design a landing page for a bakery and make it feel warm",
+      "design a landing page for a bakery, make it feel warm",
       "hello",
       "the animations feel slow, can you review them",
-      "turn this workflow into a skill",
       "make a powerpoint about running local models, eight slides"
     ]
   },

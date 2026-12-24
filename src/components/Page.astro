@@ -213,7 +213,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
           )}
           {w.demo && <a class="act" href={w.demo}><Icon name="external" />Demo</a>}
         </div>
-        <details class="case-more">
+        <details class="case-more" open={SCENES.includes(w.id)}>
           <summary>The full case study</summary>
           <h3>Problem</h3>
           <p>{w.problem}</p>

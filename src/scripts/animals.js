@@ -83,7 +83,7 @@ class Web extends Scene {
     this.n = 1;
     this.picks = [];
     this.shown = null;
-    this.maybe = false;
+    this.maybe = new Set();
     const next = this.$("[data-next]");
     next.addEventListener("click", () => {
       this.used = true;
@@ -156,13 +156,13 @@ class Web extends Scene {
     this.due = null;
     const text = this.box2.value;
     const r = route(this.ix, text);
-    this.maybe = !r.sure.length;
-    const hits = r.sure.length ? r.sure.slice(0, 3) : r.possible.slice(0, 2);
+    const hits = [...r.sure, ...r.possible].slice(0, 3);
+    this.maybe = new Set(r.possible.map((h) => h.index));
     this.score = r.score;
     this.picks = hits.map((h) => h.index);
     ask(this.w, r.score, this.picks, { jump: jump || this.reduced, amp: 3 });
     this.none.hidden = hits.length > 0 || !tokens(text).length && !text.trim();
-    if (!jump) this.say = hits.length ? `${this.maybe ? "Maybe" : "Picked"} ${hits.map((h) => h.name).join(", ")}` : "Nothing fits, so it picks none.";
+    if (!jump) this.say = hits.length ? `Picked ${hits.map((h) => (this.maybe.has(h.index) ? `maybe ${h.name}` : h.name)).join(", ")}.` : "Nothing fits, so it picks none.";
     if (this.reduced) this.draw();
     this.labels();
   }
@@ -179,16 +179,18 @@ class Web extends Scene {
   }
   labels() {
     const on = landed(this.w).filter((i) => this.picks.includes(i));
-    const key = `${this.kind}${on.join()}${this.maybe}`;
+    const key = `${this.kind}${on.join()}|${[...this.maybe].join()}`;
     if (key === this.shown || !this.ix) return;
     this.shown = key;
     const keep = new Map([...this.list.children].map((li) => [li.dataset.i, li]));
     const L = this.w.L;
     this.list.replaceChildren(...on.map((i) => {
       const p = this.w.picks.find((q) => q.i === i && !q.up);
-      const li = keep.get(String(i)) ?? el("li", { textContent: this.ix.names[i] });
+      const maybe = this.maybe.has(i);
+      const li = keep.get(String(i)) ?? el("li");
+      li.replaceChildren(this.ix.names[i], ...(maybe ? [el("small", { textContent: "maybe" })] : []));
       li.dataset.i = i;
-      li.className = `at${this.maybe ? " maybe" : ""}`;
+      li.className = `at${maybe ? " maybe" : ""}`;
       li.style.cssText = `left:calc(50% + ${Math.round(p.slot - L.w / 2)} * var(--c));top:calc(${L.slotY + 12} * var(--c))`;
       return li;
     }));

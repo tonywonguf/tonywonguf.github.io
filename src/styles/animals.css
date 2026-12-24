@@ -181,6 +181,10 @@ main {
   color: var(--muted);
   font-weight: 400;
 }
+.picks small {
+  display: block;
+  font-size: inherit;
+}
 .js .moving .picks li {
   animation: land 200ms var(--ease-out);
 }
@@ -487,4 +491,12 @@ main {
   .js .moving .bub.pop {
     animation: none;
   }
+}
+
+/* The case study of a project with a scene is a plain sheet, as tall as its text. */
+.sheet.case:not(.dive) {
+  height: fit-content;
+}
+.case-sum + .case-links {
+  margin-top: var(--space-3);
 }

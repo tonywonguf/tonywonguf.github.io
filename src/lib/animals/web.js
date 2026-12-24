@@ -12,7 +12,7 @@ const REST = [[-13, 21], [-25, 10], [-27, -7], [-17, -22], [13, 21], [25, 10], [
 const HIP = [[-5, 5], [-7, 3], [-7, 0], [-5, -3], [5, 5], [7, 3], [7, 0], [5, -3]];
 
 export const LAYOUT = {
-  wide: { w: 460, h: 212, hub: [306, 93], rx: 104, ry: 83, door: [168, 93], slotY: 184, slots: 64 },
+  wide: { w: 460, h: 212, hub: [306, 93], rx: 104, ry: 83, door: [168, 93], slotY: 184, slots: 58 },
   narrow: { w: 216, h: 194, hub: [108, 92], rx: 93, ry: 80, door: [108, 0], slotY: 170, slots: 62 },
 };
 
@@ -30,8 +30,8 @@ function wood(kind, L) {
     limb(g, 380, 14, 7, 300, 9, 5, ramp);
     limb(g, 300, 9, 5, 224, 14, 3, ramp);
     limb(g, 224, 14, 3, 188, 11, 1.6, ramp);
-    limb(g, 432, 168, 9, 404, 184, 4, ramp);
-    limb(g, 404, 184, 4, 378, 182, 1.6, ramp);
+    limb(g, 432, 168, 9, 408, 184, 4, ramp);
+    limb(g, 408, 184, 4, 394, 182, 1.6, ramp);
   } else {
     limb(g, 226, -4, 13, 176, 4, 7, ramp);
     limb(g, 176, 4, 7, 128, 2, 4, ramp);
@@ -43,7 +43,7 @@ function wood(kind, L) {
   bark(g, 5);
   cap(g, 2, T.snow, 60);
   outline(g);
-  leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [382, 182, 8]] : [[10, 11, 11], [44, 9, 8], [168, 9, 9], [204, 15, 12]], 7);
+  leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [398, 181, 7]] : [[10, 11, 11], [44, 9, 8], [168, 9, 9], [204, 15, 12]], 7);
   // On a phone the trees go out before the next scene. On a desktop the tree goes on into it.
   if (kind === "narrow") dither(g, 0, L.h - 24, L.w, 24, 0, (x, y) => (y - L.h + 24) / 22);
   return g;
@@ -269,7 +269,9 @@ export function paintWeb(w, g) {
       px = X(n); py = Y(n);
     }
     // The frame threads go on to the wood or out of the picture.
-    const reach = s % 2 ? 1.12 : 1.34;
+    const far = s % 2 ? 1.12 : 1.34;
+    // Below the web they end above the names of the picked skills.
+    const reach = Math.sin(a) > 0 ? Math.min(far, Math.max(1, (L.slotY + 6 - hy) / (Math.sin(a) * L.ry))) : far;
     line(g, px, py, hx + Math.cos(a) * L.rx * reach, hy + Math.sin(a) * L.ry * reach, T.g3);
   });
   for (let k = 0; k < RINGS; k++)
