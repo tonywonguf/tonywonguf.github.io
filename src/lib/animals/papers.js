@@ -18,7 +18,7 @@ export const PAPERS = {
     w: 216, h: 188, floor: 178, x: 92, ridge: 30, bend: 9, side: [14, 202], hill: 112,
     rows: [...many(6, 39, 4, 6, 5), ...many(6, 38, 4, 7, 6), ...many(2, 35, 5, 9, 8), ...many(2, 34, 5, 9, 8)],
     first: 33, ground: [0, 216], fade: 187,
-    flag: [22, 3, 42, 23], board: [80, 0, 56, 28], sign: [150, 145, 46, 23], books: [22, 48],
+    flag: [21, 3, 47, 23], board: [80, 0, 60, 28], sign: [150, 145, 46, 23], books: [22, 48],
   },
 };
 const STUMP = [20, 26, 19]; // from the hip: left edge, width, height
@@ -152,6 +152,11 @@ export function sheet(w, h, mark, back, lean) {
         const m = w > 6 ? 1 : 0;
         line(g, 1 + m + k, y0 + m, w - m - (big - 1) + k, y0 + n - m, text);
         line(g, 1 + m + k, y0 + n - m, w - m - (big - 1) + k, y0 + m, text);
+      } else if (big < 2) {
+        // Too small for a line at an angle: a short leg and a long one, cell by cell.
+        const y = y0 + n;
+        put(g, 1, y - 1, text);
+        for (let i = 0; i < w - 1; i++) put(g, 2 + i, y - i, text);
       } else {
         const lo = Math.round(n * 0.36);
         line(g, 1 + (big > 1), y0 + n - lo - (big > 1) + k - (big > 1), 1 + lo, y0 + n - 1 - (big > 1) + k, text);

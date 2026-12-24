@@ -64,11 +64,11 @@ button.thing:active span {
   translate: 0 1px;
 }
 .flag {
-  padding-right: calc(5 * var(--c));
+  padding-right: calc(4 * var(--c));
   color: var(--pw-ink);
 }
 .sign {
-  padding-bottom: calc(2 * var(--c));
+  padding: 0 1rem calc(2 * var(--c));
   color: var(--content);
 }
 .books {
@@ -92,7 +92,7 @@ button.thing:active span {
 .count b {
   font-size: 1.75rem;
   line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .papers-do .ctl {
