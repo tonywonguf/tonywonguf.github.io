@@ -11,6 +11,7 @@ The routes of the static site: the home page, one review page, one page for each
 - `index.astro`: the main page. It renders the main variant with the `Page` component.
 - `p/`: the review page, which has a hidden address.
 - `r/[slug].astro`: one page for each role variant.
+- `work/[still].png.ts`: the first picture of each animal scene, for each layout and season set.
 - `robots.txt.ts`, `sitemap.xml.ts`: the generated files for crawlers.
 
 ## Data and state
