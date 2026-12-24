@@ -180,6 +180,30 @@ test.describe("work cards and case studies (G4)", () => {
       await expect(btn).toBeFocused();
     });
   }
+  test("a case study that opens before the 3D code is ready still closes", async ({ page }) => {
+    let send;
+    const held = new Promise((done) => (send = done));
+    await page.route(/\/cards\.[^/]*\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/r/${hidden[0].slug}/?gl=1`);
+    const cards = page.locator(".card");
+    await cards.first().scrollIntoViewIfNeeded();
+    const btn = cards.first().getByRole("button");
+    const d = page.locator(`dialog#${await btn.getAttribute("commandfor")}`);
+    await btn.click();
+    await expect(d).toBeVisible();
+    send();
+    await expect(page.locator(".card.gl")).toHaveCount(await cards.count(), { timeout: 15000 });
+    await page.keyboard.press("Escape");
+    await expect(d).toBeHidden();
+    // The next one is the dive, and it closes too.
+    await btn.click();
+    await expect(d).toHaveClass(/dive/);
+    await d.getByRole("button", { name: /^Close/ }).click();
+    await expect(d).toBeHidden({ timeout: 10000 });
+  });
   test("cards switch to three.js after load (GPU path)", async ({ page }) => {
     await page.goto("/?gl=1");
     await page.locator("#work").scrollIntoViewIfNeeded();
