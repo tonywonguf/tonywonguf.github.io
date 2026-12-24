@@ -18,6 +18,8 @@ const row = (id, name = "", text = "") => [id, art(id % 90, (id % 90) + 1, (id %
 const rows = (n) => Array.from({ length: n }, (_, i) => row(i + 1, `guest ${i + 1}`, i % 2 ? `hello ${i + 1}` : ""));
 
 test.describe.configure({ timeout: 90000 });
+// A file of the page can still be on its way when a test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
 /** Opens the page. `store` can be "away", or it gives the state of a new mark: "shown" or "held". */
 async function visit(page, baseURL, { marks = [], newer = [], store = "shown", files = {} } = {}) {

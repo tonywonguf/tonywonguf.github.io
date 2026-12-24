@@ -186,7 +186,7 @@ The section is a hill at the end of the main page. A marmot digs one room for ea
 - Programs that read the page (search engines, AI tools) must not take the words of a visitor for the words of the owner. So the words are not in the first HTML, their element has `data-nosnippet` and a label that says they are from visitors, and `robots.txt` does not permit `/guest/`.
 - The page loads `/guest/latest.json` when the guest book comes near the view, then asks the store for newer marks. It needs neither of them for its first look. When a visitor goes deeper, the page loads the file with the older ids. `fileOf()` and `fileName()` in `src/lib/mark.js` give the number of the file to the page and to the build.
 - The live store answers only the live site. On each other address (a preview, the speed gate) the page does not ask it, because the refused request is an error in the console. For a test with a local store, build with `GUEST_STORE=http://127.0.0.1:8788`.
-- With no mark, the hill is empty and says so. The page never shows an invented mark.
+- With no mark, the hill is empty. The page never shows an invented mark.
 
 ## Limits
 
