@@ -27,7 +27,7 @@ async function getMarks(base, path) {
 /** One wrong row must not take the other marks away, so it only stays out. */
 const isRow = (row) =>
   Array.isArray(row) && Number.isInteger(row[0]) && row[0] > 0 && row[0] <= LAST_ID &&
-  readMark({ v: VERSION, art: row[1], name: row[2] }) !== null && /^\d{4}-\d\d-\d\d$/.test(row[3]);
+  readMark({ v: VERSION, art: row[1], name: row[2], text: row[3] }) !== null && /^\d{4}-\d\d-\d\d$/.test(row[4]);
 
 async function fromStore(api) {
   const marks = [];

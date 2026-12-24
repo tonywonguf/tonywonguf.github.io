@@ -1,18 +1,21 @@
 // The store of the guest book: one Cloudflare Pages Function with a D1 database.
-// docs/guest-book.md is the contract. `env` has DB (D1), TICKET_KEY (secret) and ORIGINS.
+// docs/guest-book.md is the contract. `env` has DB (D1), AI (the model),
+// TICKET_KEY (secret) and ORIGINS.
 import { decodeArt, readMark } from "../../src/lib/mark.js";
 import { isSolved } from "../../src/lib/pow.js";
-import { hasListedWord } from "./names.js";
+import { checkWords } from "./check.js";
+import { judge } from "./guard.js";
 import { hasListedShape, pictureKey } from "./pictures.js";
 import { DAY_MAX, GAP, HOUR_MAX, PER_DAY, SAME_MAX, dayBefore, dayOf, firstSlot, networkOf, slotOf } from "./rates.js";
 import { BITS, makeTicket, randomText, readTicket, sign } from "./ticket.js";
 import pictures from "./pictures.json" with { type: "json" };
 import words from "./words.json" with { type: "json" };
+import { readList } from "./words.js";
 
-const BODY_MAX = 400;
+const BODY_MAX = 800;
 const PAGE = 200;
 const PAGE_MAX = 500;
-const WORDS = new Set(words);
+const WORDS = readList(words);
 const PICTURES = new Set(pictures);
 
 const answer = (status, body, keep = "no-store") =>
@@ -95,14 +98,14 @@ async function list(params, env, now) {
   const limit = whole(params.get("limit"), PAGE, 1, PAGE_MAX);
   if (Number.isNaN(newest + after + limit)) return refuse(400, "BAD_QUERY");
   await openDay(db, now);
-  const columns = "SELECT id, art, name, day FROM marks WHERE state = 'shown'";
+  const columns = "SELECT id, art, name, text, day FROM marks WHERE state = 'shown'";
   const [marks, total] = await db.batch([
     newest
       ? db.prepare(`${columns} ORDER BY id DESC LIMIT ?`).bind(newest)
       : db.prepare(`${columns} AND id > ? ORDER BY id LIMIT ?`).bind(after, limit),
     db.prepare("SELECT n FROM totals WHERE state = 'shown'"),
   ]);
-  const rows = marks.results.map((m) => [m.id, m.art, m.name, m.day]);
+  const rows = marks.results.map((m) => [m.id, m.art, m.name, m.text, m.day]);
   return answer(200, { v: 1, total: total.results[0].n, marks: rows }, "public, max-age=30");
 }
 
@@ -161,26 +164,34 @@ async function add(request, env, now) {
 
   const cells = decodeArt(mark.art);
   const key = pictureKey(cells);
-  const [, , hour, same] = await db.batch([
+  const [, , hour, same, today] = await db.batch([
     db.prepare("DELETE FROM pace WHERE slot < ?").bind(firstSlot(now)),
     db.prepare("INSERT INTO pace (slot, n) VALUES (?, 1) ON CONFLICT (slot) DO UPDATE SET n = n + 1").bind(slotOf(now)),
     db.prepare("SELECT SUM(n) AS n FROM pace"),
     db.prepare("SELECT COUNT(*) AS n FROM marks WHERE day IN (?, ?) AND key = ?").bind(day, dayBefore(now), key),
+    db.prepare("SELECT COUNT(*) AS n FROM marks WHERE day = ?").bind(day),
   ]);
+  // The write below has the same rule. Here it keeps the words of a refused mark from the model.
+  if (today.results[0].n >= DAY_MAX) return refuse(503, "CLOSED");
+
   const why = [
-    hasListedWord(mark.name, WORDS) && "name",
-    hasListedShape(cells, PICTURES) && "picture",
     same.results[0].n >= SAME_MAX && "same",
+    hasListedShape(cells, PICTURES) && "picture",
     hour.results[0].n > HOUR_MAX && "busy",
+    ...checkWords(mark.name, mark.text, WORDS),
   ].filter(Boolean);
+  if (!why.length && (mark.name || mark.text)) {
+    const verdict = await judge(env, mark.name, mark.text);
+    if (verdict !== "safe") why.push(verdict);
+  }
   const state = why.length ? "held" : "shown";
   const row = await db
     .prepare(
-      `INSERT INTO marks (v, art, name, day, state, why, key)
-       SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM marks WHERE day = ?) < ?
+      `INSERT INTO marks (v, art, name, text, day, state, why, key)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM marks WHERE day = ?) < ?
        RETURNING id`,
     )
-    .bind(mark.v, mark.art, mark.name, day, state, why.join(" "), key, day, DAY_MAX)
+    .bind(mark.v, mark.art, mark.name, mark.text, day, state, why.join(" "), key, day, DAY_MAX)
     .first();
   return row ? answer(201, { id: row.id, day, state }) : refuse(503, "CLOSED");
 }

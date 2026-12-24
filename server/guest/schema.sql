@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS marks (
   v INTEGER NOT NULL,
   art TEXT NOT NULL,
   name TEXT NOT NULL,
+  text TEXT NOT NULL,
   day TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('shown', 'held', 'hidden')),
   why TEXT NOT NULL,

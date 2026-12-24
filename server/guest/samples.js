@@ -5,6 +5,7 @@ import { dayOf } from "./rates.js";
 const LAST_DAY = Date.UTC(2026, 11, 24);
 const DAY = 24 * 60 * 60 * 1000;
 const NAMES = ["", "", "", "tony", "José", "Mei-Ling", "O'Neil", "Ana", "sam", "Zoë", "K", "Priya R", "Björn", "Maximilian W", "li", "Noor", "Chloé", "dev 42", "Abuela", "Kai"];
+const TEXTS = ["", "", "", "", "nice snake", "Greetings from Lisbon", "I was here", "Hello!", "Très joli travail, bravo !", "My daughter drew this, she is 6", "The little fish is so cute", "Reading this on a train to Utrecht, it still runs well on my 10 year old phone.", "Bugün hava çok sıcak", "So calm", "Is the snake random or does it follow a path?", "First time I ever signed a guest book, so here is a longer line for the owner :)"];
 // Drawings by hand: "." empty, 1 to 3 the inks.
 const DRAWINGS = [
   [".22..22.", "22222222", "22222222", ".222222.", "..2222..", "...22..."],
@@ -67,16 +68,16 @@ function sample(roll) {
       y = Math.min(ROWS - 1, Math.max(0, y + below(3) - 1));
     }
   }
-  return { art: encodeArt(cells), full: cells.filter(Boolean).length >= MIN_CELLS, name: NAMES[below(NAMES.length)] };
+  return { art: encodeArt(cells), full: cells.filter(Boolean).length >= MIN_CELLS, name: NAMES[below(NAMES.length)], text: TEXTS[below(TEXTS.length)] };
 }
 
-/** `count` marks { art, name, day }, oldest first. The last day is always 2026-12-24. */
+/** `count` marks { art, name, text, day }, oldest first. The last day is always 2026-12-24. */
 export function samples(count) {
   const roll = dice(20261224);
   const perDay = Math.max(7, Math.ceil(count / 365));
   return Array.from({ length: count }, (_, i) => {
     let mark = sample(roll);
     while (!mark.full) mark = sample(roll);
-    return { art: mark.art, name: mark.name, day: dayOf(LAST_DAY - Math.floor((count - 1 - i) / perDay) * DAY) };
+    return { art: mark.art, name: mark.name, text: mark.text, day: dayOf(LAST_DAY - Math.floor((count - 1 - i) / perDay) * DAY) };
   });
 }

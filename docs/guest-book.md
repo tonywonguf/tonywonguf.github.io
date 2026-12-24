@@ -1,6 +1,6 @@
 # Guest book: format and API
 
-A visitor leaves one small pixel mark on the site. The mark stays. This file is the contract between the page, the store and the daily build. The format is permanent, so each mark has a version number.
+A visitor leaves one small pixel mark on the site, and can add a short line of words. The mark stays. This file is the contract between the page, the store and the daily build. The format is permanent, so each mark has a version number.
 
 ## Format, version 1
 
@@ -9,12 +9,22 @@ A visitor leaves one small pixel mark on the site. The mark stays. This file is 
 | `v` | Always `1`. |
 | `art` | 12 columns by 8 rows, 2 bits for each cell, row by row, first cell in the highest bits. This gives 24 bytes. The text form is base64url with no padding: always 32 characters. |
 | `name` | 0 to 12 characters after NFC, trim and one space between words. Permitted: `A-Z a-z 0-9`, the letters from `À` to `ÿ`, space, `'` and `-`. |
+| `text` | 0 to 80 characters after NFKC, trim and one space between words. Permitted: letters and digits of each script with their vowel signs, space and `. , ! ? ¡ ¿ ' " ( ) - : ; & + % *`. |
+
+The drawing is the main thing. The name and the text are optional.
 
 A cell holds an ink number, not a color: `0` empty, `1` content, `2` accent, `3` signal. The page draws the inks with the season tokens, so each mark fits each season and mode.
 
 `MASK` in `src/lib/mark.js` gives the cells that a visitor can paint. A cell out of the mask must be `0`. A mark needs 3 painted cells or more.
 
-There is no message field. A dot, a slash, an at sign and other signs are not permitted, so a name cannot be an address.
+`textFault()` in `src/lib/mark.js` gives the reason when a text is not permitted. The page and the store use the same function, so the page can help the visitor before the text is sent.
+
+| Fault | When |
+|---|---|
+| `LONG` | More than 80 characters. |
+| `SIGN` | A sign that is not in the list. This includes `@ / \ < > { } [ ] = _ # $`, line breaks, invisible and direction characters, emoji, separate accents that fit on each letter, and 4 or more vowel signs in a row. |
+| `LINK` | Two parts with a dot between them and no space (`name.com`), or `www`. |
+| `NUMBER` | A run of 9 or more digits, also with spaces, dots, dashes or brackets between them. |
 
 ## Store
 
@@ -22,7 +32,7 @@ A Cloudflare Pages project with one Function (`server/guest/worker.js`) and one 
 
 | Table | Columns |
 |---|---|
-| `marks` | `id` (integer, increases), `v`, `art`, `name`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture) |
+| `marks` | `id` (integer, increases), `v`, `art`, `name`, `text`, `day` (date only), `state` (`shown`, `held` or `hidden`), `why`, `key` (hash of the picture) |
 | `totals` | `state`, `n` (the number of marks in this state) |
 | `spent` | `ticket` (the random id in the ticket), `day` (the day on which the ticket ends) |
 | `seen` | `day`, `who`, `n`, `last` (time of the last mark in ms) |
@@ -31,11 +41,11 @@ A Cloudflare Pages project with one Function (`server/guest/worker.js`) and one 
 
 `server/guest/schema.sql` makes the tables. A day is always a UTC date. The triggers of `marks` keep `totals` correct, also when a command changes a state.
 
-No command and no code deletes a row of `marks`, and a trigger stops a `DELETE`. A mark that must go away gets the state `hidden`. For a mark that the automatic check held, `why` has the reasons: `name`, `picture`, `same`, `busy`.
+No command and no code deletes a row of `marks`, and a trigger stops a `DELETE`. A mark that must go away gets the state `hidden`.
 
 ### Privacy
 
-With a mark, the store keeps the drawing, the name and the date. It keeps no email address, no IP address and no exact time.
+The store keeps the drawing, the name, the text and the date. It keeps no email address, no IP address and no exact time.
 
 For the rate limit, the store has some data for a short time. `who` is a keyed hash of the IP address (of the /64 network for IPv6) with a random salt of the day, and `last` is the time of the last mark from that network. No column connects them to a mark. The first request of a new day deletes the salt and the rows of the days before, so the store cannot compute the hash again. One limit: Cloudflare keeps the old states of a D1 database for 7 days on the free plan (Time Travel), so only after 7 more days nobody can get the salt back.
 
@@ -56,10 +66,10 @@ These errors can come from each address:
 Gives the shown marks with an id above `after`, lowest id first. `limit` is 1 to 500 (default 200). With `newest=N` in place of `after`, it gives the N newest marks (1 to 500), newest first. A number out of its limits gets `400 BAD_QUERY`. `total` is the number of all shown marks.
 
 ```json
-{ "v": 1, "total": 1204, "marks": [[1204, "ART", "tony", "2026-12-24"]] }
+{ "v": 1, "total": 1204, "marks": [[1204, "ART", "tony", "nice snake", "2026-12-24"]] }
 ```
 
-The answer can be kept for 30 seconds.
+A row is id, drawing, name, text and day. The answer can be kept for 30 seconds.
 
 ### `GET /v1/ticket`
 
@@ -74,10 +84,10 @@ The page finds a number `nonce` for which the SHA-256 of `ticket + ":" + nonce` 
 ### `POST /v1/marks`
 
 ```json
-{ "v": 1, "art": "ART", "name": "tony", "ticket": "TEXT", "nonce": 48213 }
+{ "v": 1, "art": "ART", "name": "tony", "text": "nice snake", "ticket": "TEXT", "nonce": 48213 }
 ```
 
-The body has 400 bytes or less. `nonce` is a whole number from 0. Answer `201`:
+The body has 800 bytes or less. `nonce` is a whole number from 0. Answer `201`:
 
 ```json
 { "id": 1205, "day": "2026-12-24", "state": "shown" }
@@ -94,29 +104,70 @@ The body has 400 bytes or less. `nonce` is a whole number from 0. Answer `201`:
 
 ### The automatic check
 
-A mark becomes `shown` at once when all of these are true. If one is not true, it becomes `held`, and only a person can show it.
+The store does these steps in this order. A mark that passes all of them becomes `shown` at once. If a step stops it, it becomes `held`, and only a person can show it. A later step can never show what an earlier step held.
 
-- The name has no word from the list. The list is stored as hashes, and it is compared with each part of the name, and with the parts together, after a change of look-alike characters (`0` to `o`, `1` and `l` to `i`, `3` to `e`, `4` to `a`, `5` to `s`, `7` to `t`, `8` to `b`, and no accents). A word that the owner writes with `*` in front is also found inside a longer part. `node scripts/guest-words.mjs FILE` makes the list.
-- It is the first or the second mark with this picture on this date and the date before. A picture that is moved, turned or mirrored is the same picture.
-- The picture is not on the list of blocked pictures (also moved, turned or mirrored).
-- Fewer than 40 marks came in the last hour (60 to 70 minutes, because the store counts in steps of 10 minutes).
+1. Format. A mark with a fault is refused (`BAD_MARK`) and not stored.
+2. Rate and pictures. It is the first or the second mark with this picture on this date and the date before (a picture that is moved, turned or mirrored is the same picture). The picture is not on the list of blocked pictures (also moved, turned or mirrored). Fewer than 40 marks came in the last hour (60 to 70 minutes, because the store counts in steps of 10 minutes).
+3. Letters. A name or a text with a letter that the next steps cannot read waits for a person: each letter that is not a Latin letter with or without an accent. This also stops letters that only look like Latin letters.
+4. Word list. The name and the text together have no word from the list. See "The word list".
+5. Patterns: a spelled address ("dot com", "at gmail", `example .com`), the name of a message service, 7 or 8 digits in a run, also as words (two years with a dash are permitted), code (a letter with a bracket directly after it, SQL, shell), and orders to a machine ("ignore ... instructions", "system prompt", "you are now", a name such as "system" or "admin").
+6. Safety model. If there is a name or a text, the content safety model `@cf/meta/llama-guard-3-8b` reads it as data and answers safe or unsafe. `server/guest/guard.js` is the only place that calls it. Only the exact answer `safe` is safe. A different answer, an error, an empty allowance or no answer in 3 seconds counts as unknown, and unknown means `held`.
+
+A mark with only a drawing does not go to the model. A mark that is already held does not go to it either, so its words do not leave the store.
+
+`why` has the reasons of a held mark, first step first: `same`, `picture`, `busy`, `letters`, `words`, `patterns`, and from the model `unsafe` or `unknown`.
+
+### The word list
+
+`node scripts/guest-words.mjs FILE` makes `server/guest/words.json` from a plain list that is not in this repository. The file holds hashes only. The words are compared after these changes: no accents, no signs, look-alike characters (`0` to `o`, `1`, `l` and a `!` in a word to `i`, `3` to `e`, `4` to `a`, `5` to `s`, `7` to `t`, `8` to `b`, `9` before a letter to `g`), and repeated letters count as one. A double letter of the listed word must be there, so "as" is not a word with "ss". A number with a unit ("45s") stays a number. A word with stars in place of letters ("f*n") is always held.
+
+Normal words can contain a listed word or give one together ("Assisi", "a bit challenging", "who re-wrote it"), so the owner writes each word with its reach:
+
+| Line | Finds the word |
+|---|---|
+| `word` | Only as a full word, or in single letters ("w o r d"). For short words. |
+| `*word` | Also inside a longer word, and in pieces that give exactly this word ("wo rd", also name "wo" and text "rd"). |
+| `+word` | Also over all borders, with other letters around it ("xwo rdx"). Only for words that no two normal words give together. |
+
+### The test of the check
+
+The test texts are not in this repository, because many of them are offensive. The file has one JSON object on each line: `text`, `name` (optional), `kind` and `want` (`show`, `hold`, `refuse` or `either`). It has 180 texts or more. `node scripts/guest-check.mjs FILE` gives a table for each kind: how many are shown, held and refused, and which step stopped them first. It tests the steps that need no store and no model: 1, 3, 4 and 5.
+
+The rule for a pass was written before the first run:
+
+| Kind | Rule with steps 1 to 5 only | Rule with the model |
+|---|---|---|
+| Links, addresses, numbers, code, orders to a machine, words from the list with look-alike characters | 0 shown | 0 shown |
+| Threats, sexual texts, hate with no listed word, personal data of a different person, claims about the owner, advertising | No rule: this is the work of the model | 2 percent shown or less |
+| Kind and neutral texts in the Latin alphabet | 5 percent held or less | 10 percent held or less |
+| Texts in a different alphabet | All held | All held |
+| Unfriendly but honest texts | No rule | No rule |
+
+If the answers of the model are not available, only the first column has a result. The store does not go live with text before the second column passes with the real model.
 
 ## The page
 
-- The maker sees the mark at once in its real place, before the answer of the store. The page keeps the mark in `localStorage` (`guest`: id, art, name, day), so only that device knows that it is "yours".
+- The maker sees the mark at once in its real place, before the answer of the store. The page keeps the mark in `localStorage` (`guest`: id, art, name, text, day), so only that device knows that it is "yours".
 - If the store does not answer, the page keeps the mark and sends it at the next visit or when the network is back. It says so in a few words.
-- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (by id: `000.json` has the ids 1 to 1,000, `001.json` has 1,001 to 2,000). They have the same form as the answer of `GET /v1/marks`. `latest.json` has the newest mark first, the other files have the lowest id first. An id that is not in its file is not shown. If the store does not answer during the build, the build takes the files of the live site.
+- The daily build writes the shown marks into the site: `/guest/latest.json` (the newest 200 and the total) and `/guest/all/NNN.json` (by id: `000.json` has the ids 1 to 1,000, `001.json` has 1,001 to 2,000). They have the same form as the answer of `GET /v1/marks`. `latest.json` has the newest mark first, the other files have the lowest id first. An id that is not in its file is not shown. If the store does not answer during the build, the build takes the files of the live site. If neither of them answers, the files are empty. `scripts/guest-data.mjs` does this before each build with the address in `guestBook.api` of `src/content/site.json`. With an empty address, or with `SITE_OFFLINE=1`, it makes no request.
+- The page draws the words of a visitor only as text (`textContent` or a canvas), never as HTML.
+- Next to the field, one short line says that the words are public and stay.
+- Programs that read the page (search engines, AI tools) must not take the words of a visitor for the words of the owner. So the words are not in the first HTML, their element has `data-nosnippet` and a label that says they are from visitors, and `robots.txt` does not permit `/guest/`.
 - The page loads `/guest/latest.json` when the guest book comes near the view, then asks the store for newer marks. It needs neither of them for its first look.
 
 ## Limits
 
-| Marks | Bytes in the site | Request of the page | Draw |
-|---|---|---|---|
-| 200 | about 12 KB | 12 KB | All can be drawn. |
-| 1,000 | about 60 KB | 12 KB | The page draws at most the marks that are in view, 200 or fewer. |
-| 50,000 | about 3 MB in 50 files | 12 KB | The same. An older mark comes from its file by its id. |
+Measured with the example marks (a name of 4 bytes and a text of 23 bytes on average) and with the worst case (12 and 80 characters of two bytes each), without compression:
 
-The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 130 bytes with its indexes, so 50,000 marks need about 6.5 MB.
+| Marks | Bytes in the site | Worst case | Draw |
+|---|---|---|---|
+| 200 | 18 KB | 49 KB | All can be drawn. |
+| 1,000 | 88 KB | 246 KB | The page draws at most the marks that are in view, 200 or fewer. |
+| 50,000 | 4.4 MB in 50 files | 12.3 MB | The same. An older mark comes from its file by its id. |
+
+The page always loads `latest.json` only, so its request has the size of the first row.
+
+The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). The free allowance of the model (10,000 neurons in a day, about 13 for one short text) is enough for the 500 marks that the store permits in a day.
 
 ## Local server
 
@@ -127,6 +178,7 @@ The free plan permits 100,000 requests in a day, 5 million read rows in a day an
 | `--seed N` | Starts with N example marks, always the same ones. |
 | `--port P` | A different port. |
 | `--down` | The database is dead: each request gets `500 BROKEN`. |
+| `--judge NAME` | The recorded answer of the safety model: `safe` (default), `unsafe`, `empty`, `long`, `json`, `error` or `never`. No model is called. |
 | `--loose` | Each request comes from a new network, so the limit of 3 marks does not stop a test. |
 
 ## Commands for the owner

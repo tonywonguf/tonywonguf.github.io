@@ -1,8 +1,10 @@
 // The guest book on this computer, with a database in memory. It needs no network and no account.
-// Use: node server/guest/dev.mjs [--port 8788] [--seed N] [--down] [--loose]
+// Use: node server/guest/dev.mjs [--port 8788] [--seed N] [--down] [--loose] [--judge NAME]
 //   --seed N   starts with N example marks, always the same ones
 //   --down     the database is dead: each request gets 500 BROKEN
 //   --loose    each request comes from a new network, so the limit of 3 marks does not stop a test
+//   --judge NAME  the recorded answer of the safety model: safe (default), unsafe, empty, long,
+//              json, error or never. No model is called.
 // For a store that does not answer at all, do not start this server.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -12,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { decodeArt } from "../../src/lib/mark.js";
 import { pictureKey } from "./pictures.js";
+import { RECORDED } from "./recorded.js";
 import { samples } from "./samples.js";
 import { randomText } from "./ticket.js";
 import worker from "./worker.js";
@@ -51,8 +54,8 @@ export function openD1(path = ":memory:") {
 }
 
 export async function addSamples(db, count) {
-  const add = db.prepare("INSERT INTO marks (v, art, name, day, state, why, key) VALUES (1, ?, ?, ?, 'shown', '', ?)");
-  await db.batch(samples(count).map((m) => add.bind(m.art, m.name, m.day, pictureKey(decodeArt(m.art)))));
+  const add = db.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key) VALUES (1, ?, ?, ?, ?, 'shown', '', ?)");
+  await db.batch(samples(count).map((m) => add.bind(m.art, m.name, m.text, m.day, pictureKey(decodeArt(m.art)))));
 }
 
 const deadD1 = {
@@ -64,7 +67,8 @@ const deadD1 = {
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 
 /** Starts the store on 127.0.0.1 and gives the server. Port 0 takes a free port. */
-export async function startDev({ port = 8788, seed = 0, down = false, loose = false } = {}) {
+export async function startDev({ port = 8788, seed = 0, down = false, loose = false, judge = "safe" } = {}) {
+  if (!RECORDED[judge]) throw new Error(`--judge has no answer "${judge}"`);
   const db = down ? deadD1 : openD1();
   if (!down) await addSamples(db, seed);
   const secret = randomText(32);
@@ -81,7 +85,12 @@ export async function startDev({ port = 8788, seed = 0, down = false, loose = fa
       body: hasBody ? Readable.toWeb(req) : undefined,
       duplex: "half",
     });
-    const response = await worker.fetch(request, { DB: db, TICKET_KEY: secret, ORIGINS: LOCAL.test(origin) ? origin : "" });
+    const response = await worker.fetch(request, {
+      DB: db,
+      AI: { run: RECORDED[judge] },
+      TICKET_KEY: secret,
+      ORIGINS: LOCAL.test(origin) ? origin : "",
+    });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   });
@@ -91,7 +100,7 @@ export async function startDev({ port = 8788, seed = 0, down = false, loose = fa
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
-    options: { port: { type: "string", default: "8788" }, seed: { type: "string", default: "0" }, down: { type: "boolean" }, loose: { type: "boolean" } },
+    options: { port: { type: "string", default: "8788" }, seed: { type: "string", default: "0" }, down: { type: "boolean" }, loose: { type: "boolean" }, judge: { type: "string" } },
   });
   const server = await startDev({ ...values, port: Number(values.port), seed: Number(values.seed) });
   console.info(`guest book on http://127.0.0.1:${server.address().port}`);
