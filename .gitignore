@@ -3,3 +3,4 @@ node_modules/
 .playwright-mcp/
 .taste-skill/
 .astro/
+public/guest/

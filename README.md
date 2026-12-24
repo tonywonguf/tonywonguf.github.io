@@ -118,4 +118,4 @@ To update `count.js`, download it again from https://gc.zgo.at/count.js, read th
 
 ## Privacy rules
 
-The build output must not contain a phone number, a street address, EXIF data, a local file path or the plain email address. The page keeps the email address in two reversed parts, and a script joins them. `scripts/sweep.mjs` checks all of `dist/` after each build, PDF text included.
+The build output must not contain a phone number, a street address, EXIF data, a local file path or the plain email address. The page keeps the email address in two reversed parts, and a script joins them. `scripts/sweep.mjs` checks all of `dist/` after each build, PDF text included. The street check does not read `guest/`, because visitors write the words in it.

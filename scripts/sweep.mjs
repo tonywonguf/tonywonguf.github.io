@@ -63,7 +63,8 @@ export function sweep(dir, o) {
     if (o.email && t.includes(o.email)) bad.push(`${rel}: plain email address`);
     if (PATHS.test(t)) bad.push(`${rel}: local path`);
     if (ext !== ".json" && ext !== ".js" && PHONE.test(t.replace(/<[^>]+>/g, " "))) bad.push(`${rel}: phone-like number`);
-    if (STREET.test(t)) bad.push(`${rel}: street address`);
+    // A visitor writes the names in guest/. A name such as "12 Oak Lane" must not stop the build.
+    if (!rel.startsWith("guest/") && STREET.test(t)) bad.push(`${rel}: street address`);
   }
   // Hidden pages stay hidden: not in the main page, sitemap or robots.txt.
   for (const name of ["index.html", "sitemap.xml", "robots.txt"]) {

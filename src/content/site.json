@@ -12,5 +12,6 @@
   "moreWork": { "topic": "portfolio", "exclude": ["tonywonguf.github.io"] },
   "analytics": { "goatcounter": "tonyyywwwong" },
   "koiCaption": "This koi grows from my GitHub activity, rebuilt daily.",
-  "seasonSwitcher": false
+  "seasonSwitcher": false,
+  "guestBook": { "api": "" }
 }
