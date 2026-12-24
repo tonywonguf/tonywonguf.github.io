@@ -4,7 +4,7 @@ import { bark, grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
 import { RIVER, STICKS, bedAt, poolFloor } from "./layout.js";
-import { createPool, diving, inPool, plain, point } from "./pool.js";
+import { createPool, drift, plain, point } from "./pool.js";
 import { createDam, levelUp } from "./dam.js";
 
 /** All that never moves: ground, stones, reeds, the branch and the rack of sticks. */
@@ -76,7 +76,7 @@ export function ground(L) {
 export function createRiver(kind, built = 0) {
   const L = RIVER[kind];
   const v = { kind, L, bg: ground(L), pool: createPool(L), dam: createDam(L, { built }) };
-  const [x, y] = inPool(L, L.pool.x1 * 0.42, L.pool.top + 58);
+  const [x, y] = drift(v.pool);
   point(v.pool, x, y, plain(v.pool.f, x, y));
   return v;
 }
@@ -164,7 +164,9 @@ function paintDam(g, d) {
 function paintBeaver(g, d) {
   const { L } = d;
   const s = grid(52, 40);
-  const up = d.t - d.thump < 0.07 || (d.t - d.cheer < 0.8 && Math.floor(d.t * 9) % 2 === 0);
+  const up = d.mode === "over" ? d.u < 0.7 : d.t - d.thump < 0.07 || (d.t - d.cheer < 0.8 && Math.floor(d.t * 9) % 2 === 0);
+  // It hops for a log that passed, and jumps over a log that did not.
+  const jump = d.mode === "over" ? Math.sin(Math.max(0, Math.min(1, (d.u - 0.1) / 0.62)) * Math.PI) * 17 : 0;
   const hop = d.t - d.cheer < 0.8 ? Math.round(Math.abs(Math.sin((d.t - d.cheer) * 12)) * 3) : 0;
   // The flat tail: it hits the dam one time for each few cases.
   const ty = up ? 20 : 30;
@@ -176,7 +178,7 @@ function paintBeaver(g, d) {
   // It looks up the river, at the log that comes.
   const flip = L.dir > 0;
   const crest = L.up - 5 - d.level * 3;
-  stamp(g, s, L.dam - (flip ? 24 : 28), crest - 33, { flip });
+  stamp(g, s, L.dam - (flip ? 24 : 28), crest - 33 - jump, { flip });
 }
 
 function paintSticks(g, d) {

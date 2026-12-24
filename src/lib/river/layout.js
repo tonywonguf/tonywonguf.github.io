@@ -10,7 +10,7 @@ export const RIVER = {
     lip: [227, 236], perch: [186, 48], branch: 250,
     fall: [235, 249], up: 128, down: 154, bed: 184,
     river: [236, 416], dam: 362, start: 274, test: 318,
-    last: [416, 436], sticks: [254, 98, 4], fade: 14,
+    last: [416, 436], sticks: [257, 98, 4], fade: 14,
   },
   narrow: {
     w: 216, h: 452, dir: -1,

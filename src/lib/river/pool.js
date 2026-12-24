@@ -52,6 +52,8 @@ export function point(p, x, y, hits) {
   p.reach = hits.at(-1)?.distance ?? 0;
 }
 export const inPool = ({ pool }, x, y) => [Math.max(pool.x0 + 14, Math.min(pool.x1 - 22, x)), Math.max(pool.top + 12, Math.min(pool.floor - 18, y))];
+/** Where the ring is when nobody points at the water. */
+export const drift = ({ L, t }) => inPool(L, L.pool.x1 * (0.45 + 0.26 * Math.sin(t * 0.37)), L.pool.top + 56 + 22 * Math.sin(t * 0.53));
 export const diving = (p) => p.bird.mode === "down" || p.bird.mode === "grab";
 
 export function strike(p, x, y, hits) {
@@ -112,7 +114,7 @@ export function stepPool(p, dt) {
     b.y = (1 - e) ** 2 * b.from[1] + 2 * (1 - e) * e * cy + e * e * py;
     if (y0 >= top && b.y < top) splash(p, b.x, 30, 1.15);
     if (u === 1) Object.assign(b, { mode: "sit", u: 0 });
-  } else if (b.mode === "sit" && p.load.length && b.u > 0.75) {
+  } else if (b.mode === "sit" && p.load.length && b.u > 1) {
     letGo(p);
     b.u -= 0.045;
   }

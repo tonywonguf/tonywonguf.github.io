@@ -3,7 +3,7 @@
 import text from "../content/river.json";
 import { TONES, grid } from "../lib/animals/pixel.js";
 import { CATCH, FISH } from "../lib/river/layout.js";
-import { diving, inPool, jump, lively, plain, point, stepPool, strike } from "../lib/river/pool.js";
+import { diving, drift, inPool, jump, lively, plain, point, stepPool, strike } from "../lib/river/pool.js";
 import { send, settle, stepDam } from "../lib/river/dam.js";
 import { createRiver, paintRiver } from "../lib/river/paint.js";
 import { loadVectors } from "../lib/vectors.js";
@@ -14,8 +14,12 @@ const layout = () => (matchMedia("(min-width: 76rem)").matches ? "wide" : "narro
 export function start(root, { reduced = false } = {}) {
   const $ = (s) => root.querySelector(s);
   const box = $(".wild-scene"), pool = $("[data-pool]"), found = $("[data-found]"), tag = $("[data-fix]"), verdict = $("[data-verdict]"), say = $("[data-say]");
-  let v, g, canvas, ctx, img, px, lut, engine, n = 0, used = false, wait = 0, over = false, aim = null, pending = false;
+  let v, g, canvas, ctx, img, px, lut, engine, n = 0, over = false, aim = null, pending = false;
 
+  const shows = [
+    { el: pool, wait: 1, run: () => dive(v.L.pool.x1 * 0.4, v.L.pool.top + 62) },
+    { el: tag, wait: 1.6, run: () => go() },
+  ];
   const tones = () => {
     const css = getComputedStyle(document.documentElement);
     lut = Uint32Array.of(0, ...TONES.map((t) => {
@@ -46,7 +50,7 @@ export function start(root, { reduced = false } = {}) {
     img = ctx.createImageData(g.w, g.h);
     px = new Uint32Array(img.data.buffer);
     // The river itself takes a tap too: the log is on it. The pool has its own button.
-    canvas.addEventListener("click", () => { used = true; go(); });
+    canvas.addEventListener("click", () => { shows[1].used = true; go(); });
     box.prepend(canvas);
     draw();
     box.classList.add("moving");
@@ -88,7 +92,7 @@ export function start(root, { reduced = false } = {}) {
   pool.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { over = true; aim = inPool(v.L, ...cell(e)); } });
   pool.addEventListener("pointerleave", () => { over = false; });
   pool.addEventListener("click", (e) => {
-    used = true;
+    shows[0].used = true;
     if (e.detail) aim = inPool(v.L, ...cell(e));
     dive(...(aim ?? v.pool.aim ?? [v.L.pool.x1 / 2, v.L.pool.top + 50]));
     if (!e.detail) setText(say, `${CATCH} fish caught. ${found.textContent}`);
@@ -123,7 +127,7 @@ export function start(root, { reduced = false } = {}) {
     setText(tag, fixes[++n % fixes.length].name);
     draw();
   };
-  $("[data-send]").addEventListener("click", () => { used = true; go(); });
+  $("[data-send]").addEventListener("click", () => { shows[1].used = true; go(); });
 
   tones();
   mount();
@@ -139,8 +143,7 @@ export function start(root, { reduced = false } = {}) {
     const p = v.pool;
     if (!diving(p) && !p.load.length && p.bird.mode === "sit") {
       // With no pointer in the water the ring goes its own way.
-      const { x1, top } = v.L.pool;
-      const [x, y] = over && aim ? aim : inPool(v.L, x1 * (0.45 + 0.26 * Math.sin(p.t * 0.37)), top + 56 + 22 * Math.sin(p.t * 0.53));
+      const [x, y] = over && aim ? aim : drift(p);
       point(p, x, y, search(x, y));
     }
     stepPool(p, dt);
@@ -149,18 +152,13 @@ export function start(root, { reduced = false } = {}) {
     if (e === "next") setText(tag, fixes[++n % fixes.length].name);
     if (pending && v.dam.mode === "wait") go();
   };
-  let raf = 0, last = 0, on = false, full = false, odd = false, rest = 0;
+  let raf = 0, last = 0, on = false, odd = false, rest = 0;
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     raf = 0;
     // A visitor who does nothing sees each animal at work one time.
-    if (full && !used) {
-      const was = wait;
-      wait += dt;
-      if (was < 1.1 && wait >= 1.1) dive(v.L.pool.x1 * 0.4, v.L.pool.top + 62);
-      if (was < 1.6 && wait >= 1.6) go();
-    }
+    for (const s of shows) if (s.on && !s.used && (s.wait -= dt) < 0) { s.used = true; s.run(); }
     // With nothing going on, the river moves at half the rate.
     odd = !odd;
     rest += dt;
@@ -173,8 +171,10 @@ export function start(root, { reduced = false } = {}) {
     raf = requestAnimationFrame(loop);
   }
   new IntersectionObserver((es) => {
-    for (const e of es) { on = e.isIntersecting; full = e.intersectionRatio > 0.6; }
+    on = es.at(-1).isIntersecting;
     run();
-  }, { threshold: [0, 0.6] }).observe(box);
+  }).observe(box);
+  const seen = new IntersectionObserver((es) => { for (const e of es) shows.find((s) => s.el === e.target).on = e.isIntersecting; }, { threshold: 0.9 });
+  for (const s of shows) seen.observe(s.el);
   document.addEventListener("visibilitychange", run);
 }
