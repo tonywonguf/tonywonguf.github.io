@@ -60,7 +60,7 @@ export function start(root, { reduced = false } = {}) {
       const t0 = performance.now();
       let runs = 0, t = 0;
       do { ix.nearest(x, y, CATCH); runs++; t = performance.now() - t0; } while (t < 3);
-      setText(found, `${FISH.toLocaleString("en-US")} compared in ${(t / runs).toFixed(3)} ms`);
+      setText(found, `${FISH.toLocaleString("en-US")} compared in ${(t / runs).toFixed(2)} ms`);
     }
     ix.free();
     return hits;
@@ -139,7 +139,7 @@ export function start(root, { reduced = false } = {}) {
     if (e === "next") setText(tag, fixes[++n % fixes.length].name);
     if (pending && v.dam.mode === "wait") go();
   };
-  let raf = 0, last = 0, on = false, full = false, odd = false;
+  let raf = 0, last = 0, on = false, full = false, odd = false, rest = 0;
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -151,9 +151,10 @@ export function start(root, { reduced = false } = {}) {
       if (was < 1.1 && wait >= 1.1) dive(v.L.pool.x1 * 0.4, v.L.pool.top + 62);
       if (was < 1.6 && wait >= 1.6) go();
     }
-    frame(dt);
+    // With nothing going on, the river moves at half the rate.
     odd = !odd;
-    if (odd || lively(v.pool) || v.dam.mode !== "wait") draw();
+    rest += dt;
+    if (odd || lively(v.pool) || v.dam.mode !== "wait") { frame(rest); rest = 0; draw(); }
     run();
   };
   function run() {

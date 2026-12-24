@@ -59,10 +59,11 @@ export function ground(L) {
   const [sx, sy, pitch] = L.sticks, x1 = sx + pitch * (STICKS - 1);
   const [a, z] = [Math.min(sx, x1) - 4, Math.max(sx, x1) + 5];
   const k = grid(L.w, L.h);
-  for (const x of [a + 1, z - 3]) for (let y = sy - 3; y < bed(x) && !(Math.abs(x - L.dam) < 18 && y > L.up); y++) rect(k, x, y, 2, 1, T.g3);
+  for (const x of [a + 1, z - 3]) for (let y = sy - 3; y < bed(x); y++) rect(k, x, y, 2, 1, y > L.up ? T.g2 : T.g3);
   rect(k, a, sy, z - a, 2, T.g4);
   outline(k);
   stamp(g, k, 0, 0);
+  stamp(g, heap(L), 0, 0);
   if (!wide) grass(g, () => L.pool.top - 7, L.fall[1], L.w, 3);
   if (L.fade) {
     const half = 214;
@@ -80,18 +81,19 @@ export function createRiver(kind, built = 0) {
   return v;
 }
 
-const clear = (g, x, y, t) => { if (x >= 0 && y >= 0 && x < g.w && y < g.h && !g.a[y * g.w + x]) g.a[y * g.w + x] = t; };
+const SIN = Float32Array.from({ length: 256 }, (_, i) => Math.sin((i / 256) * Math.PI * 2) * 0.5 + 0.2);
 function water(g, L, x0, x1, top, floor, t, wave) {
   const edge = (x) => (L.fade ? (Math.abs(x - L.w / 2) - 214) / L.fade : 0);
   for (let x = x0; x < x1; x++) {
     const y0 = Math.round(top + wave(x)), y1 = Math.min(g.h, floor(x) + 1), e = edge(x);
+    const slant = (x / 9 + Math.sin(x / 31 + t * 0.3) * 2) * 40.7 + 2560;
     for (let y = y0; y < y1; y++) {
       const i = y * g.w + x;
       if (g.a[i]) continue;
       const th = threshold(x, y), d = y - y0;
       if (e > th) continue;
       // Light comes in as slanted rays that go out with the depth.
-      const ray = Math.sin((x + d * 0.45) / 9 + Math.sin(x / 31 + t * 0.3) * 2) * 0.5 + 0.2;
+      const ray = SIN[(slant + d * 2.04) & 255];
       g.a[i] = d < 1 ? T.light : d < 2 ? T.g5 : ray * (1 - d / 84) > th ? T.g3 : 1.25 - d / 95 > th ? T.g2 : T.g1;
     }
   }
@@ -99,7 +101,7 @@ function water(g, L, x0, x1, top, floor, t, wave) {
 /** Falling water: streaks that go down. */
 function fall(g, [a, b], y0, y1, t, end = false) {
   for (let x = a; x < b; x++) {
-    const k = ((x * x * 7 + x * 37) % 23) / 23;
+    const k = Math.abs(Math.sin(x * 12.9898) * 43758.5453) % 1;
     for (let y = Math.round(y0 + (x === a || x === b - 1 ? 1 : 0)); y < y1; y++) {
       const u = (((y - t * 115) / 34 + k * 7) % 1 + 1) % 1;
       const th = threshold(x, y);
@@ -144,10 +146,10 @@ function heap(L) {
     piece(L.dam + side * half(y) * 0.8, y, side * -(0.35 + r() * 0.7), 6 + r() * 5, 0.5, [i % 3 ? T.g3 : T.g4]);
   }
   for (let y = y0 - 1; y >= base; y -= 3.4) {
-    const w = half(y), n = w > 17 ? 2 : 1;
+    const w = half(y), n = w > 16 ? 2 : 1;
     for (let k = 0; k < n; k++) {
-      const x = L.dam + (n === 2 ? (k ? 0.48 : -0.48) * w : 0) + (r() - 0.5) * 5;
-      const ramp = r() > 0.4 ? [T.g1, T.g2, T.g3] : [T.g2, T.g3, T.g4];
+      const x = L.dam + (n === 2 ? (k ? 0.48 : -0.48) * w : 0) + (Math.round(y / 3.4) % 2 ? 1 : -1) * w * 0.17 + (r() - 0.5) * 4;
+      const ramp = r() > 0.6 ? [T.g1, T.g2, T.g3] : [T.g2, T.g3, T.g4];
       piece(x, y + (r() - 0.5) * 2, (r() - 0.5) * 0.34 + (r() > 0.5 ? Math.PI : 0), n === 2 ? w * 0.52 : w * 0.9, 2.1 + r() * 0.7, ramp, r() > 0.25);
     }
   }
@@ -155,7 +157,6 @@ function heap(L) {
 }
 function paintDam(g, d) {
   const { L } = d;
-  stamp(g, (d.base ??= heap(L)), 0, 0);
   // The logs that passed: they are light, so each one shows.
   for (let i = 0; i < d.built; i++) logAt(g, L.dam + (i % 2 ? 2 : -2), L.up - 5 - i * 3, i % 2 ? Math.PI : 0, { L: 14 - i * 0.5, wood: [T.shade, T.body, T.light], end: T.paper });
 }
