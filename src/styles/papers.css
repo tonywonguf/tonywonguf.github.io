@@ -1,0 +1,188 @@
+/* About as 600 papers on a hill. The cells, the keys and the .at places come from animals.css. */
+.papers {
+  position: relative;
+  padding-block: var(--space-5) var(--space-6);
+}
+.papers [hidden] {
+  display: none;
+}
+.papers-field {
+  margin-inline: calc(50% - 50cqw);
+  margin-top: var(--space-2);
+  overflow-x: clip;
+}
+.papers-field canvas {
+  cursor: pointer;
+}
+/* With a script the words are in the picture; the full text stays for a screen reader. */
+.js .papers-facts {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.papers-facts p {
+  max-width: 36rem;
+  margin-top: var(--space-2);
+}
+html:not(.js) .papers-do {
+  display: none;
+}
+
+/* The words on the flag, the board, the books and the sign. */
+.thing {
+  --tw: var(--bwn);
+  --th: var(--bhn);
+  width: calc(var(--tw) * var(--c));
+  height: calc(var(--th) * var(--c));
+  display: grid;
+  place-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  touch-action: manipulation;
+}
+button.thing {
+  cursor: pointer;
+}
+button.thing span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.18em;
+}
+button.thing:is(:hover, .on) span {
+  text-decoration-color: currentcolor;
+}
+button.thing:active span {
+  translate: 0 1px;
+}
+.flag {
+  padding-right: calc(5 * var(--c));
+  color: var(--pw-ink);
+}
+.sign {
+  padding-bottom: calc(2 * var(--c));
+  color: var(--content);
+}
+.books {
+  align-content: start;
+  justify-content: stretch;
+  grid-auto-rows: calc(10 * var(--c));
+  align-items: center;
+  color: var(--pw-ink);
+  line-height: 1;
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  padding-top: calc(4 * var(--c));
+  color: var(--pw-light);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.count b {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.papers-do .ctl {
+  margin-top: var(--space-1);
+}
+.papers-do .key {
+  flex: 1;
+  min-height: 3.5rem;
+  white-space: nowrap;
+}
+/* When the script is there, the hand is the slow way. */
+.key.slow {
+  flex: 0 1 auto;
+  background: linear-gradient(var(--pw-g3), var(--pw-g3)) top / 100% calc(100% - var(--p)) no-repeat var(--pw-g1);
+  color: var(--content);
+}
+.js .key.new {
+  animation: key-in 220ms var(--ease-out);
+}
+@keyframes key-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.fact {
+  min-height: 4.65em;
+  margin-top: var(--space-2);
+  text-wrap: pretty;
+}
+.koi-line {
+  color: var(--muted);
+  font-size: var(--step--1);
+  text-align: center;
+}
+.papers .koi {
+  gap: var(--space-1);
+}
+
+@media (max-width: 75.99rem) {
+  .papers {
+    padding-block: var(--space-4) var(--space-5);
+  }
+  .papers-do,
+  .papers .koi {
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+}
+@media (min-width: 76rem) {
+  /* One picture: the hill, the otter in the middle, the hand at the left, the pond at the right. */
+  .papers h2 {
+    position: absolute;
+    z-index: 1;
+  }
+  .papers-field {
+    margin-top: 0;
+  }
+  .thing {
+    --tw: var(--bw);
+    --th: var(--bh);
+    font-size: var(--step-0);
+  }
+  .count {
+    font-size: var(--step-1);
+  }
+  .count b {
+    font-size: 3rem;
+  }
+  .papers-do {
+    position: absolute;
+    left: var(--gutter);
+    top: calc(var(--space-5) + 158 * 3px);
+    width: 20rem;
+  }
+  .papers-do .ctl {
+    margin-top: 0;
+  }
+  .papers-do .key {
+    min-height: 4rem;
+  }
+  .papers .koi {
+    position: absolute;
+    right: var(--gutter);
+    top: calc(var(--space-5) + 143 * 3px);
+    width: 26rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js .key.new {
+    animation: none;
+  }
+}
