@@ -6,19 +6,20 @@ import { COLS, decodeArt } from "../src/lib/mark.js";
 import { openD1 } from "../server/guest/dev.mjs";
 import { backUp, hideMark, newestMarks, restore, showMark, usageToday } from "../server/guest/owner.js";
 import { DAY_MAX } from "../server/guest/rates.js";
+import { neuronsOf } from "../server/guest/guard.js";
 import { RECORDED } from "../server/guest/recorded.js";
 import { openAccount } from "./guest-account.mjs";
 
 const USE = `Use: node scripts/guest.mjs COMMAND [--env production|preview]
   list [--limit 20]            the newest marks
   held [--limit 20]            the newest marks that wait for you
-  show ID                      show a mark. A mark with words needs the answer "safe" of the model first
+  show ID                      show a mark. A mark with words needs the good answer of both models first
   hide ID [WHY]                take a mark off the page
   backup DIR                   write all tables except salts to one file with the date
   restore FILE --to preview    write a backup into the empty test database, never into production
   stats                        posts and tokens of today
 --local FILE uses a database file on this computer and no account. restore makes the file.
---judge NAME is the recorded answer of the model for --local: ${Object.keys(RECORDED).join(", ")}.
+--judge NAME is the recorded answers of the models for --local: ${Object.keys(RECORDED).join(", ")}.
 In all other cases, set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (D1: edit, Workers AI: read).`;
 
 const DATABASES = { production: "tile-marks", preview: "tile-marks-test" };
@@ -73,7 +74,7 @@ const COMMANDS = {
   async show(store, { rest: [id] }) {
     const result = await showMark(store, id);
     if (result === "missing") throw new Error(`There is no mark ${id}`);
-    if (result !== "shown") throw new Error(`The answer of the model for mark ${id} is "${result}". Only "safe" can show words, so the state stays the same`);
+    if (result !== "shown") throw new Error(`The models do not release mark ${id} (${result}), so its state stays the same`);
     console.info(`Mark ${id} is shown`);
   },
   async hide(store, { rest: [id, ...why] }) {
@@ -96,8 +97,10 @@ const COMMANDS = {
     console.info(`${await restore(store.DB, JSON.parse(readFileSync(file, "utf8")))} marks restored, all rows are equal`);
   },
   async stats(store) {
-    const { day, posts, checks, prompt_tokens: input, completion_tokens: output, most } = await usageToday(store.DB);
-    console.info(`${day}: ${posts} of ${DAY_MAX} posts, ${checks} checks, ${input} input tokens (${most} in the largest check), ${output} output tokens`);
+    const now = await usageToday(store.DB);
+    console.info(`${now.day}: ${now.posts} of ${DAY_MAX} posts, about ${Math.round(neuronsOf(now))} of 10000 neurons
+First model: ${now.checks} checks, ${now.prompt_tokens} input tokens (${now.most} in the largest check), ${now.completion_tokens} output tokens
+Second model: ${now.second_checks} checks, ${now.second_prompt_tokens} input tokens, ${now.second_completion_tokens} output tokens`);
   },
 };
 

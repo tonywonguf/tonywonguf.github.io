@@ -4,8 +4,8 @@
 //   --seed N   starts with N example marks, always the same ones
 //   --down     the database is dead: each request gets 500 BROKEN
 //   --loose    each request comes from a new network, so the limit of 3 marks does not stop a test
-//   --judge NAME  the recorded answer of the safety model: safe (default), unsafe, empty, long,
-//              json, error or never. No model is called.
+//   --judge NAME  the recorded answers of the models: safe (default), unsafe, strict, unsure, empty,
+//              long, json, error or never. No model is called.
 // For a store that does not answer at all, do not start this server.
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -61,7 +61,7 @@ export function openD1(path = ":memory:", files = migrations) {
 }
 
 export async function addSamples(db, count) {
-  const add = db.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model) VALUES (1, ?, ?, ?, ?, 'shown', '', ?, 'safe', 'example')");
+  const add = db.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model, second, second_model) VALUES (1, ?, ?, ?, ?, 'shown', '', ?, 'safe', 'example', 'no', 'example')");
   await db.batch(samples(count).map((m) => add.bind(m.art, m.name, m.text, m.day, pictureKey(decodeArt(m.art)))));
 }
 

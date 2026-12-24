@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeArt } from "../../src/lib/mark.js";
 import { migrations, openD1 } from "../../server/guest/dev.mjs";
-import { PROOF } from "../../server/guest/guard.js";
+import { PROOF, SECOND_PROOF } from "../../server/guest/guard.js";
 import { showMark } from "../../server/guest/owner.js";
 import { RECORDED } from "../../server/guest/recorded.js";
 import worker from "../../server/guest/worker.js";
@@ -68,7 +68,7 @@ describe("a mark", () => {
     expect(await post({ name: " José ", text: "nice  snake" })).toEqual([201, { id: 1, day: "2026-12-24", state: "shown" }]);
     expect(await list()).toEqual({ v: 1, total: 1, marks: [[1, picture(1), "José", "nice snake", "2026-12-24"]] });
     expect(await rows("SELECT * FROM marks")).toEqual([
-      { id: 1, v: 1, art: picture(1), name: "José", text: "nice snake", day: "2026-12-24", state: "shown", why: "", key: expect.stringMatching(/^[0-9a-f]{12}$/), judge: "safe", model: PROOF },
+      { id: 1, v: 1, art: picture(1), name: "José", text: "nice snake", day: "2026-12-24", state: "shown", why: "", key: expect.stringMatching(/^[0-9a-f]{12}$/), judge: "safe", model: PROOF, second: "no", second_model: SECOND_PROOF },
     ]);
   });
   it("keeps each permitted sign of a text byte for byte", async () => {
@@ -244,19 +244,19 @@ describe("the limit of 750 for one day", () => {
     const results = await Promise.all(passes.map((pass, i) => post({ ticket: pass, art: picture(i), text: "hello" }, other())));
     expect(results.filter(([status]) => status === 201)).toHaveLength(2);
     expect(results.filter(([status, body]) => status === 503 && body.error === "CLOSED")).toHaveLength(18);
-    expect(model).toHaveBeenCalledTimes(2);
-    expect(await rows("SELECT posts, checks FROM usage")).toEqual([{ posts: 750, checks: 2 }]);
+    expect(model).toHaveBeenCalledTimes(4);
+    expect(await rows("SELECT posts, checks, second_checks FROM usage")).toEqual([{ posts: 750, checks: 2, second_checks: 2 }]);
   });
   it("counts marks without words and held marks, before the call of the model", async () => {
-    model.mockImplementation(async () => {
+    model.mockImplementation(async (name) => {
       expect(await rows("SELECT posts, checks FROM usage")).toEqual([{ posts: 3, checks: 0 }]);
-      return RECORDED.unsafe();
+      return RECORDED.unsafe(name);
     });
     await post({ art: picture(1) }, other());
     await post({ art: picture(2), text: "example dot com" }, other());
     await post({ art: picture(3), text: "hello" }, other());
     expect(model).toHaveBeenCalledTimes(1);
-    expect(await rows("SELECT * FROM usage")).toEqual([{ day: "2026-12-24", posts: 3, checks: 1, prompt_tokens: 230, completion_tokens: 3, most: 230 }]);
+    expect(await rows("SELECT * FROM usage")).toEqual([{ day: "2026-12-24", posts: 3, checks: 1, prompt_tokens: 207, completion_tokens: 3, most: 207, second_checks: 0, second_prompt_tokens: 0, second_completion_tokens: 0 }]);
   });
   it("opens again on the next day", async () => {
     await run("INSERT INTO usage (day, posts) VALUES ('2026-12-24', 750)");
@@ -303,14 +303,16 @@ describe("the automatic check", () => {
     expect(await list()).toEqual({ v: 1, total: 0, marks: [] });
     expect(model).not.toHaveBeenCalled();
   });
-  it("gives a name and a text to the model in one call, but not a drawing alone", async () => {
+  it("gives a name and a text to both models in one call each, but not a drawing alone", async () => {
     await post({ art: picture(1) }, other());
     expect(model).not.toHaveBeenCalled();
     expect(await rows("SELECT state, judge, model FROM marks")).toEqual([{ state: "shown", judge: "", model: "" }]);
     await post({ art: picture(2), name: "Ana" }, other());
     await post({ art: picture(3), text: "hello" }, other());
     await post({ art: picture(4), name: "Ana", text: "hello" }, other());
-    expect(model.mock.calls.map(([, input]) => input.messages[0].content)).toEqual(["Ana", "hello", "Ana\nhello"]);
+    const read = (id) => model.mock.calls.filter(([name]) => name.includes(id)).map(([, input]) => input.messages.at(-1).content);
+    expect(read("guard")).toEqual(["Ana", "hello", "Ana\nhello"]);
+    expect(read("gemma")).toEqual(['{"name":"Ana","text":""}', '{"name":"","text":"hello"}', '{"name":"Ana","text":"hello"}']);
   });
   it("asks again for the same words: no answer is kept to release a later mark", async () => {
     await post({ art: picture(2), text: "hello" }, other());
@@ -321,20 +323,35 @@ describe("the automatic check", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     env.AI.run = RECORDED[name];
     expect((await post({ text: "hello" }))[1].state).toBe("held");
-    expect(await rows("SELECT why, state, judge, model FROM marks")).toEqual([{ why, state: "held", judge: why, model: PROOF }]);
+    expect(await rows("SELECT why, state, judge, model, second, second_model FROM marks")).toEqual([{ why, state: "held", judge: why, model: PROOF, second: "", second_model: "" }]);
+  });
+  it.each([["strict", "strict", "yes"], ["unsure", "unknown", "unknown"]])("holds the text when the first model says safe and the second answers %s", async (name, why, second) => {
+    env.AI.run = RECORDED[name];
+    expect((await post({ text: "hello" }))[1].state).toBe("held");
+    expect(await rows("SELECT why, state, judge, model, second, second_model FROM marks")).toEqual([{ why, state: "held", judge: "safe", model: PROOF, second, second_model: SECOND_PROOF }]);
+    expect((await list()).marks).toEqual([]);
+  });
+  it("holds the text when the allowance ends between the two models", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    env.AI.run = (name) => (name.includes("guard") ? RECORDED.safe : RECORDED.error)(name);
+    await post({ text: "hello" });
+    expect(await rows("SELECT why, state, judge, second FROM marks")).toEqual([{ why: "unknown", state: "held", judge: "safe", second: "unknown" }]);
   });
 });
 
 describe("the rules in the database", () => {
   const insert = (fields) => {
-    const mark = { name: "", text: "", state: "shown", judge: "", model: "", ...fields };
-    return env.DB.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model) VALUES (1, 'x', ?, ?, '2026-12-24', ?, '', '', ?, ?)")
-      .bind(mark.name, mark.text, mark.state, mark.judge, mark.model).run();
+    const mark = { name: "", text: "", state: "shown", judge: "", model: "", second: "", second_model: "", ...fields };
+    return env.DB.prepare("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model, second, second_model) VALUES (1, 'x', ?, ?, '2026-12-24', ?, '', '', ?, ?, ?, ?)")
+      .bind(mark.name, mark.text, mark.state, mark.judge, mark.model, mark.second, mark.second_model).run();
   };
-  const proof = { judge: "safe", model: "m" };
+  const first = { judge: "safe", model: "m" };
+  const last = { second: "no", second_model: "n" };
+  const proof = { ...first, ...last };
 
   it.each([
     { name: "Ana" }, { text: "hello" }, { name: "Ana", judge: "safe" }, { text: "hello", model: "m" }, { text: "hello", judge: "unsafe", model: "m" }, { text: "hello", judge: "unknown", model: "m" }, { text: "hello", judge: "Safe", model: "m" },
+    { text: "hello", ...first }, { text: "hello", ...last }, { text: "hello", ...proof, second: "yes" }, { text: "hello", ...proof, second: "unknown" }, { name: "Ana", ...proof, second: "No" }, { name: "Ana", ...proof, second_model: "" }, { name: "Ana", ...proof, model: "" }, { name: "Ana", ...proof, judge: "unsafe" },
   ])("refuse to insert %j as shown", async (fields) => {
     await expect(insert(fields)).rejects.toThrow("CHECK");
     expect(await rows("SELECT * FROM marks")).toEqual([]);
@@ -349,9 +366,9 @@ describe("the rules in the database", () => {
     await insert({ text: "hello", state: "held" });
     await insert({ text: "hello", state: "hidden", judge: "unsafe", model: "m" });
     await insert({ text: "hello", ...proof });
-    for (const change of ["state = 'shown' WHERE id = 1", "state = 'shown' WHERE id = 2", "state = 'shown', judge = 'safe' WHERE id = 1", "judge = '' WHERE id = 3", "judge = 'unsafe' WHERE id = 3", "model = '' WHERE id = 3"])
+    for (const change of ["state = 'shown' WHERE id = 1", "state = 'shown' WHERE id = 2", "state = 'shown', judge = 'safe' WHERE id = 1", "judge = '' WHERE id = 3", "judge = 'unsafe' WHERE id = 3", "model = '' WHERE id = 3", "second = 'yes' WHERE id = 3", "second_model = '' WHERE id = 3", "state = 'shown', judge = 'safe', model = 'm' WHERE id = 1"])
       await expect(run(`UPDATE marks SET ${change}`), change).rejects.toThrow("CHECK");
-    await run("UPDATE marks SET state = 'shown', judge = 'safe', model = 'm' WHERE id = 1");
+    await run("UPDATE marks SET state = 'shown', judge = 'safe', model = 'm', second = 'no', second_model = 'n' WHERE id = 1");
     expect((await list()).marks.map((row) => row[0])).toEqual([1, 3]);
   });
   it("refuse a change of the words, the drawing or the day, and a delete", async () => {
@@ -379,6 +396,16 @@ describe("the migrations", () => {
     expect((await post({ text: "hello" }))[1].state).toBe("shown");
     await expect(run("UPDATE marks SET state = 'shown' WHERE id = 2")).rejects.toThrow("CHECK");
   });
+  it("hold words that have only the proof of the first model", async () => {
+    env.DB = openD1(":memory:", migrations.slice(0, 2));
+    await run("INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model) VALUES (1, 'x', '', 'hello', '2026-12-23', 'shown', '', 'k', 'safe', 'm'), (1, 'x', '', '', '2026-12-23', 'shown', '', 'k', '', '')");
+    await run("INSERT INTO usage VALUES ('2026-12-23', 2, 1, 207, 3, 207)");
+    await env.DB.exec(migrations[2]);
+    expect(await rows("SELECT id, state, why FROM marks")).toEqual([{ id: 1, state: "held", why: "unknown" }, { id: 2, state: "shown", why: "" }]);
+    expect(await rows("SELECT posts, most, second_checks FROM usage")).toEqual([{ posts: 2, most: 207, second_checks: 0 }]);
+    await expect(run("UPDATE marks SET state = 'shown' WHERE id = 1")).rejects.toThrow("CHECK");
+    expect(await showMark(env, 1)).toBe("shown");
+  });
   it("have numbers in their names, and the first one changes nothing the second time", async () => {
     await post();
     const before = await rows("SELECT * FROM marks");
@@ -397,7 +424,7 @@ describe("the owner shows a mark", () => {
     await hide(1);
     expect(await list()).toEqual({ v: 1, total: 0, marks: [] });
     expect(await showMark(env, 1)).toBe("shown");
-    expect(model).toHaveBeenCalledTimes(2);
+    expect(model).toHaveBeenCalledTimes(4);
     expect(await list()).toEqual(before);
   });
   it.each([["unsafe", "unsafe"], ["error", "unknown"]])("does not show it when the model answers %s", async (name, word) => {
@@ -414,7 +441,14 @@ describe("the owner shows a mark", () => {
     expect(await showMark(env, 1)).toBe("unsafe");
     expect(await rows("SELECT state, judge FROM marks")).toEqual([{ state: "shown", judge: "safe" }]);
   });
-  it("shows words that a step held, when the model says safe", async () => {
+  it("does not show it when only the first model releases it", async () => {
+    await post({ text: "hello" });
+    await hide(1);
+    env.AI.run = RECORDED.strict;
+    expect(await showMark(env, 1)).toBe("strict");
+    expect(await rows("SELECT state, judge, second, second_model FROM marks")).toEqual([{ state: "hidden", judge: "safe", second: "yes", second_model: SECOND_PROOF }]);
+  });
+  it("shows words that a step held, when both models release them", async () => {
     await post({ text: "Привет" });
     expect(await showMark(env, 1)).toBe("shown");
     expect(await rows("SELECT state, judge, model FROM marks")).toEqual([{ state: "shown", judge: "safe", model: PROOF }]);

@@ -1,5 +1,5 @@
 // What the owner command does with the store. `env` has the same DB and AI as the worker.
-import { PROOF, judge } from "./guard.js";
+import { proofFor } from "./guard.js";
 import { dayOf } from "./rates.js";
 
 /** The newest marks, newest first: all, or only the marks with this state. */
@@ -17,36 +17,34 @@ export async function hideMark(db, id, why) {
 }
 
 /**
- * Shows a mark that is held or hidden. A person cannot go around the model: a mark with words
- * needs its answer "safe" first. Gives "shown", "missing", "unsafe" or "unknown".
+ * Shows a mark that is held or hidden. A person cannot go around the models: a mark with words
+ * needs the good answer of both first. Gives "shown", "missing", or the reason from the models.
  */
 export async function showMark(env, id) {
   const mark = await env.DB.prepare("SELECT name, text FROM marks WHERE id = ?").bind(id).first();
   if (!mark) return "missing";
-  const words = Boolean(mark.name || mark.text);
-  const word = words ? await judge(env, mark.name, mark.text) : "";
-  const good = !words || word === "safe";
-  // A mark that is on the page keeps its proof when the model does not answer now.
-  const change = good ? "state = 'shown', judge = ?, model = ? WHERE id = ?" : "judge = ?, model = ? WHERE id = ? AND state <> 'shown'";
-  await env.DB.prepare(`UPDATE marks SET ${change}`).bind(word, words ? PROOF : "", id).run();
-  return good ? "shown" : word;
+  const { why, proof } = await proofFor(env, mark.name, mark.text);
+  // A mark that is on the page keeps its proof when a model does not answer now.
+  const [state, only] = why ? ["", " AND state <> 'shown'"] : ["state = 'shown', ", ""];
+  await env.DB.prepare(`UPDATE marks SET ${state}judge = ?, model = ?, second = ?, second_model = ? WHERE id = ?${only}`).bind(...proof, id).run();
+  return why || "shown";
 }
 
 /** The numbers of today. */
 export async function usageToday(db) {
   const day = dayOf(Date.now());
-  const row = await db.prepare("SELECT posts, checks, prompt_tokens, completion_tokens, most FROM usage WHERE day = ?").bind(day).first();
-  return { day, posts: 0, checks: 0, prompt_tokens: 0, completion_tokens: 0, most: 0, ...row };
+  const row = await db.prepare(`SELECT ${TABLES.usage.join(", ")} FROM usage WHERE day = ?`).bind(day).first();
+  return { ...Object.fromEntries(TABLES.usage.map((column) => [column, 0])), day, ...row };
 }
 
 // Not in a backup: `salts`, because with a salt a person can compute the hashes of `seen` again.
 export const TABLES = {
-  marks: ["id", "v", "art", "name", "text", "day", "state", "why", "key", "judge", "model"],
+  marks: ["id", "v", "art", "name", "text", "day", "state", "why", "key", "judge", "model", "second", "second_model"],
   totals: ["state", "n"],
   spent: ["ticket", "day"],
   seen: ["day", "who", "n", "last"],
   pace: ["slot", "n"],
-  usage: ["day", "posts", "checks", "prompt_tokens", "completion_tokens", "most"],
+  usage: ["day", "posts", "checks", "prompt_tokens", "completion_tokens", "most", "second_checks", "second_prompt_tokens", "second_completion_tokens"],
 };
 const FORMAT = "guest book backup 1";
 const ROWS_IN_STEP = 500;

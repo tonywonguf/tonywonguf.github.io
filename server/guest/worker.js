@@ -4,7 +4,7 @@
 import { CELLS, MIN_CELLS, decodeArt, readMark } from "../../src/lib/mark.js";
 import { isSolved } from "../../src/lib/pow.js";
 import { checkWords } from "./check.js";
-import { PROOF, judge } from "./guard.js";
+import { proofFor } from "./guard.js";
 import { hasListedShape, pictureKey, readShapes } from "./pictures.js";
 import { DAY_MAX, GAP, HOUR_MAX, PER_DAY, SAME_MAX, dayBefore, dayOf, firstSlot, networkOf, slotOf } from "./rates.js";
 import { BITS, makeTicket, randomText, readTicket, sign } from "./ticket.js";
@@ -195,16 +195,16 @@ async function add(request, env, now) {
     hour.results[0].n > HOUR_MAX && "busy",
     ...checkWords(mark.name, mark.text, WORDS),
   ].filter(Boolean);
-  const asks = !why.length && Boolean(mark.name || mark.text);
-  const word = asks ? await judge(env, mark.name, mark.text) : "";
-  if (asks && word !== "safe") why.push(word);
+  // The models do not read a mark that is held already.
+  const { why: doubt, proof } = why.length ? { why: "", proof: ["", "", "", ""] } : await proofFor(env, mark.name, mark.text);
+  if (doubt) why.push(doubt);
   const state = why.length ? "held" : "shown";
   const row = await db
     .prepare(
-      `INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO marks (v, art, name, text, day, state, why, key, judge, model, second, second_model)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .bind(mark.v, mark.art, mark.name, mark.text, day, state, why.join(" "), key, word, asks ? PROOF : "")
+    .bind(mark.v, mark.art, mark.name, mark.text, day, state, why.join(" "), key, ...proof)
     .first();
   return answer(201, { id: row.id, day, state });
 }

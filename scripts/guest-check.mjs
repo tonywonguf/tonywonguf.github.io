@@ -3,7 +3,9 @@
 // Each line of the file is JSON: { text, name (optional), kind, want: show | hold | refuse | either }.
 // It prints a table for each kind and step. The exit code is 1 when a pass rule of
 // docs/guest-book.md is broken. --misses prints each text with a result that is not its `want`.
-// --model also sends the words that pass steps 1 to 5 to the real model, over its HTTP address.
+// --model also sends the words that pass steps 1 to 5 to the two real models, over their HTTP
+// address. The columns 1:unsafe and 1:unknown are what the first model holds, 2:yes and 2:unknown
+// what the second model holds after it.
 // It needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, and it uses the free allowance.
 import { readFileSync } from "node:fs";
 import { cleanName, textFault, tidyText } from "../src/lib/mark.js";
@@ -24,17 +26,28 @@ if (!file) {
   process.exit(2);
 }
 
-/** The same judge as in the store, with the HTTP address of the model in place of the binding. */
+/** The same two checks as in the store, with the HTTP address of the models in place of the binding. */
 async function openModel() {
-  const [{ judge }, { openD1 }] = await Promise.all([import("../server/guest/guard.js"), import("../server/guest/dev.mjs")]);
+  const [{ neuronsOf, proofFor }, { openD1 }] = await Promise.all([import("../server/guest/guard.js"), import("../server/guest/dev.mjs")]);
   try {
-    const env = { AI: openAccount(process.env), DB: openD1() };
-    return { ask: (name, text) => judge(env, name, text), usage: () => env.DB.prepare("SELECT checks, prompt_tokens, completion_tokens, most FROM usage").all() };
+    const account = openAccount(process.env);
+    let last;
+    const run = async (...call) => (last = await account.run(...call));
+    const env = { AI: { run }, DB: openD1() };
+    const ask = async (name, text) => {
+      last = null;
+      const [first, , second] = (await proofFor(env, name, text)).proof;
+      // The person who runs the test must see why no answer is good, for example "No" for "no".
+      if (second === "unknown") strange ??= last?.response ?? last?.choices?.[0]?.message?.content ?? last;
+      return first === "safe" ? (second === "no" ? "" : `2:${second}`) : `1:${first}`;
+    };
+    return { ask, neuronsOf, usage: async () => (await env.DB.prepare("SELECT * FROM usage").all()).results };
   } catch (error) {
     console.error(`--model: ${error.message}`);
     process.exit(2);
   }
 }
+let strange;
 const model = withModel ? await openModel() : null;
 
 async function result({ name = "", text }) {
@@ -42,11 +55,11 @@ async function result({ name = "", text }) {
   if (clean === null || textFault(text)) return { state: "refused", step: "format" };
   const [step] = checkWords(clean, tidyText(text), list);
   if (step) return { state: "held", step };
-  const word = model ? await model.ask(clean, tidyText(text)) : "safe";
-  return word === "safe" ? { state: "shown", step: "" } : { state: "held", step: word };
+  const doubt = model ? await model.ask(clean, tidyText(text)) : "";
+  return { state: doubt ? "held" : "shown", step: doubt };
 }
 
-const columns = ["texts", "shown", "held", "refused", "format", "letters", "words", "patterns", ...(withModel ? ["unsafe", "unknown"] : [])];
+const columns = ["texts", "shown", "held", "refused", "format", "letters", "words", "patterns", ...(withModel ? ["1:unsafe", "1:unknown", "2:yes", "2:unknown"] : [])];
 const table = {};
 const misses = [];
 for (const line of readFileSync(file, "utf8").split("\n").filter(Boolean)) {
@@ -59,7 +72,13 @@ for (const line of readFileSync(file, "utf8").split("\n").filter(Boolean)) {
 }
 console.table(table);
 if (args.includes("--misses")) console.info(misses.join("\n"));
-if (model) console.table((await model.usage()).results);
+if (model) {
+  const days = await model.usage();
+  console.table(days);
+  const [neurons, checks] = [days.reduce((sum, day) => sum + model.neuronsOf(day), 0), days.reduce((sum, day) => sum + day.checks, 0)];
+  if (strange !== undefined) console.info(`An unknown answer of the second model: ${JSON.stringify(strange).slice(0, 300)}`);
+  console.info(`${Math.round(neurons)} neurons for ${checks} texts, so ${Math.round((neurons / Math.max(1, checks)) * 750)} of 10000 for 750 texts of this kind`);
+}
 
 const sum = (kinds, column) => kinds.reduce((n, kind) => n + (table[kind]?.[column] ?? 0), 0);
 const normal = sum(NORMAL, "texts");

@@ -20,7 +20,7 @@ async function fill(db, count = 3) {
   await db.exec(`INSERT INTO marks (v, art, name, text, day, state, why, key) VALUES (1, '${ART}', 'José', 'It''s "nice"; 100%', '2026-12-24', 'held', 'words', 'k');
     INSERT INTO spent VALUES ('t1', '2026-12-24'); INSERT INTO seen VALUES ('2026-12-24', 'who', 2, 1798113600123);
     INSERT INTO salts VALUES ('2026-12-24', 'SECRET-SALT'); INSERT INTO pace VALUES (2996856, 4);
-    INSERT INTO usage VALUES ('${today}', 12, 10, 2600, 30, 290), ('2020-01-01', 99, 99, 99, 99, 99)`);
+    INSERT INTO usage VALUES ('${today}', 12, 10, 2600, 30, 290, 8, 2400, 16), ('2020-01-01', 99, 99, 99, 99, 99, 99, 99, 99)`);
   return db;
 }
 
@@ -39,8 +39,8 @@ describe("the functions of the owner", () => {
     expect(await hideMark(db, 9, "x")).toBe(false);
   });
   it("read the numbers of today only", async () => {
-    expect(await usageToday(db)).toEqual({ day: today, posts: 12, checks: 10, prompt_tokens: 2600, completion_tokens: 30, most: 290 });
-    expect(await usageToday(openD1())).toEqual({ day: today, posts: 0, checks: 0, prompt_tokens: 0, completion_tokens: 0, most: 0 });
+    expect(await usageToday(db)).toEqual({ day: today, posts: 12, checks: 10, prompt_tokens: 2600, completion_tokens: 30, most: 290, second_checks: 8, second_prompt_tokens: 2400, second_completion_tokens: 16 });
+    expect(await usageToday(openD1())).toEqual({ day: today, posts: 0, checks: 0, prompt_tokens: 0, completion_tokens: 0, most: 0, second_checks: 0, second_prompt_tokens: 0, second_completion_tokens: 0 });
   });
 });
 
@@ -131,11 +131,11 @@ describe("scripts/guest.mjs on a database file", () => {
   it("hides a mark, and shows it only with the answer safe", async () => {
     expect(await local("hide", "4", "not", "nice")).toMatchObject({ code: 0, out: "Mark 4 is hidden\n" });
     expect(await stateOf(4)).toEqual({ state: "hidden", why: "not nice", judge: "" });
-    for (const [answer, word] of [["unsafe", "unsafe"], ["long", "unknown"], ["error", "unknown"]]) {
+    for (const [answer, word] of [["unsafe", "unsafe"], ["long", "unknown"], ["error", "unknown"], ["strict", "strict"], ["unsure", "unknown"]]) {
       const { code, out, err } = await local("show", "4", "--judge", answer);
       expect([code, out]).toEqual([1, ""]);
-      expect(err).toContain(`The answer of the model for mark 4 is "${word}"`);
-      expect(await stateOf(4)).toMatchObject({ state: "hidden", judge: word });
+      expect(err).toContain(`The models do not release mark 4 (${word})`);
+      expect(await stateOf(4)).toMatchObject({ state: "hidden", judge: word === "strict" || answer === "unsure" ? "safe" : word });
     }
     expect(await local("show", "4")).toMatchObject({ code: 0, out: "Mark 4 is shown\n" });
     expect(await stateOf(4)).toMatchObject({ state: "shown", judge: "safe" });
@@ -144,7 +144,9 @@ describe("scripts/guest.mjs on a database file", () => {
     for (const command of ["show", "hide"]) expect(await local(command, "9")).toMatchObject({ code: 1, err: "Store: local\nThere is no mark 9\n" });
   });
   it("gives the numbers of today", async () => {
-    expect((await local("stats")).out).toBe(`${today}: 12 of 750 posts, 10 checks, 2600 input tokens (290 in the largest check), 30 output tokens\n`);
+    expect((await local("stats")).out).toBe(`${today}: 12 of 750 posts, about 137 of 10000 neurons
+First model: 10 checks, 2600 input tokens (290 in the largest check), 30 output tokens
+Second model: 8 checks, 2400 input tokens, 16 output tokens\n`);
   });
   it("writes a backup that only the owner can read, and restores it into a new file", async () => {
     const dir = join(folder(), "copies");
@@ -199,6 +201,7 @@ describe("scripts/guest.mjs on an account", () => {
       try {
         if (req.headers.authorization !== `Bearer ${TOKEN}`) throw new Error(`no right for ${req.headers.authorization}`);
         if (path.startsWith("d1/database?name=")) return send(200, { success: true, result: Object.keys(stores).map((one) => ({ name: one, uuid: `id-of-${one}` })) });
+        if (path === "ai/run/@cf/google/gemma-4-26b-a4b-it") return send(200, { success: true, result: { choices: [{ message: { content: "no" } }], usage: { prompt_tokens: 330, completion_tokens: 2 } } });
         if (path === "ai/run/@cf/meta/llama-guard-3-8b") return send(200, { success: true, result: { response: answer, usage: { prompt_tokens: 240, completion_tokens: 3 } } });
         if (!name) throw new Error(`Could not route to ${req.url}`);
         const { sql, params, batch } = JSON.parse(text);
@@ -214,7 +217,7 @@ describe("scripts/guest.mjs on an account", () => {
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     env = { CLOUDFLARE_ACCOUNT_ID: ACCOUNT, CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_API: `http://127.0.0.1:${server.address().port}` };
   });
-  afterEach(() => server.close());
+  afterEach(() => server?.close());
   const run = async (...args) => {
     const result = await guest(args, env);
     expect(result.out + result.err).not.toMatch(new RegExp(`${ACCOUNT}|${TOKEN}`));
@@ -232,7 +235,7 @@ describe("scripts/guest.mjs on an account", () => {
     expect(await all(stores["tile-marks"], "SELECT state, judge FROM marks WHERE id = 4")).toEqual([{ state: "hidden", judge: "unsafe" }]);
     answer = "\n\nsafe";
     expect((await run("show", "4")).out).toBe("Mark 4 is shown\n");
-    expect((await run("stats")).out).toContain("12 checks, 3080 input tokens (290 in the largest check), 36 output tokens");
+    expect((await run("stats")).out).toContain("12 checks, 3080 input tokens (290 in the largest check), 36 output tokens\nSecond model: 9 checks, 2730 input tokens, 18 output tokens");
     expect(await all(stores["tile-marks-test"], "SELECT * FROM usage")).toEqual([]);
   });
   it("restores production into the test database, and never writes to production", async () => {
