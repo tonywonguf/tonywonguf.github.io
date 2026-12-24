@@ -17,6 +17,18 @@ const open = async (browser, options, path = "/") => {
   await page.goto(path);
   return { ctx, page, errs };
 };
+/** In the page: the boxes of the words, links and icons of the first screen, from the corner of the clip. */
+const wordBoxes = ({ x, y }) => {
+  const hero = document.querySelector(".hero-text");
+  const boxes = [...hero.querySelectorAll("a, button, svg")].map((el) => el.getBoundingClientRect());
+  const texts = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(texts.currentNode);
+    boxes.push(...range.getClientRects());
+  }
+  return boxes.map((r) => [r.left - x - 3, r.top - y - 3, r.right - x + 3, r.bottom - y + 3]);
+};
 const button = (page) => page.getByRole("button", { name: "Feed the snake" });
 const note = (page) => page.locator("[data-feed-note]");
 /** Starts a clock that stops when the snake is longer: the note has its first length, then a new one. */
@@ -58,24 +70,34 @@ test.describe("the picture", () => {
   for (const [name, options] of [["phone", PHONE], ["desktop", DESKTOP]])
     test(`the first look needs no script, and the live floor starts with the same picture (${name})`, async ({ browser }) => {
       const shots = [];
+      let words;
       for (const javaScriptEnabled of [false, true]) {
         const { ctx, page } = await open(browser, { ...options, javaScriptEnabled, reducedMotion: "reduce", colorScheme: "dark" }, "/?season=winter");
         if (javaScriptEnabled) await floorIsLive(page);
         else for (const link of ["Resume", "GitHub", "LinkedIn", "Email"]) await expect(page.locator(".hero .actions").getByRole("link", { name: link })).toBeVisible();
         const { x, y, width, height } = await page.locator(".floor").boundingBox();
-        // Without the words: a browser can smooth letters in gray above a canvas, and in color
-        // above a still picture. The floor must be the same.
-        const png = await page.screenshot({ clip: { x, y, width, height: Math.min(height, options.viewport.height - y) }, style: ".hero-text { visibility: hidden }" });
+        const clip = { x, y, width, height: Math.min(height, options.viewport.height - y) };
+        const png = await page.screenshot({ clip });
         shots.push(await sharp(png).removeAlpha().raw().toBuffer());
+        words = { width, boxes: await page.evaluate(wordBoxes, clip) };
         await ctx.close();
       }
-      // The page without scripts has the season of the default set, so only the floor counts.
+      // Without the words: a browser can smooth letters in gray above a canvas, and in color
+      // above a still picture. The floor around them must be the same.
+      const word = (i) => {
+        const [px, py] = [i % words.width, Math.floor(i / words.width)];
+        return words.boxes.some(([l, t, r, b]) => px >= l && px < r && py >= t && py < b);
+      };
       const [still, live] = shots;
       expect(still.length).toBe(live.length);
-      let off = 0;
-      for (let i = 0; i < still.length; i += 3)
-        if (Math.abs(still[i] - live[i]) + Math.abs(still[i + 1] - live[i + 1]) + Math.abs(still[i + 2] - live[i + 2]) > 30) off++;
-      expect(off / (still.length / 3)).toBeLessThan(0.005);
+      let [off, all] = [0, 0];
+      for (let i = 0; i < still.length / 3; i++) {
+        if (word(i)) continue;
+        all++;
+        if (Math.abs(still[3 * i] - live[3 * i]) + Math.abs(still[3 * i + 1] - live[3 * i + 1]) + Math.abs(still[3 * i + 2] - live[3 * i + 2]) > 30) off++;
+      }
+      expect(all / (still.length / 3)).toBeGreaterThan(0.6);
+      expect(off / all).toBeLessThan(0.005);
     });
   test("a usual phone shows the heading of the work and a part of what follows", async ({ browser }) => {
     const { ctx, page } = await open(browser, PHONE);

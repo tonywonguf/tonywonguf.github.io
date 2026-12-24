@@ -1322,9 +1322,10 @@ test.describe("card dive (pass 9)", () => {
     await page.getByRole("button", { name: work[id].title, exact: true }).click();
     const d = page.locator(`dialog#case-${id}`);
     await expect.poll(async () => (await state(page)).log.at(-1)?.aw, { timeout: 10000 }).toBe(720);
-    const n = (await trace(page)).length;
     await page.evaluate((id) => {
       const w = document.querySelector(".cards").worlds, d = document.getElementById(`case-${id}`);
+      // The return starts with the key. The frames of the open world before it do not count.
+      addEventListener("keydown", () => (window.__from = w.dive.state.trace.length), { capture: true, once: true });
       // The dive back-off as on a slow page (the level only goes up).
       w.dive.state.pace.level = 1;
       // The dive is over when the dialog closes, not one close event later.
@@ -1337,7 +1338,7 @@ test.describe("card dive (pass 9)", () => {
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden({ timeout: 10000 });
     expect(await page.evaluate(() => window.__endedAtClose)).toBe(true);
-    const frames = (await trace(page)).slice(n);
+    const frames = (await trace(page)).slice(await page.evaluate(() => window.__from));
     // Each frame of the move scales the copy; the last frame (on the card) is the live world.
     expect(frames.length).toBeGreaterThan(1);
     expect(frames.slice(0, -1).map((f) => f.s)).toEqual(frames.slice(0, -1).map(() => true));
