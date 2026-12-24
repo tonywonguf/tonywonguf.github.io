@@ -399,6 +399,7 @@ h1 {
 }
 .words {
   display: grid;
+  justify-items: center;
   gap: calc(5 * var(--c));
 }
 .sub,
@@ -423,7 +424,7 @@ h1 {
 .hero .actions {
   display: grid;
   grid-template-columns: repeat(3, auto);
-  justify-content: center;
+  justify-content: space-between;
   width: 100%;
   gap: calc(2 * var(--c)) calc(4 * var(--c));
   font-size: calc(7.5 * var(--c));
@@ -509,6 +510,7 @@ h1 {
   .hero .actions {
     display: flex;
     flex-wrap: nowrap;
+    justify-content: center;
     gap: var(--space-3);
     font-size: calc(6 * var(--c));
   }

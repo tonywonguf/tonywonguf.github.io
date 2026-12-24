@@ -84,6 +84,22 @@ test.describe("the picture", () => {
     expect(Math.round(lines), "the place is on one line").toBe(1);
     await ctx.close();
   });
+  test("each line of text stands in the middle", async ({ browser }) => {
+    for (const options of [PHONE, DESKTOP]) {
+      const { ctx, page } = await open(browser, options);
+      const off = await page.evaluate(() =>
+        ["h1", ".words", ".line", ".line > span", ".hero .actions", ".hero .feed"].map((sel) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector(sel));
+          const { left, right } = range.getBoundingClientRect();
+          return [sel, Math.abs((left + right - document.documentElement.clientWidth) / 2)];
+        }),
+      );
+      // On a wide screen the first sentence is only the left part of the line.
+      for (const [sel, px] of off) if (sel !== ".line > span" || options === PHONE) expect(px, sel).toBeLessThan(4);
+      await ctx.close();
+    }
+  });
   test("a small phone (375 x 667) shows all links and the button", async ({ browser }) => {
     const { ctx, page } = await open(browser, { viewport: { width: 375, height: 667 }, hasTouch: true });
     await expect(page.locator(".hero .btn")).toBeInViewport({ ratio: 1 });
