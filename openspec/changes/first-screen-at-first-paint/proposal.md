@@ -12,6 +12,10 @@ The first paint shows text on an empty screen. The tile field with the snake com
 
 Three different versions compete with the live page. Fresh judges see them with no labels and in both orders. A version replaces the live first screen only if it wins in both orders.
 
+## Result
+
+Version B, one floor of tiles with a clearing for the words, won against the live page and against the two other versions: 6 of 6 judges, in both orders.
+
 ## Impact
 
-`src/components/Page.astro`, `src/styles/site.css`, `src/scripts/field.js`, `src/lib/fieldlayout.js`, `src/lib/snake.js`, a build script for the still picture, and the browser tests of the field.
+`src/components/Page.astro`, `src/components/Fruit.astro`, `src/styles/site.css`, `src/lib/floor.js`, `src/lib/snake.js`, `src/scripts/floor.js`, `src/scripts/boot.js`, `scripts/floor-data.mjs`, `scripts/png.mjs`, and the tests. The old field, its worker, its data file and their tests are gone.

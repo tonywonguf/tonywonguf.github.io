@@ -1,6 +1,6 @@
 // Season, mode and token logic. Used by the build, the head script and the review page.
 
-import { contrast, distance, luminance, mix, oklch, oklchFit } from "./color.js";
+import { contrast, distance, fieldSignal, inkShine, luminance, mix, oklch, oklchFit } from "./color.js";
 import { cardVars } from "./cardcolors.js";
 
 export const SEASONS = ["winter", "spring", "summer", "autumn"];
@@ -52,6 +52,12 @@ export function cssVars(t) {
   return TOKEN_KEYS.map((k) => `--${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}:${t[k]}`).join(";");
 }
 
+/** The colours of the pixel floor that are not tokens of their own: food, ink and shine. */
+export function floorVars(t) {
+  const { ink, shine } = inkShine(t.surface, t.content);
+  return `--food:${fieldSignal(t.accent, t.signal, t.surface)};--ink:${ink};--shine:${shine}`;
+}
+
 /** CSS for all sets: one rule per season and mode, keyed on html data attributes. */
 export function paletteCss(palettes) {
   const out = [];
@@ -59,7 +65,7 @@ export function paletteCss(palettes) {
     for (const m of MODES) {
       const t = palettes[s]?.[m];
       if (!t) throw new Error(`missing palette ${s}/${m}`);
-      out.push(`html[data-season="${s}"][data-mode="${m}"]{${cssVars(t)};${cardVars(t)};color-scheme:${m}}`);
+      out.push(`html[data-season="${s}"][data-mode="${m}"]{${cssVars(t)};${cardVars(t)};${floorVars(t)};color-scheme:${m}}`);
     }
   return out.join("\n");
 }

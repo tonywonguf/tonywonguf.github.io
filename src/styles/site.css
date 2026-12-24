@@ -1,5 +1,5 @@
 /* hallmark: custom direction "Signal" (D1) | signature: Spectre-tile snake in Bayer dither | genre: atmospheric, Experience mode */
-/* critique: one signature (the field); everything else quiet type, one accent, one radius per level */
+/* critique: one signature (the floor); everything else quiet type, one accent, one radius per level */
 
 /* Tokens. Colors come from src/content/palettes.json (inline in <head>, per season and mode). */
 :root {
@@ -14,7 +14,6 @@
   --step-1: 1.25rem;
   --step-2: clamp(1.3rem, 1.05rem + 1.1vw, 1.875rem);
   --step-3: clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem);
-  --step-name: clamp(3.75rem, 1.6rem + 9vw, 8.75rem);
   --space-1: 0.5rem;
   --space-2: 1rem;
   --space-3: 1.5rem;
@@ -101,13 +100,6 @@ html,
 body {
   overflow-x: clip;
 }
-/* The still field canvas is a whole number of 3 px cells, so it can be up to 2 px wider
-   than the page. This box cuts it at the page width (only across: clip keeps y visible). */
-.field-clip {
-  position: absolute;
-  inset: 0 0 auto 0;
-  overflow-x: clip;
-}
 html {
   background: var(--surface);
   color: var(--content);
@@ -186,34 +178,75 @@ ul[role="list"] {
   top: var(--space-2);
 }
 
-/* Far layer: the field. The page content sits above it. */
-#field,
-#fx {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  image-rendering: pixelated;
-  /* JS sizes the canvas to a whole number of dither cells, up to 2 px past the screen. */
-  max-width: 100%;
-  /* Each dither pixel is a crisp 3 px square, so the Bayer patterns read as patterns. */
-  opacity: 0;
-  transition: opacity 900ms var(--ease-out);
+/* The first screen is one floor of Spectre tiles. --c is one cell (a pixel of the pixel
+   world), --rows the height in cells and --floor the layout: SCREENS in src/lib/floor.js
+   sets them. The still picture is a set of masks (public/floor), so one picture serves all
+   palettes. The middle of the top edge is the fixed point: a wider screen shows more tiles. */
+:root {
+  --bar: 3.5rem;
 }
-#field.on,
-#fx.on {
-  opacity: 1;
-}
-/* The still frame belongs to the hero: it scrolls away with it. On a phone the moving
-   field does the same (paged): the compositor scrolls it with the page, so a fast fling
-   cannot make it lag (hotfix 2026-12-09). */
-#field.still,
-#field.paged,
-#fx.paged {
+.floor {
   position: absolute;
+  inset: var(--bar) 0 auto 0;
+  height: calc(var(--rows) * var(--c));
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+.floor > * {
+  position: absolute;
+  left: 50%;
+}
+.floor > i {
+  top: 0;
+  width: calc(var(--w) * var(--c));
+  height: min(var(--h) * var(--c), (var(--rows) - 28) * var(--c));
+  margin-left: calc(var(--w) * var(--c) / -2);
+  background: var(--accent);
+  mask-size: calc(var(--w) * var(--c)) auto;
+  mask-repeat: no-repeat;
+}
+.floor > .floor-e {
+  top: calc((var(--rows) - 28) * var(--c));
+  height: calc(28 * var(--c));
+}
+.floor > .floor-s {
+  background: var(--food);
+}
+.floor > .floor-k {
+  background: var(--ink);
+}
+.floor > .floor-w {
+  background: var(--shine);
+}
+.floor-fruit {
+  top: calc(var(--fy) * var(--c));
+  width: calc(9 * var(--c));
+  height: calc(9 * var(--c));
+  margin-left: calc(var(--fx) * var(--c));
+}
+.floor.live > :not(canvas) {
+  visibility: hidden;
+}
+[data-fruit] {
+  display: none;
+}
+[data-season="spring"] [data-fruit="spring"],
+[data-season="summer"] [data-fruit="summer"],
+[data-season="autumn"] [data-fruit="autumn"],
+[data-season="winter"] [data-fruit="winter"] {
+  display: inline;
+}
+.px-f {
+  fill: var(--food);
+}
+.px-l {
+  fill: var(--accent);
+}
+.px-k {
+  fill: var(--ink);
+}
+.px-s {
+  fill: var(--shine);
 }
 .top,
 main,
@@ -222,23 +255,23 @@ main,
   z-index: 1;
 }
 
-/* Top bar */
+/* Top bar: a plain strip, and the floor starts at its lower edge. */
 .top {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-3);
-  padding-block: var(--space-3);
+  height: var(--bar);
 }
 .top nav {
   display: flex;
   gap: var(--space-3);
 }
 .top nav a {
-  font-size: var(--step--1);
   color: var(--muted);
+  font-size: var(--step--1);
   text-decoration: none;
-  padding-block: 0.4rem;
+  line-height: 2.75rem;
 }
 .top nav a:hover {
   color: var(--content);
@@ -246,8 +279,8 @@ main,
 .mode {
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: transparent;
@@ -321,53 +354,180 @@ main,
   transform: rotate(-40deg) scale(0.7);
 }
 
-/* Hero (near layer) */
+/* Hero: the words stand in the clearing of the floor. The rows are in cells, and they must
+   agree with the boxes in LAYOUTS (src/lib/floor.js): no tile is behind a word. */
 .hero {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: clamp(30rem, calc(100svh - 22rem), 44rem);
-  padding-block: var(--space-4) var(--space-5);
+  min-height: calc(var(--rows) * var(--c));
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .hero-text {
-  max-width: 40rem;
+  display: grid;
+  grid-template-rows: 74fr 54fr 47fr 23fr;
+  row-gap: calc(4 * var(--c));
+  justify-items: center;
+  align-items: center;
+  width: calc(124 * var(--c));
+  height: calc(210 * var(--c));
+  margin-inline: auto;
+  position: relative;
+  top: calc(54 * var(--c));
+  text-align: center;
+}
+.hero-text > * {
+  cursor: auto;
 }
 h1 {
-  font-size: var(--step-name);
+  max-width: 3em;
+  font-size: calc(40 * var(--c));
   letter-spacing: -0.045em;
   line-height: 0.92;
-  margin-left: -0.04em;
 }
 .line {
-  margin-top: var(--space-3);
-  font-size: var(--step-2);
-  line-height: 1.25;
+  max-width: calc(108 * var(--c));
+  font-size: calc(8.75 * var(--c));
+  line-height: 1.45;
   letter-spacing: -0.012em;
-  /* In em, not ch: ch changes when the web font replaces the fallback, and the line
-     must wrap the same way in both fonts (no layout shift). */
-  max-width: 14.5em;
 }
 .line > span {
   display: block;
 }
-.sub {
-  margin-top: var(--space-2);
-  max-width: 54ch;
-  color: var(--content);
-  font-size: var(--step-0);
+.line.long {
+  font-size: calc(8 * var(--c));
+  line-height: 1.35;
+}
+.words {
+  display: grid;
+  justify-items: center;
+  gap: calc(5 * var(--c));
+}
+.sub,
+.role {
+  font-size: calc(7 * var(--c));
+  line-height: 1.45;
 }
 .role {
-  margin-top: var(--space-2);
   color: var(--muted);
-  font-size: var(--step-0);
+  white-space: nowrap;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
+}
+.contact .actions {
   margin-top: var(--space-4);
+}
+/* A grid, so a link never goes to a new row while the web font loads. */
+.hero .actions {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  width: 100%;
+  gap: calc(2 * var(--c)) calc(4 * var(--c));
+  font-size: calc(7.5 * var(--c));
+}
+.hero .btn {
+  grid-column: 1 / -1;
+  min-height: calc(23 * var(--c));
+  justify-content: center;
+}
+.hero .act {
+  min-height: calc(22 * var(--c));
+}
+.feed {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--c));
+  font-size: calc(7 * var(--c));
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* A quiet button in the colours of the floor. Resume stays the strong one. */
+.feed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: calc(23 * var(--c));
+  padding: 0 calc(8 * var(--c));
+  border: 2px solid color-mix(in srgb, var(--accent) 43%, var(--surface));
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--content);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.feed-btn:hover {
+  border-color: var(--accent);
+}
+.feed-fruit {
+  width: calc(9 * var(--c));
+  height: calc(9 * var(--c));
+}
+.act:active,
+.feed-btn:active {
+  transform: scale(0.97);
+}
+/* The wide clearing (WIDE in src/lib/floor.js): each thing on one line. */
+@media (min-width: 1020px) {
+  :root {
+    --bar: 4rem;
+  }
+  .hero-text {
+    grid-template-rows: 50fr 31fr 16fr 16fr;
+    width: max-content;
+    height: calc(125 * var(--c));
+    top: calc(48 * var(--c));
+  }
+  h1 {
+    max-width: none;
+    font-size: calc(54 * var(--c));
+  }
+  .line {
+    max-width: none;
+    font-size: calc(9.6 * var(--c));
+  }
+  .line > span {
+    display: inline;
+  }
+  .line.long {
+    max-width: 32em;
+    font-size: calc(7 * var(--c));
+    line-height: 1.25;
+  }
+  .sub,
+  .role {
+    display: inline-block;
+    margin-inline: 0.5em;
+    font-size: calc(6 * var(--c));
+  }
+  .words {
+    gap: calc(3 * var(--c));
+  }
+  .hero .actions {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: var(--space-3);
+    font-size: calc(6 * var(--c));
+  }
+  .hero .btn {
+    min-height: calc(16 * var(--c));
+  }
+  .hero .act {
+    min-height: calc(16 * var(--c));
+  }
+  .feed {
+    gap: calc(6 * var(--c));
+    font-size: calc(5.4 * var(--c));
+  }
+  .feed-btn {
+    min-height: calc(16 * var(--c));
+    padding-inline: calc(6 * var(--c));
+  }
 }
 .btn {
   display: inline-flex;
@@ -624,7 +784,7 @@ h2 {
   height: 100%;
 }
 /* The caption plate: a raised plate with stepped pixel corners, a pixel koi, a label and a
-   dotted pixel rule (3 px, the dither cell of the field and the pond). */
+   dotted pixel rule (3 px, the dither cell of the pond). */
 .koi-cap {
   --px: 3px;
   display: grid;
@@ -889,8 +1049,8 @@ h2 {
   overscroll-behavior: contain;
 }
 /* The page under an open dive does not scroll. The gutter of the scrollbar stays, so the
-   lock moves nothing. A touch on the world does not pan the page. */
-html {
+   lock moves nothing (boot.js sets bar when the browser has a scrollbar with a width). A touch on the world does not pan the page. */
+html.bar {
   scrollbar-gutter: stable;
 }
 html.dive-open {
@@ -1008,14 +1168,6 @@ html.dive-open {
   .about {
     grid-template-columns: minmax(0, 1fr);
   }
-  .hero {
-    min-height: auto;
-    padding-block: var(--space-3) var(--space-3);
-  }
-  /* The snake plays in this band on phones, below the actions and clear of the text. */
-  .hero-text {
-    padding-bottom: 10.5rem;
-  }
   .card-sum {
     min-height: 0;
   }
@@ -1033,14 +1185,6 @@ html.dive-open {
   }
   .top nav {
     gap: var(--space-2);
-  }
-  /* The primary action takes its own row; the three links share the next row. */
-  .actions {
-    column-gap: var(--space-2);
-  }
-  .actions .btn {
-    flex-basis: 100%;
-    justify-content: center;
   }
   .sheet {
     width: calc(100% - 1rem);
@@ -1090,14 +1234,13 @@ html.dive-open {
   }
 }
 
-/* More contrast: muted text takes the content color, and the field steps back. */
+/* More contrast: muted text takes the content color, and the floor steps back. */
 @media (prefers-contrast: more) {
   html[data-season][data-mode]:root {
     --muted: var(--content);
     --line: var(--content);
   }
-  #field.on,
-  #fx.on {
+  .floor {
     opacity: 0.4;
   }
 }
@@ -1111,10 +1254,10 @@ html.dive-open {
   }
 }
 
-/* Forced colors (Windows high contrast): no field; the system colors draw the rest. */
+/* Forced colors (Windows high contrast): no floor; the system colors draw the rest. */
 @media (forced-colors: active) {
-  #field,
-  #fx,
+  .floor,
+  .feed,
   .plate-gl {
     display: none;
   }

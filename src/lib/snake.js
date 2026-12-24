@@ -20,22 +20,14 @@ export function rng(seed) {
   };
 }
 
-// The time the field's snake clock plays for one frame. A slow frame plays the real time
-// that passed (so a stall of 1.3 s, for example while the card worlds compile on a slow
-// page, does not lose moves), up to MAX_CATCHUP_MS so a very long stall cannot play a long
-// run of moves at once. The first frame counts as 100 ms.
-export const MAX_CATCHUP_MS = 3000;
-export function frameDelta(gap, first) {
-  return first ? 100 : Math.max(0, Math.min(gap, MAX_CATCHUP_MS));
-}
-
 export class Snake {
   /**
    * @param {number[][]} adj neighbour lists (local indices)
    * @param {object} o options: seed, startLen (>= 3), maxLen, growAt (foods at max
-   *   length before the shrink phase), weight(i) (food spawn weight, default 1),
+   *   length before the shrink phase), weight(i, head) (food spawn weight, default 1),
    *   far (the share of the reachable tiles, farthest from the head, that can get food;
-   *   default 0.3; 1 means any reachable tile)
+   *   default 0.3; 1 means any reachable tile), body and food (a fixed start; the body must
+   *   be a path, head first, from which the head reaches the tail)
    */
   constructor(adj, o = {}) {
     if (!adj.length) throw new Error("empty graph");
@@ -57,10 +49,13 @@ export class Snake {
     this.fullFoods = 0;
     this.shrinking = false;
     this.sinceEat = 0;
-    this.body = this.#startBody();
+    this.wanted = []; // food that a visitor put down, after the food the snake goes for now
+    this.given = false; // the food is from a visitor
+    this.body = o.body && this.reachesTail(o.body) ? o.body.slice() : this.#startBody();
     for (const v of this.body) this.occ[v] = 1;
     this.food = -1;
-    this.spawnFood();
+    if (o.food >= 0 && !this.occ[o.food]) this.food = o.food;
+    else this.spawnFood();
   }
 
   // A simple path of startLen tiles, found by a greedy walk from a random tile. The path
@@ -82,6 +77,28 @@ export class Snake {
     throw new Error("graph too small for the snake");
   }
 
+  /**
+   * A visitor puts food on tile v. It takes the place of food that the snake found itself;
+   * else it waits its turn. Returns false on a tile of the snake or a tile that has food.
+   */
+  feed(v) {
+    if (this.occ[v] || this.wanted.includes(v) || (this.given && v === this.food)) return false;
+    if (this.given) this.wanted.push(v);
+    else {
+      this.food = v;
+      this.given = true;
+      this.sinceEat = 0;
+    }
+    return true;
+  }
+
+  #nextFood() {
+    this.sinceEat = 0;
+    this.given = this.wanted.length > 0;
+    if (this.given) this.food = this.wanted.shift();
+    else this.spawnFood();
+  }
+
   get head() {
     return this.body[0];
   }
@@ -97,7 +114,7 @@ export class Snake {
    * long way. When no reachable tile has weight, any free tile with weight can.
    */
   spawnFood() {
-    const w = (i) => (this.occ[i] ? 0 : this.weight(i));
+    const w = (i) => (this.occ[i] ? 0 : this.weight(i, this.head));
     this.#bfs(this.head, this.occ);
     const st = this.stamp;
     let pool = [];
@@ -151,6 +168,12 @@ export class Snake {
     return -1;
   }
 
+  /** The number of moves from the head to each tile over free tiles, or -1. */
+  distances() {
+    this.#bfs(this.head, this.occ);
+    return Array.from(this.dist, (d, i) => (this.mark[i] === this.stamp ? d : -1));
+  }
+
   /** True when the head of body can reach its tail through tiles not in body. */
   reachesTail(body) {
     const occ = new Uint8Array(this.n);
@@ -174,7 +197,7 @@ export class Snake {
 
   /**
    * The planned route: a shortest path over free tiles from the head to the food (next tile
-   * first, food last). Empty when there is no food or no free path. The field lights it.
+   * first, food last). Empty when there is no food or no free path.
    */
   path() {
     if (this.food < 0) return [];
@@ -204,7 +227,7 @@ export class Snake {
     const canGrow = !this.shrinking && body.length < this.maxLen;
     for (const c of this.adj[this.head]) {
       if (this.occ[c] && c !== tail) continue;
-      const eats = c === this.food;
+      const eats = c === this.food || this.wanted.includes(c);
       if (eats && canGrow && c !== tail) {
         const grown = [c, ...body];
         if (this.reachesTail(grown)) {
@@ -233,7 +256,8 @@ export class Snake {
         best = m;
       }
     }
-    const ate = best.to === this.food;
+    const aside = this.wanted.indexOf(best.to); // food on the way to other food
+    const ate = best.to === this.food || aside >= 0;
     let dropped = -1;
     if (!best.grow) {
       dropped = this.body.pop();
@@ -261,10 +285,11 @@ export class Snake {
           this.fullFoods = 0;
         }
       }
-      this.spawnFood();
+      if (aside >= 0) this.wanted.splice(aside, 1);
+      else this.#nextFood();
     } else if (this.sinceEat > 3 * this.n) {
       // Food the snake cannot reach for a long time moves.
-      this.spawnFood();
+      this.#nextFood();
     }
     return { to: best.to, grow: best.grow, ate, dropped };
   }
