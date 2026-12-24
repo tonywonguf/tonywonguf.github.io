@@ -182,9 +182,12 @@ ul[role="list"] {
    world), --rows the height in cells and --floor the layout: SCREENS in src/lib/floor.js
    sets them. The still picture is a set of masks (public/floor), so one picture serves all
    palettes. The middle of the top edge is the fixed point: a wider screen shows more tiles. */
+:root {
+  --bar: 3.5rem;
+}
 .floor {
   position: absolute;
-  inset: 0 0 auto 0;
+  inset: var(--bar) 0 auto 0;
   height: calc(var(--rows) * var(--c));
   overflow: hidden;
   image-rendering: pixelated;
@@ -252,21 +255,13 @@ main,
   z-index: 1;
 }
 
-/* Top bar */
-.top,
-.hero {
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
+/* Top bar: a plain strip, and the floor starts at its lower edge. */
 .top {
-  --deep: 34;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
-  height: calc(var(--deep) * var(--c));
-  font-size: calc(7 * var(--c));
+  gap: var(--space-3);
+  height: var(--bar);
 }
 .top nav {
   display: flex;
@@ -274,6 +269,7 @@ main,
 }
 .top nav a {
   color: var(--muted);
+  font-size: var(--step--1);
   text-decoration: none;
   line-height: 2.75rem;
 }
@@ -361,19 +357,22 @@ main,
 /* Hero: the words stand in the clearing of the floor. The rows are in cells, and they must
    agree with the boxes in LAYOUTS (src/lib/floor.js): no tile is behind a word. */
 .hero {
-  min-height: calc((var(--rows) - 34) * var(--c));
+  min-height: calc(var(--rows) * var(--c));
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .hero-text {
   display: grid;
-  grid-template-rows: 74fr 69fr 49fr 22fr;
+  grid-template-rows: 74fr 54fr 47fr 23fr;
   row-gap: calc(4 * var(--c));
   justify-items: center;
   align-items: center;
-  width: calc(108 * var(--c));
-  height: calc(226 * var(--c));
+  width: calc(124 * var(--c));
+  height: calc(210 * var(--c));
   margin-inline: auto;
   position: relative;
-  top: calc(70 * var(--c));
+  top: calc(54 * var(--c));
   text-align: center;
 }
 .hero-text > * {
@@ -399,15 +398,16 @@ h1 {
 }
 .words {
   display: grid;
-  gap: calc(7 * var(--c));
+  gap: calc(5 * var(--c));
 }
 .sub,
 .role {
-  font-size: calc(7.5 * var(--c));
+  font-size: calc(7 * var(--c));
   line-height: 1.45;
 }
 .role {
   color: var(--muted);
+  white-space: nowrap;
 }
 .actions {
   display: flex;
@@ -420,7 +420,7 @@ h1 {
 }
 .hero .actions {
   justify-content: center;
-  gap: calc(3 * var(--c)) var(--space-2);
+  gap: calc(2 * var(--c)) calc(6 * var(--c));
   font-size: calc(7.5 * var(--c));
 }
 .hero .btn {
@@ -428,46 +428,53 @@ h1 {
   flex-basis: 100%;
   justify-content: center;
 }
-.hero .act .icon {
-  display: none;
+.hero .act {
+  min-height: calc(22 * var(--c));
 }
 .feed {
   display: flex;
   align-items: center;
-  gap: 0.6em;
+  gap: calc(6 * var(--c));
   font-size: calc(7 * var(--c));
   color: var(--muted);
   white-space: nowrap;
 }
-.feed-fruit {
-  width: 1.3em;
-  height: 1.3em;
-}
-.feed .act {
-  padding: 0;
-  border: 0;
-  background: none;
+/* A quiet button in the colours of the floor. Resume stays the strong one. */
+.feed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: calc(23 * var(--c));
+  padding: 0 calc(8 * var(--c));
+  border: 2px solid color-mix(in srgb, var(--accent) 43%, var(--surface));
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--content);
   font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
-.act:active {
+.feed-btn:hover {
+  border-color: var(--accent);
+}
+.feed-fruit {
+  width: calc(9 * var(--c));
+  height: calc(9 * var(--c));
+}
+.act:active,
+.feed-btn:active {
   transform: scale(0.97);
 }
 /* The wide clearing (WIDE in src/lib/floor.js): each thing on one line. */
 @media (min-width: 1100px) {
-  .top {
-    --deep: 29;
-    gap: var(--space-3);
-    font-size: calc(4.8 * var(--c));
-  }
-  .hero {
-    min-height: calc((var(--rows) - 29) * var(--c));
+  :root {
+    --bar: 4rem;
   }
   .hero-text {
-    grid-template-rows: 50fr 31fr 16fr 15fr;
+    grid-template-rows: 50fr 31fr 16fr 16fr;
     width: max-content;
-    height: calc(124 * var(--c));
-    top: calc(59 * var(--c));
+    height: calc(125 * var(--c));
+    top: calc(48 * var(--c));
   }
   h1 {
     max-width: none;
@@ -498,14 +505,18 @@ h1 {
     font-size: calc(6 * var(--c));
   }
   .hero .btn {
-    min-height: calc(15.5 * var(--c));
+    min-height: calc(16 * var(--c));
     flex-basis: auto;
   }
-  .hero .act .icon {
-    display: block;
+  .hero .act {
+    min-height: calc(16 * var(--c));
   }
   .feed {
     font-size: calc(5.4 * var(--c));
+  }
+  .feed-btn {
+    min-height: calc(16 * var(--c));
+    padding-inline: calc(6 * var(--c));
   }
 }
 .btn {

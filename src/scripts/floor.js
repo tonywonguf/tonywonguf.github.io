@@ -4,16 +4,20 @@
 // needs no GPU.
 import * as F from "../lib/floor.js";
 import { Snake, rng } from "../lib/snake.js";
+import { count } from "../lib/fx.js";
 import starts from "../content/floor.json";
 
 const WALK_MS = 230; // one tile when the snake goes around by itself
-const RUN_MS = 95; // one tile when a visitor put food down
+const RUN_MS = { tall: 80, wide: 90 }; // one tile when a visitor put food down
+const SNACK_MS = 1500; // the food of the button: the snake reaches it in about this time
+const FAR_MS = 3300; // the way to any other food takes no longer than this
 const FRAME_MS = 30;
 const LONG_MS = 600;
 const CRUMB_MS = 22; // the route shows one tile at a time
 const RING_MS = 55; // the wave of a tap goes one tile outward
 const EAT_MS = 420;
 const LONGEST = 24;
+const WEATHER_MS = 48; // the weather moves at about 20 pictures a second
 
 const root = document.documentElement;
 const frameDone = () => new Promise((r) => requestAnimationFrame(r));
@@ -24,12 +28,12 @@ function readColors() {
     const n = parseInt(cs.getPropertyValue(name).trim().slice(1), 16);
     return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
   };
-  const lut = new Uint32Array(9);
+  const lut = new Uint32Array(F.SHINE + F.PALE + 1);
   F.STRENGTH.forEach((a, code) => code && (lut[code] = abgr("--accent", a)));
-  lut[F.ACCENT] = abgr("--accent");
-  lut[F.SIGNAL] = abgr("--food");
-  lut[F.INK] = abgr("--ink");
-  lut[F.SHINE] = abgr("--shine");
+  for (const [code, name] of [[F.ACCENT, "--accent"], [F.SIGNAL, "--food"], [F.INK, "--ink"], [F.SHINE, "--shine"]]) {
+    lut[code] = abgr(name);
+    lut[code + F.PALE] = abgr(name, 170);
+  }
   return lut;
 }
 
@@ -48,8 +52,8 @@ async function measure(floor, before) {
   const down = F.lay(layout, tiles, rows);
   const ids = F.raster(tiles, left, cols, rows);
   await frameDone();
-  const reach = width / c / 2 - 5;
-  const ground = F.playground(tiles, (i) => down[i] === 1 && Math.abs(tiles[i].mid[0]) < reach);
+  const half = width / c / 2;
+  const ground = F.playground(tiles, (i) => down[i] === 1 && F.inside(tiles[i], half));
   // The cells of each tile, with the lines that it shares: what to draw when it changes.
   const at = new Int32Array(tiles.length + 1);
   const each = (put) => {
@@ -67,10 +71,10 @@ async function measure(floor, before) {
   const next = at.slice();
   const cells = new Int32Array(at[tiles.length]);
   each((k, i) => (cells[next[k]++] = i));
-  return { name, layout, tiles, down, ids, cols, rows, left, c, width, reach, ground, at, cells };
+  return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
 }
 
-export async function start(floor, { reduced, note, buttons, places }) {
+export async function start(floor, { reduced, note, button, place }) {
   let V = await measure(floor);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -80,7 +84,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
 
   // The snake lives in tile numbers of the whole tiling, so it stays when the size changes.
   function setSnake(body, food) {
-    const { ground, layout, tiles, reach } = V;
+    const { ground, layout, tiles, half } = V;
     const mid = (l) => tiles[ground.nodes[l]].mid;
     const local = body.map((k) => ground.local.get(k));
     snake = new Snake(ground.adj, {
@@ -91,7 +95,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
       far: 1,
       body: local.every((l) => l !== undefined) ? local : undefined,
       food: ground.local.get(food),
-      weight: (l, head) => F.aheadWeight(layout, mid(head), mid(l), reach),
+      weight: (l, head) => F.aheadWeight(layout, mid(head), mid(l), half),
     });
   }
 
@@ -109,7 +113,9 @@ export async function start(floor, { reduced, note, buttons, places }) {
   let waves = [];
   let eaten = null; // { at, x, y, tile }
   let turn = [1, 0];
-  let tops = []; // the cells under the eyes, the tongue and the sparkle
+  let tops = []; // the cells under the eyes, the tongue, the sparkle and the weather
+  let air = []; // the weather
+  let airAt = 0;
   let pointer = null;
   let nextBlink = 0;
   let nextTongue = 0;
@@ -179,6 +185,9 @@ export async function start(floor, { reduced, note, buttons, places }) {
     if (look.tail) dirty.add(look.tail.tile);
   }
 
+  // The time for one tile, so that a long way to the food does not take long.
+  const pace = () => (snake.given ? Math.min(RUN_MS[V.name], FAR_MS / Math.max(1, snake.path().length)) : WALK_MS);
+
   let gone = -1; // the tile that the tail leaves now
   function advance(now) {
     const from = heart(snake.body[1]);
@@ -198,7 +207,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
       if (!snake.given) waitUntil = now + stepMs + (wasGiven ? 500 : 250);
     }
     meals = meals.filter((x) => x < snake.body.length);
-    stepMs = snake.given ? RUN_MS : WALK_MS;
+    if (m.ate) stepMs = pace();
     moved = 0;
     setLook();
     setRoute(m.ate, m.ate ? now + stepMs : now);
@@ -256,7 +265,11 @@ export async function start(floor, { reduced, note, buttons, places }) {
       if (x1 >= 0) boxes.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
     };
     const plain = (x, y) => F.cell(V, look, x, y);
-    const top = F.marks(face(now)).filter(
+    if (!reduced() && now - airAt >= WEATHER_MS) {
+      airAt = now;
+      air = F.weather(V, look, root.dataset.mode, now / 1000, count(V.name === "tall"));
+    }
+    const top = [...air, ...F.marks(face(now))].filter(
       ([X, y, , on]) => X >= V.left && X < -V.left && y >= 0 && y < V.rows && (!on || F.onFace(V, look, X - V.left, y)),
     );
     const over = top.map(([X, y]) => y * V.cols + X - V.left);
@@ -357,7 +370,7 @@ export async function start(floor, { reduced, note, buttons, places }) {
     wave(tileOf(l), now - RING_MS);
     waitUntil = 0;
     if (put) {
-      stepMs = RUN_MS;
+      if (!snake.wanted.length) stepMs = pace();
       setLook();
       setRoute(true, now);
     } else nextTongue = now; // a tap on the snake
@@ -382,42 +395,40 @@ export async function start(floor, { reduced, note, buttons, places }) {
     });
     return best;
   }
-  const busy = (e) => e.target.closest("a, button") || !getSelection().isCollapsed;
-  for (const place of places) {
-    place.addEventListener("click", (e) => {
-      if (!busy(e)) feed(nearest(cellAt(e)));
-    });
-    // A double tap on the floor must not select the words next to it.
-    place.addEventListener("mousedown", (e) => {
-      if (e.target === place || e.target.children.length > 1) e.preventDefault();
-    });
-    place.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      pointer = cellAt(e);
-      const k = V.ids[Math.floor(pointer[1]) * V.cols + Math.floor(pointer[0]) - V.left] ?? -1;
-      const hot = !e.target.closest("a, button") && V.ground.local.has(k) ? k : -1;
-      if (hot === look.hot) return;
-      for (const t of [hot, look.hot]) if (t >= 0) dirty.add(t);
-      look.hot = hot;
-      if (reduced()) draw(performance.now());
-    });
-    place.addEventListener("pointerleave", () => {
-      pointer = null;
-      if (look.hot >= 0) dirty.add(look.hot);
-      look.hot = -1;
-    });
-  }
-  // The button: food on a tile far from the head, on the part of the floor that is in view.
-  for (const b of buttons)
-    b.addEventListener("click", () => {
-      const top = -floor.getBoundingClientRect().top / V.c;
-      const [hx, hy] = heart(snake.head);
-      const list = V.ground.nodes
-        .map((k, l) => ({ l, p: V.tiles[k].heart }))
-        .filter(({ l, p }) => !snake.occ[l] && p[1] > top + 8 && p[1] < top + innerHeight / V.c - 8)
-        .sort((a, z) => Math.hypot(z.p[0] - hx, z.p[1] - hy) - Math.hypot(a.p[0] - hx, a.p[1] - hy));
-      if (list.length) feed(list[Math.floor(chance() * list.length * 0.4)].l);
-    });
+  place.addEventListener("click", (e) => {
+    if (!e.target.closest("a, button") && getSelection().isCollapsed) feed(nearest(cellAt(e)));
+  });
+  // A double tap on the floor must not select the words next to it.
+  place.addEventListener("mousedown", (e) => {
+    if (e.target === place || e.target.children.length > 1) e.preventDefault();
+  });
+  place.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    pointer = cellAt(e);
+    const k = V.ids[Math.floor(pointer[1]) * V.cols + Math.floor(pointer[0]) - V.left] ?? -1;
+    const hot = !e.target.closest("a, button") && V.ground.local.has(k) ? k : -1;
+    if (hot === look.hot) return;
+    for (const t of [hot, look.hot]) if (t >= 0) dirty.add(t);
+    look.hot = hot;
+    if (reduced()) draw(performance.now());
+  });
+  place.addEventListener("pointerleave", () => {
+    pointer = null;
+    if (look.hot >= 0) dirty.add(look.hot);
+    look.hot = -1;
+  });
+  // The button: food on a tile in view that the snake reaches soon, but not at once.
+  button.addEventListener("click", () => {
+    const top = -floor.getBoundingClientRect().top / V.c;
+    const away = snake.distances();
+    const want = SNACK_MS / RUN_MS[V.name];
+    const list = V.ground.nodes
+      .map((k, l) => ({ l, y: heart(l)[1], off: away[l] < 0 ? Infinity : Math.abs(away[l] - want) }))
+      .filter(({ l, y }) => !snake.occ[l] && y > top + 8 && y < top + innerHeight / V.c - 8)
+      .sort((a, b) => a.off - b.off);
+    const good = list.filter(({ off }) => off <= 3);
+    if (list.length) feed((good.length ? good[Math.floor(chance() * good.length)] : list[0]).l);
+  });
 
   setSize();
   function show(given) {

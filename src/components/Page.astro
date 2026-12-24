@@ -66,7 +66,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
     {["t", "e", "a", "s", "k", "w"].map((k) => <i class={`floor-${k}`} />)}
     <Fruit class="floor-fruit" />
   </div>
-  <header class="top">
+  <header class="top wrap">
     <nav aria-label="Main">
       <a href="#work">Work</a>
       <a href="#about">About</a>
@@ -111,7 +111,7 @@ const title = isMain ? `${site.name}, ${site.role}` : `${site.name}, ${site.role
           <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
         </div>
         <div class="feed">
-          <button type="button" class="act" data-feed>
+          <button type="button" class="feed-btn" data-feed>
             <Fruit class="feed-fruit" />Feed the snake
           </button>
           <span data-feed-note role="status">or tap a tile</span>

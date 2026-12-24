@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "node scripts/field-data.mjs && node scripts/floor-data.mjs",
+    "prebuild": "node scripts/floor-data.mjs",
     "build": "astro build && node scripts/postbuild.mjs",
     "build:offline": "SITE_OFFLINE=1 npm run build",
     "preview": "astro preview --port 4321 --host 127.0.0.1",

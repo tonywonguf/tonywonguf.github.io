@@ -4,80 +4,80 @@
 // first live frame are the same.
 //
 // All lengths are in cells. One cell is one pixel of the pixel world (--c in the CSS: 2, 3, 4
-// or 5 CSS px). The point (0, 0) is the middle of the top edge of the page, so a wider
+// or 5 CSS px). The point (0, 0) is the middle of the lower edge of the top bar, so a wider
 // screen shows more tiles and never other tiles.
 
 import { patch } from "./spectre.js";
 import { outline } from "./template.js";
 import { buildGraph, largestComponent, tileCenter } from "./graph.js";
 import { threshold } from "./dither.js";
-import { FRUITS } from "./fieldlayout.js";
+import { particles, pixelsOf } from "./fx.js";
 
 export const LIP = 28; // the bottom rows that change with the height of the screen (one tile)
 
 // unit: the cells for each edge unit of a tile. part: the place in the tiling (edge units) that
-// is the middle of the top edge of the page, then the half width and the depth to take.
+// is the point (0, 0), then the half width and the depth to take.
 // boxes: the boxes that hold words, [x0, y0, x1, y1]. They mirror the hero rows in site.css.
-// width: the width of the still picture. narrow: the narrowest screen, for the start of the
-// snake. ends: the heights of the floor. pond: the middle and the half size of the clearing.
+// width: the width of the still picture. narrow and usual: the width of the narrowest and of
+// the usual screen, for the start of the snake. ends: the heights of the floor. pond: the middle and the half size of the clearing.
 export const LAYOUTS = {
   tall: {
     unit: 5,
-    part: [-6, -85, 52, 102],
-    width: 280,
-    narrow: 180,
-    ends: [424, 446, 490],
-    margin: 6,
-    shift: [-24, -21],
-    pond: [0, 214, 78, 130],
-    start: { at: [34, 78], length: 7 },
+    part: [-6, -85, 62, 74],
+    width: 368,
+    narrow: 160,
+    usual: 195,
+    ends: [326],
+    margin: 4,
+    shift: [12, -12],
+    pond: [0, 159, 78, 115],
+    start: { at: [22, 24], length: 7, food: [68, 44] },
     boxes: [
-      [-57, 0, 57, 28],
-      [-54, 104, 54, 174],
-      [-54, 182, 54, 208],
-      [-40, 212, 40, 247],
-      [-54, 256, 54, 279],
-      [-48, 283, 48, 304],
-      [-54, 308, 54, 326],
+      [-54, 54, 54, 128],
+      [-54, 132, 54, 160],
+      [-28, 163, 28, 174],
+      [-62, 174, 62, 186],
+      [-62, 190, 62, 213],
+      [-62, 215, 62, 237],
+      [-62, 241, 62, 264],
     ],
   },
   wide: {
     unit: 6,
-    part: [-24, -22, 60, 64],
+    part: [0, 0, 74, 52],
     width: 560,
     narrow: 366,
-    ends: [270, 292, 322],
-    margin: 11,
-    shift: [-6, -12],
-    pond: [0, 148, 170, 92],
-    start: { at: [120, 62], length: 9 },
+    usual: 427,
+    ends: [218, 244, 272],
+    margin: 7,
+    shift: [16, -20],
+    pond: [0, 112, 170, 80],
+    start: { at: [150, 40], length: 9, food: [160, 100] },
     boxes: [
-      [-46, 0, 46, 22],
-      [-137, 92, 137, 137],
-      [-102, 143, 102, 156],
-      [-76, 160, 76, 170],
-      [-78, 177, 78, 193],
-      [-52, 197, 52, 212],
+      [-137, 52, 137, 97],
+      [-102, 103, 102, 116],
+      [-76, 120, 76, 130],
+      [-78, 137, 78, 153],
+      [-66, 157, 66, 173],
     ],
   },
 };
 
 // The screens, from the default to the largest. A later match wins. c: CSS px of a cell (a
-// rem value on the page, so a larger root font makes the full first screen larger).
+// rem value on the page, so a larger root font makes the full first screen larger). The floor
+// ends above the lower edge of the screen, so that the heading of the work shows.
 export const SCREENS = [
-  { c: 2, floor: "tall", rows: 424 },
-  { media: "(min-height: 801px)", rows: 446 },
-  { media: "(min-height: 849px)", rows: 490 },
-  { media: "(min-width: 600px) and (min-height: 700px)", c: 3, rows: 424 },
-  { media: "(min-width: 1100px)", c: 3, floor: "wide", rows: 270 },
-  { media: "(min-width: 1100px) and (min-height: 746px)", rows: 292 },
-  { media: "(min-width: 1100px) and (min-height: 813px)", rows: 322 },
-  { media: "(min-width: 1500px) and (min-height: 860px)", c: 4, rows: 270 },
-  { media: "(min-width: 1500px) and (min-height: 996px)", rows: 292 },
-  { media: "(min-width: 1500px) and (min-height: 1085px)", rows: 322 },
-  { media: "(min-width: 2200px) and (min-height: 1180px)", c: 5, rows: 270 },
-  { media: "(min-width: 2200px) and (min-height: 1250px)", rows: 292 },
-  { media: "(min-width: 2200px) and (min-height: 1360px)", rows: 322 },
+  { c: 2, floor: "tall", rows: 326 },
+  { media: "(min-width: 600px) and (min-height: 700px)", c: 3 },
+  { media: "(min-width: 1100px)", c: 3, floor: "wide", rows: 218 },
+  { media: "(min-width: 1100px) and (min-height: 876px)", rows: 244 },
+  { media: "(min-width: 1100px) and (min-height: 960px)", rows: 272 },
+  { media: "(min-width: 1500px) and (min-height: 860px)", c: 4, rows: 218 },
+  { media: "(min-width: 1500px) and (min-height: 1120px)", rows: 244 },
+  { media: "(min-width: 1500px) and (min-height: 1232px)", rows: 272 },
+  { media: "(min-width: 2200px) and (min-height: 1180px)", c: 5, rows: 218 },
+  { media: "(min-width: 2200px) and (min-height: 1364px)", rows: 244 },
+  { media: "(min-width: 2200px) and (min-height: 1504px)", rows: 272 },
 ];
 export const WIDE = "(min-width: 1100px)";
 
@@ -204,14 +204,70 @@ export function playground(tiles, keep) {
   return { nodes, local, adj: nodes.map((g) => tiles[g].adj.filter((v) => local.has(v)).map((v) => local.get(v))) };
 }
 
-// The codes of a cell: 0 nothing, 1 to 4 the floor (strong to faint), then solid colours.
+// The codes of a cell: 0 nothing, 1 to 4 the floor (strong to faint), then four solid colours
+// (accent, food, ink, white), then the same four in a pale form.
 export const [LIPS, SLAB, SPECK, LIT, ACCENT, SIGNAL, INK, SHINE] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const PALE = 4; // from a solid colour to its pale form
 /** How much of the accent the floor codes 0 to 4 have, 0 to 255. */
 export const STRENGTH = [0, 110, 30, 78, 78];
+
+/**
+ * The food for each season, 9 x 9 cells: strawberry, watermelon, persimmon, apple.
+ * f fruit (signal), l leaf (accent), k ink, s shine.
+ */
+export const FRUITS = {
+  spring: [
+    "...l.l...",
+    "..lllll..",
+    ".fffffff.",
+    ".fsfkfff.",
+    ".fffffkf.",
+    "..fkffff.",
+    "..ffffk..",
+    "...fff...",
+    "....f....",
+  ],
+  summer: [
+    ".........",
+    ".........",
+    "sffffffff",
+    "lfkfffkfl",
+    ".lfffkfl.",
+    "..lfffl..",
+    "...lll...",
+    ".........",
+    ".........",
+  ],
+  autumn: [
+    "....k....",
+    "..lllll..",
+    ".fffffff.",
+    "fsfffffff",
+    "fsfffffff",
+    "fffffffff",
+    ".fffffff.",
+    "..fffff..",
+    ".........",
+  ],
+  winter: [
+    "....l.ll.",
+    "....lll..",
+    ".fff.fff.",
+    "fffffffff",
+    "fsfffffff",
+    "fsfffffff",
+    "fffffffff",
+    ".fffffff.",
+    "..ff.ff..",
+  ],
+};
 const FRUIT_CODE = { ".": 0, f: SIGNAL, l: ACCENT, k: INK, s: SHINE };
 
 /** The part of a slab that has specks: quiet patterns, so that the floor is not flat. */
 const grain = (k) => [0, 0, 8 / 64, 0, 16 / 64][(k * 73 + 41) % 5];
+
+/** True for a tile that a screen shows well enough to play on. half: half the width of the screen. */
+export const inside = ({ mid }, half) => Math.abs(mid[0]) < half - 1 && mid[1] > 4;
 
 /** What lies on the floor. season: null draws food with no fruit. order: -1, or the place of the tile in the snake (0 = head). */
 export function newLook(n, season = "winter") {
@@ -343,6 +399,23 @@ export function marks(f) {
   return out;
 }
 
+const WEATHER_CODE = { a: ACCENT, s: SIGNAL, k: INK, w: SHINE };
+/**
+ * The weather of the season (src/lib/fx.js) at t seconds, as marks: only over bare tiles, so
+ * it is never behind a word and never on the snake or its food.
+ */
+export function weather(view, look, mode, t, n) {
+  const out = [];
+  for (const p of particles(look.season, t, view.cols, view.rows, n, 7))
+    for (const [x, y, key, alpha] of pixelsOf(look.season, mode, p, (a, b) => threshold(a & 7, b & 7))) {
+      if (x < 0 || y < 0 || x >= view.cols || y >= view.rows) continue;
+      const k = view.ids[y * view.cols + x];
+      if (k < 0 || !view.down[k] || look.order[k] >= 0 || look.food[k]) continue;
+      out.push([x + view.left, y, WEATHER_CODE[key] + (alpha < 1 ? PALE : 0), 0]);
+    }
+  return out;
+}
+
 /** Where a point is on the circle around the clearing: -PI..PI, clockwise on the screen. */
 export function around(layout, [x, y]) {
   const [cx, cy, rx, ry] = layout.pond;
@@ -353,12 +426,12 @@ export function around(layout, [x, y]) {
  * The weight of a tile for food that the snake finds by itself: about a third of a circle
  * ahead, clockwise and near the clearing. So the snake travels around the words.
  */
-export function aheadWeight(layout, head, tile, reach) {
+export function aheadWeight(layout, head, tile, half) {
   const turn = (around(layout, tile) - around(layout, head) + 4 * Math.PI) % (2 * Math.PI);
   if (turn < 1.2 || turn > 2.4) return 0;
   const [cx, cy, rx, ry] = layout.pond;
   const far = Math.hypot((tile[0] - cx) / rx, (tile[1] - cy) / ry);
-  return Math.abs(tile[0]) < reach ? 1 / (0.2 + Math.abs(far - 1.15)) : 0;
+  return Math.abs(tile[0]) < half - 5 ? 1 / (0.2 + Math.abs(far - 1.15)) : 0;
 }
 
 /** The face of a snake that stands still: from the neck to the head, eyes on the food. */

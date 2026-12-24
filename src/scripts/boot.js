@@ -93,8 +93,8 @@ if (floor && !matchMedia("(forced-colors: active)").matches)
         m.start(floor, {
           reduced: () => reduced.matches,
           note: document.querySelector("[data-feed-note]"),
-          buttons: document.querySelectorAll("[data-feed]"),
-          places: document.querySelectorAll(".top, .hero"),
+          button: document.querySelector("[data-feed]"),
+          place: document.querySelector(".hero"),
         }),
       )
       .catch(() => {}),

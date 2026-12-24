@@ -3,22 +3,20 @@
 // and src/content/floor.json (the start of the snake).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import sharp from "sharp";
 import * as F from "../src/lib/floor.js";
 import { Snake } from "../src/lib/snake.js";
+import { maskPng } from "./png.mjs";
 
-const uri = async (cols, rows, alpha) => {
-  const px = Buffer.alloc(cols * rows * 4);
-  alpha.forEach((a, i) => (px[i * 4 + 3] = a));
-  const out = await sharp(px, { raw: { width: cols, height: rows, channels: 4 } }).webp({ lossless: true, effort: 6 }).toBuffer();
-  return `url(data:image/webp;base64,${out.toString("base64")})`;
-};
+const uri = (cols, rows, cells) => `url(data:image/png;base64,${maskPng(cols, rows, cells).toString("base64")})`;
 
-// Play from a fixed seed, and take the moment when the head is nearest to the wanted place.
+// Play from a fixed seed, and take the moment when the head is nearest to the wanted place,
+// with the snake, the route and the food on tiles that the narrowest screen has too.
 function startOf(layout, tiles) {
   const down = F.lay(layout, tiles, layout.ends[0]);
-  const reach = layout.narrow / 2 - 5;
-  const ground = F.playground(tiles, (i) => down[i] === 1 && Math.abs(tiles[i].mid[0]) < reach);
+  const groundOf = (half) => F.playground(tiles, (i) => down[i] === 1 && F.inside(tiles[i], half));
+  const half = layout.usual / 2;
+  const ground = groundOf(half);
+  const narrow = groundOf(layout.narrow / 2);
   const mid = (l) => tiles[ground.nodes[l]].mid;
   const snake = new Snake(ground.adj, {
     seed: 3,
@@ -26,19 +24,30 @@ function startOf(layout, tiles) {
     maxLen: layout.start.length,
     growAt: Infinity,
     far: 1,
-    weight: (l, head) => F.aheadWeight(layout, mid(head), mid(l), reach),
+    weight: (l, head) => F.aheadWeight(layout, mid(head), mid(l), half),
   });
+  const shown = (l) => narrow.local.has(ground.nodes[l]);
+  const off = (l, [x, y]) => Math.hypot(mid(l)[0] - x, mid(l)[1] - y);
+  const { at, food } = layout.start;
   let best = null;
-  for (let n = 0; n < 900; n++) {
+  for (let n = 0; n < 3000; n++) {
     snake.step();
-    const [x, y] = mid(snake.head);
-    const far = Math.hypot(x - layout.start.at[0], y - layout.start.at[1]);
-    const route = snake.path().length;
-    if (n > 60 && route >= 5 && route <= 9 && (!best || far < best.far))
-      best = { far, body: snake.body.map((l) => ground.nodes[l]), food: ground.nodes[snake.food], route: snake.path().map((l) => ground.nodes[l]) };
+    const far = off(snake.head, at);
+    if (n < 60 || (best && far >= best.far) || !snake.body.every(shown)) continue;
+    best = { far, body: snake.body.slice() };
   }
-  console.log(`  ${ground.nodes.length} tiles for the snake on the narrowest screen, head ${best.far.toFixed(0)} cells off`);
-  return best;
+  // The food: the free tile nearest to the wanted place, with a route that all screens show.
+  const still = new Snake(ground.adj, { body: best.body, food: 0 });
+  const free = ground.nodes.map((_, l) => l).filter((l) => shown(l) && !still.occ[l]);
+  free.sort((a, b) => off(a, food) - off(b, food));
+  still.food = free.find((l) => {
+    still.food = l;
+    const route = still.path();
+    return route.length >= 4 && route.every(shown);
+  });
+  const [body, route] = [best.body, still.path()].map((list) => list.map((l) => ground.nodes[l]));
+  console.log(`  ${narrow.nodes.length} to ${ground.nodes.length} tiles for the snake, head ${best.far.toFixed(0)} cells off, food after ${route.length}`);
+  return { body, food: route.at(-1), route };
 }
 
 mkdirSync("public/floor", { recursive: true });
@@ -68,11 +77,11 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const part = (from, n, f) => uri(cols, n, all.subarray(from * cols, (from + n) * cols).map(f));
   const only = (code) => (c) => (c === code ? 255 : 0);
   const css = [
-    `.floor-t{mask-image:${await part(0, rows, (c) => F.STRENGTH[c] ?? 0)}}`,
-    `.floor-a{mask-image:${await part(0, rows, only(F.ACCENT))}}`,
-    `.floor-s{mask-image:${await part(0, rows, only(F.SIGNAL))}}`,
-    `.floor-k{mask-image:${await part(0, rows, only(F.INK))}}`,
-    `.floor-w{mask-image:${await part(0, rows, only(F.SHINE))}}`,
+    `.floor-t{mask-image:${part(0, rows, (c) => F.STRENGTH[c] ?? 0)}}`,
+    `.floor-a{mask-image:${part(0, rows, only(F.ACCENT))}}`,
+    `.floor-s{mask-image:${part(0, rows, only(F.SIGNAL))}}`,
+    `.floor-k{mask-image:${part(0, rows, only(F.INK))}}`,
+    `.floor-w{mask-image:${part(0, rows, only(F.SHINE))}}`,
     `.floor{--w:${cols};--h:${rows};--fx:${hx - 4};--fy:${hy - 4}}`,
   ];
   const lips = {};
@@ -80,7 +89,7 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
     const c = codes(end);
     const top = (end - F.LIP) * cols;
     if (end !== layout.ends.at(-1) && codes(layout.ends.at(-1)).subarray(0, top).some((v, i) => v !== c[i])) throw new Error(`the floor above the lip changes at ${end}`);
-    lips[end] = await uri(cols, F.LIP, c.subarray(top).map((v) => F.STRENGTH[v] ?? 0));
+    lips[end] = uri(cols, F.LIP, c.subarray(top).map((v) => F.STRENGTH[v] ?? 0));
   }
   css.push(`.floor{${Object.entries(lips).map(([end, src]) => `--e${end}:${src}`).join(";")}}`);
   let floor = "";

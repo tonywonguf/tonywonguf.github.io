@@ -1,0 +1,41 @@
+// A small PNG writer for pictures with 2 to 4 kinds of pixels (1 or 2 bits for each pixel).
+import { crc32, deflateSync } from "node:zlib";
+
+const chunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const out = Buffer.alloc(body.length + 8);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE(crc32(body), body.length + 4);
+  return out;
+};
+
+/**
+ * A mask: cells has the strength (0 to 255) of each pixel, row by row. The picture is black
+ * with that strength as its alpha. It can have at most 4 different strengths.
+ */
+export function maskPng(cols, rows, cells) {
+  const kinds = [...new Set(cells)].sort((a, b) => a - b);
+  if (kinds.length > 4) throw new Error(`${kinds.length} strengths, and 4 is the limit`);
+  if (cells.length !== cols * rows) throw new Error("the size does not match the pixels");
+  const bits = kinds.length > 2 ? 2 : 1;
+  const wide = Math.ceil((cols * bits) / 8);
+  const plain = Buffer.alloc((wide + 1) * rows); // one byte for the filter, then the pixels
+  cells.forEach((a, i) => {
+    const x = i % cols;
+    const at = ((i - x) / cols) * (wide + 1) + 1 + ((x * bits) >> 3);
+    plain[at] |= kinds.indexOf(a) << (8 - bits - ((x * bits) & 7));
+  });
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(cols, 0);
+  head.writeUInt32BE(rows, 4);
+  head.set([bits, 3, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", head),
+    chunk("PLTE", Buffer.alloc(kinds.length * 3)),
+    chunk("tRNS", Buffer.from(kinds)),
+    chunk("IDAT", deflateSync(plain, { level: 9, memLevel: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}

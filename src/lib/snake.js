@@ -20,15 +20,6 @@ export function rng(seed) {
   };
 }
 
-// The time the field's snake clock plays for one frame. A slow frame plays the real time
-// that passed (so a stall of 1.3 s, for example while the card worlds compile on a slow
-// page, does not lose moves), up to MAX_CATCHUP_MS so a very long stall cannot play a long
-// run of moves at once. The first frame counts as 100 ms.
-export const MAX_CATCHUP_MS = 3000;
-export function frameDelta(gap, first) {
-  return first ? 100 : Math.max(0, Math.min(gap, MAX_CATCHUP_MS));
-}
-
 export class Snake {
   /**
    * @param {number[][]} adj neighbour lists (local indices)
@@ -177,6 +168,12 @@ export class Snake {
     return -1;
   }
 
+  /** The number of moves from the head to each tile over free tiles, or -1. */
+  distances() {
+    this.#bfs(this.head, this.occ);
+    return Array.from(this.dist, (d, i) => (this.mark[i] === this.stamp ? d : -1));
+  }
+
   /** True when the head of body can reach its tail through tiles not in body. */
   reachesTail(body) {
     const occ = new Uint8Array(this.n);
@@ -200,7 +197,7 @@ export class Snake {
 
   /**
    * The planned route: a shortest path over free tiles from the head to the food (next tile
-   * first, food last). Empty when there is no food or no free path. The field lights it.
+   * first, food last). Empty when there is no food or no free path.
    */
   path() {
     if (this.food < 0) return [];
