@@ -62,7 +62,7 @@ describe("format", () => {
     expect(readMark({ v: 1, art })).toEqual({ v: 1, art, name: "", text: "" });
   });
   it("refuses a wrong version, name or text, and fewer than 3 cells", () => {
-    for (const bad of [null, undefined, "x", [], { v: 2, art }, { v: "1", art }, { v: 1 }, { v: 1, art, name: "a.b" }, { v: 1, art, text: "a@b" }, { v: 1, art, text: 5 }, { v: 1, art, text: ["a"] }])
+    for (const bad of [null, undefined, "x", [], { v: 2, art }, { v: "1", art }, { v: 1 }, { v: 1, art, name: "a.b" }, { v: 1, art, text: "a@b" }, { v: 1, art, text: 5 }, { v: 1, art, text: ["a"] }, { v: 1, art, name: 0 }, { v: 1, art, name: false }, { v: 1, art, text: 0 }, { v: 1, art, text: false }])
       expect(readMark(bad)).toBeNull();
     expect(readMark({ v: 1, art: encodeArt(draw(["12"])) })).toBeNull();
     expect(readMark({ v: 1, art: encodeArt(draw(["123"])) })).not.toBeNull();
