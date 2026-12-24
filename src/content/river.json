@@ -1,6 +1,6 @@
 {
   "miltoast": { "line": "Tap the water. It catches the exact nearest 20 of 2,000." },
-  "harness-loop": { "line": "Logs are fixes. The beaver wants proof.", "button": "Send a fix", "before": "24 held-out cases, simulated" },
+  "harness-loop": { "line": "Logs are fixes. The beaver wants proof.", "button": "Send a fix", "before": "24 cases it never saw, simulated" },
   "fixes": [
     { "name": "run the tests first", "effect": 0.6, "noise": 0.6 },
     { "name": "say please", "effect": 0, "noise": 0.5 },

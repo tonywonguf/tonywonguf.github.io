@@ -45,24 +45,34 @@ export function start(root, { reduced = false } = {}) {
     ctx = canvas.getContext("2d");
     img = ctx.createImageData(g.w, g.h);
     px = new Uint32Array(img.data.buffer);
+    // The river itself takes a tap too: the log is on it. The pool has its own button.
+    canvas.addEventListener("click", () => { used = true; go(); });
     box.prepend(canvas);
     draw();
     box.classList.add("moving");
   };
 
+  // The clock of a browser has steps of up to 1 ms, so the time is a mean over 3 ms of searches,
+  // and the page shows the best of the last four means: the others had to share the processor.
+  let ms = 0, runs = 0, means = [], told = 0;
   /** The nearest fish of this moment: a new index, because the fish move. */
-  const search = (x, y, timed) => {
+  const search = (x, y, now) => {
     if (!engine) return plain(v.pool.f, x, y);
     const ix = engine.createIndex(v.pool.f.map((q) => [q.x, q.y]));
+    const t0 = performance.now();
     const hits = ix.nearest(x, y, CATCH);
-    if (timed) {
-      // A browser clock has steps of up to 1 ms, so the same search runs for 3 ms and the time is shared.
-      const t0 = performance.now();
-      let runs = 0, t = 0;
-      do { ix.nearest(x, y, CATCH); runs++; t = performance.now() - t0; } while (t < 3);
-      setText(found, `${FISH.toLocaleString("en-US")} compared in ${(t / runs).toFixed(2)} ms`);
-    }
+    ms += performance.now() - t0;
+    runs++;
+    while (now && ms < 3) { const t1 = performance.now(); ix.nearest(x, y, CATCH); ms += performance.now() - t1; runs++; }
     ix.free();
+    if (ms >= 3) {
+      means = [...means, ms / runs].slice(-4);
+      ms = runs = 0;
+      if (now || t0 - told > 1500) {
+        told = t0;
+        setText(found, `${FISH.toLocaleString("en-US")} compared in ${Math.min(...means).toFixed(2)} ms`);
+      }
+    }
     return hits;
   };
   const dive = (x, y) => {
@@ -94,7 +104,7 @@ export function start(root, { reduced = false } = {}) {
   });
   pool.addEventListener("blur", () => { over = false; });
 
-  const { fixes } = text;
+  const { fixes } = text, before = verdict.firstElementChild;
   const speak = () => {
     const { better, worse, p, pass } = v.dam.result;
     const small = document.createElement("small");
@@ -106,6 +116,7 @@ export function start(root, { reduced = false } = {}) {
   const go = () => {
     if (!send(v.dam, fixes[n % fixes.length])) { pending = true; return; }
     pending = false;
+    verdict.replaceChildren(before.cloneNode(true));
     if (!reduced) return;
     settle(v.dam);
     speak();
@@ -120,8 +131,7 @@ export function start(root, { reduced = false } = {}) {
   for (const ev of ["palette", "season"]) addEventListener(ev, () => { tones(); draw(); });
   loadVectors().then((e) => {
     engine = e;
-    const [x, y] = v.pool.aim ?? [v.L.pool.x1 / 2, v.L.pool.top + 50];
-    search(x, y, true);
+    if (reduced) search(...v.pool.aim, true);
   }).catch(() => {});
   if (reduced) return;
 

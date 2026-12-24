@@ -142,7 +142,7 @@ function heap(L) {
     if (end) { limb(s, x + c, y + q, rad - 0.4, x + c, y + q, rad - 0.4, [T.g5]); put(s, x + c, y + q, T.g2); }
   };
   for (let i = 0; i < 30; i++) {
-    const y = base + 6 + r() * (y0 - base - 4), side = i % 2 ? 1 : -1;
+    const y = base + 6 + r() * (y0 - base - 14), side = i % 2 ? 1 : -1;
     piece(L.dam + side * half(y) * 0.8, y, side * -(0.35 + r() * 0.7), 6 + r() * 5, 0.5, [i % 3 ? T.g3 : T.g4]);
   }
   for (let y = y0 - 1; y >= base; y -= 3.4) {
@@ -251,7 +251,9 @@ function paintPool(g, p) {
   }
   if (p.aim) {
     // The ring goes through the last of the nearest fish, not past it.
-    for (let k = 0; k < RING.length; k++) if (diving(p) || (k + Math.floor(p.t * 9)) % 6 < 4) put(g, p.aim[0] + RING[k][0] * R, p.aim[1] + RING[k][1] * R, T.light);
+    const ring = (r, t) => { for (const [c, s] of RING) put(g, p.aim[0] + c * r, p.aim[1] + s * r, t); };
+    ring(R + 1, T.ink);
+    ring(R, T.light);
   }
   for (const i of p.load) { const q = p.f[i]; rect(g, q.x, q.y, 3, 1, T.mark); put(g, q.x + 2, q.y, T.light); }
   for (const r of p.rings) {
