@@ -1,13 +1,22 @@
 import { defineConfig } from "@playwright/test";
 
+const browserName = process.env.BROWSER || "chromium";
+// The CI machines have no GPU, so Chromium needs these flags for WebGL. WebKit does not start with them.
+const args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
 export default defineConfig({
   testDir: "test/e2e",
   timeout: 45000,
-  workers: 2,
+  // All tests are in one file, and --shard divides a file only when its tests can run in parallel.
+  // One worker keeps the timing tests away from the CPU load of other pages.
+  fullyParallel: true,
+  workers: 1,
   reporter: [["list"]],
   use: {
     baseURL: "http://127.0.0.1:4321",
-    launchOptions: { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+    browserName,
+    screenshot: "only-on-failure",
+    launchOptions: browserName === "chromium" ? { args } : {},
   },
   webServer: {
     command: "npx astro preview --port 4321 --host 127.0.0.1",
