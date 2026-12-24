@@ -7,6 +7,7 @@ export const ROWS = 8;
 export const CELLS = COLS * ROWS;
 export const INKS = 4; // 0 empty, 1 content, 2 accent, 3 signal
 export const NAME_MAX = 12;
+export const TEXT_MAX = 80;
 export const MIN_CELLS = 3;
 
 // Cells that a visitor can paint: "#" yes, "." no. A cell out of the mask stays empty.
@@ -44,12 +45,31 @@ export function cleanName(raw) {
   return [...name].length <= NAME_MAX && NAME.test(name) ? name : null;
 }
 
-/** A checked mark { v, art, name }, or null. */
+const PLAIN = { "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-" };
+const TEXT = /^[\p{L}\p{N} .,!?'"():;&+%*-]*$/u;
+const LINK = /[\p{L}\p{N}]\.\p{L}{2,}|\bwww\b/iu;
+const NUMBER = /(?:\p{N}[ ().-]*){9,}/u;
+
+/** The text as the store keeps it. It can still have a fault. */
+export const tidyText = (raw) =>
+  String(raw).normalize("NFKC").replace(/[\u2018\u2019\u201c\u201d\u2013\u2014]/g, (c) => PLAIN[c]).replace(/ +/g, " ").trim();
+
+/** Why a text is not permitted: "LONG", "SIGN", "LINK" or "NUMBER"; null when it is good. */
+export function textFault(raw) {
+  const text = tidyText(raw);
+  if (!TEXT.test(text)) return "SIGN";
+  if ([...text].length > TEXT_MAX) return "LONG";
+  if (LINK.test(text)) return "LINK";
+  return NUMBER.test(text) ? "NUMBER" : null;
+}
+
+/** A checked mark { v, art, name, text }, or null. */
 export function readMark(m) {
   if (m?.v !== VERSION) return null;
   const cells = decodeArt(m.art);
   const name = cleanName(m.name ?? "");
-  if (!cells || name === null) return null;
+  const text = m.text ?? "";
+  if (!cells || name === null || typeof text !== "string" || textFault(text)) return null;
   if (cells.some((c, i) => c && !canPaint(i)) || cells.filter(Boolean).length < MIN_CELLS) return null;
-  return { v: VERSION, art: m.art, name };
+  return { v: VERSION, art: m.art, name, text: tidyText(text) };
 }

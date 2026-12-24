@@ -12,7 +12,7 @@ The page SHALL let a visitor make and place one mark in less than 20 seconds wit
 - **THEN** the mark is there
 
 ### Requirement: The store keeps no personal data
-The store SHALL keep only the drawing, the name that the visitor typed and the date. It SHALL NOT keep an IP address or a hash that can be computed again after the day.
+The store SHALL keep only the drawing, the name and the text that the visitor typed, and the date. It SHALL NOT keep an IP address or a hash that can be computed again after the day.
 
 #### Scenario: The next day
 - **WHEN** the first request of a new day comes
@@ -28,6 +28,17 @@ The store SHALL accept only the format of version 1, a valid ticket and a limite
 #### Scenario: Hide and show
 - **WHEN** the owner hides a mark and then shows it again
 - **THEN** the mark is the same as before
+
+### Requirement: Words of visitors are checked and stay data
+The store SHALL check a name and a text in the order of the contract, and a later step SHALL NOT show what an earlier step held. The page SHALL draw the words only as text and SHALL label them as words of visitors.
+
+#### Scenario: The model does not answer
+- **WHEN** a mark has a text and the safety model gives an error or no answer in 3 seconds
+- **THEN** the mark is held
+
+#### Scenario: Order to a machine
+- **WHEN** a text tells a reader to ignore its instructions
+- **THEN** the mark is held, and the first HTML of the page does not contain the text
 
 ### Requirement: The page works without the store
 If the store does not answer, the page SHALL show the marks of the last build and SHALL keep the input of the visitor and send it later.

@@ -4,7 +4,7 @@ The end of the page is empty and repeats the links of the first screen. The owne
 
 ## What Changes
 
-- A visitor makes one small pixel mark in the world of the page, with an optional short name. There is no message field.
+- A visitor makes one small pixel mark in the world of the page, with an optional short name and an optional line of 80 characters or less.
 - The mark is there at once, after a reload, and for each other visitor after an automatic check.
 - A store on Cloudflare Pages and D1 keeps the marks. The daily build puts them into the page, so the page is complete when the store does not answer.
 - The owner can hide a mark and show it again with one command. Nothing deletes a mark.
