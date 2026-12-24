@@ -177,4 +177,10 @@ describe("tick", () => {
     expect(b.now).toBe(123);
     expect(tick(b, 0).now).toBe(123);
   });
+  it("with no time, no agent moves", () => {
+    const b = tick(board(), CLAIM);
+    addTask(b, { title: "new" });
+    expect(col(tick(b, 0))).toBe("ready");
+    expect(col(tick(b, 1))).toBe("progress");
+  });
 });

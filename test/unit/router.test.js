@@ -61,8 +61,40 @@ describe("confidence", () => {
     const z = W[0] + W[1] / 2 + (W[2] * 4) / 7 + W[3] / 2 + W[4] / 2 + (W[5] * Math.log(5)) / 4;
     expect(confidence(8, 16, 2, 4)).toBeCloseTo(sigmoid(z), 12);
   });
+  it("gives the full share to a top score below 1", () => {
+    const z = W[0] + W[1] / 17 + (W[2] * 0.5) / 3.5 + W[3] + W[4] + (W[5] * Math.log(2)) / 4;
+    expect(confidence(0.5, 0.5, 1, 1)).toBeCloseTo(sigmoid(z), 12);
+  });
   it("a top score of 0 gives no share, not NaN", () => {
     expect(confidence(0, 0, 1, 1)).toBeCloseTo(sigmoid(W[0] + W[4] + (W[5] * Math.log(2)) / 4), 12);
+  });
+});
+
+describe("the cut of the list", () => {
+  // Each skill has the two words of the prompt with its own weight, among 400 other skills.
+  const index = (weights) =>
+    buildIndex({
+      terms: ["pdf", "merge", "other"],
+      skills: [...weights.map((w, i) => [`s${i}`, [0, w, 1, w, 2, 20 - 2 * w]]), ...Array.from({ length: 400 }, (_, i) => [`x${i}`, [2, 20]])],
+    });
+  const all = (r) => [...r.sure, ...r.possible];
+
+  it("shows 5 skills at most, and equal scores stay in the order of the index", () => {
+    const r = route(index([6, 6, 6, 6, 6, 6, 6]), "merge pdf");
+    expect(all(r).map((h) => h.name)).toEqual(["s0", "s1", "s2", "s3", "s4"]);
+    expect(all(r).map((h) => h.conf)).toEqual([1, 2, 3, 4, 5].map((rank) => confidence(r.score[0], r.score[0], rank, 2)));
+  });
+  it("puts the best score first and stops at a hit that is far below the one before it", () => {
+    const { score } = scores(index([1, 6, 9]), "merge pdf");
+    const hits = all(route(index([1, 6, 9]), "merge pdf"));
+    expect(hits.map((h) => h.name)).toEqual(["s2", "s1"]);
+    // The third skill is over the limit of a possible hit, so only the jump cuts it.
+    expect(confidence(score[0], score[2], 3, 2)).toBeGreaterThan(POSSIBLE);
+  });
+  it("shows no skill below the limit", () => {
+    const r = route(tiny, "pdf");
+    expect(r.score[0]).toBeGreaterThan(0);
+    expect(all(r)).toEqual([]);
   });
 });
 

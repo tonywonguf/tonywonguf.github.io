@@ -1,1 +1,116 @@
-[]
+[
+  {
+    "file": "src/lib/phrases.js",
+    "line": "if (n && !FILLERS.has(n)) return false;",
+    "change": "if (n && !FILLERS.has(n)) return;",
+    "reason": "The caller only looks at true or not true, so undefined is the same as false."
+  },
+  {
+    "file": "src/lib/phrases.js",
+    "line": "n > 1 && to.length === n",
+    "change": "n >= 1 && to.length === n",
+    "reason": "For one word, both branches give the same text."
+  },
+  {
+    "file": "src/lib/phrases.js",
+    "line": "n > 1 && to.length === n",
+    "change": "n > 0 && to.length === n",
+    "reason": "For one word, both branches give the same text."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));",
+    "change": "return 1 / (1 + Math.exp(-Math.max(-31, Math.min(30, z))));",
+    "reason": "The weights keep z between -16 and 8, so the cut at 30 never acts. It is there for safety."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));",
+    "change": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(31, z))));",
+    "reason": "The weights keep z between -16 and 8, so the cut at 30 never acts. It is there for safety."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));",
+    "change": "return 1 / (1 + Math.exp(-Math.max(-29, Math.min(30, z))));",
+    "reason": "The weights keep z between -16 and 8, so the cut at 30 never acts. It is there for safety."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));",
+    "change": "return 1 / (1 + Math.exp(-Math.max(-30, Math.min(29, z))));",
+    "reason": "The weights keep z between -16 and 8, so the cut at 30 never acts. It is there for safety."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] >= 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "reason": "A skill with such a low score has a confidence far below POSSIBLE, so it never shows."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] > 1).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "reason": "A skill with such a low score has a confidence far below POSSIBLE, so it never shows."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] > (-1)).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "reason": "A skill with such a low score has a confidence far below POSSIBLE, so it never shows."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 21);",
+    "reason": "At most 5 hits show, so the exact length of the longer list has no effect."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 20);",
+    "change": "const order = [...score.keys()].filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b).slice(0, 19);",
+    "reason": "At most 5 hits show, so the exact length of the longer list has no effect."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const top = order.length ? score[order[0]] : 0;",
+    "change": "const top = order.length ? score[order[0]] : 1;",
+    "reason": "With no hits, the list is empty and nothing reads top."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "const top = order.length ? score[order[0]] : 0;",
+    "change": "const top = order.length ? score[order[0]] : (-1);",
+    "reason": "With no hits, the list is empty and nothing reads top."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": ".sort((a, b) => b.conf - a.conf);",
+    "change": ".sort((a, b) => undefined);",
+    "reason": "The list is already in this order: a lower score and a lower rank give a lower confidence."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "if (h.conf < POSSIBLE || kept.length >= MAX_HITS) break;",
+    "change": "if (h.conf <= POSSIBLE || kept.length >= MAX_HITS) break;",
+    "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "if (kept.length && h.conf < kept[kept.length - 1].conf * JUMP) break;",
+    "change": "if (kept.length && h.conf <= kept[kept.length - 1].conf * JUMP) break;",
+    "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return { sure: kept.filter((h) => h.conf >= SURE), possible: kept.filter((h) => h.conf < SURE), score, words };",
+    "change": "return { sure: kept.filter((h) => h.conf > SURE), possible: kept.filter((h) => h.conf < SURE), score, words };",
+    "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
+  },
+  {
+    "file": "src/lib/router.js",
+    "line": "return { sure: kept.filter((h) => h.conf >= SURE), possible: kept.filter((h) => h.conf < SURE), score, words };",
+    "change": "return { sure: kept.filter((h) => h.conf >= SURE), possible: kept.filter((h) => h.conf <= SURE), score, words };",
+    "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
+  }
+]

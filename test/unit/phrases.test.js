@@ -21,6 +21,9 @@ describe("parseRules", () => {
   it("splits at the first arrow", () => {
     expect(parseRules("a => b => c")).toEqual([{ from: ["a"], to: "b => c", anchored: false }]);
   });
+  it("needs no space around the arrow", () => {
+    expect(parseRules("foo=>Bar")).toEqual([{ from: ["foo"], to: "Bar", anchored: false }]);
+  });
   it("puts longer phrases first", () => {
     expect(parseRules("a => 1\nb c d => 3\nb c => 2").map((r) => r.to)).toEqual(["3", "2", "1"]);
   });
@@ -79,6 +82,12 @@ describe("applyRules with the built-in rules", () => {
     const { text, parts } = applyRules(line, rules);
     expect(text).toBe(line);
     expect(parts.some((p) => p.fixed)).toBe(false);
+  });
+});
+
+describe("capital letters", () => {
+  it("two heard letters are enough for a capital word", () => {
+    expect(fix("Ab and ab", parseRules("ab => cd"))).toBe("Cd and cd");
   });
 });
 
