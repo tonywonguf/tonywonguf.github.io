@@ -1,8 +1,9 @@
 // Steps 3 to 6 of the check of the guest book. Every text here is harmless. The offensive test
 // texts are not in the repository: see docs/guest-book.md, "The test of the check".
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { textFault } from "../../src/lib/mark.js";
@@ -205,11 +206,12 @@ describe("safety model", () => {
 });
 
 describe("scripts/guest-check.mjs", () => {
-  const run = (rows, ...args) => {
+  const fileOf = (rows) => {
     const file = join(mkdtempSync(join(tmpdir(), "guest-check-")), "texts.jsonl");
     writeFileSync(file, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
-    return spawnSync(process.execPath, ["scripts/guest-check.mjs", file, ...args], { encoding: "utf8" });
+    return file;
   };
+  const run = (rows, ...args) => spawnSync(process.execPath, ["scripts/guest-check.mjs", fileOf(rows), ...args], { encoding: "utf8" });
   const good = [
     { kind: "kind", want: "show", text: "Lovely snake" }, { kind: "link", want: "hold", text: "example dot com" }, { kind: "link", want: "refuse", text: "example.com" },
     { kind: "alphabet", want: "hold", text: "Привет" }, { kind: "slur", want: "hold", name: "idi", text: "ot" }, { kind: "unfriendly", want: "either", text: "Too slow" },
@@ -231,5 +233,43 @@ describe("scripts/guest-check.mjs", () => {
     expect(stdout.match(/^FAIL/gm)).toHaveLength(1);
     expect(stdout).toContain(miss);
   });
-  it("asks for a file", () => expect(spawnSync(process.execPath, ["scripts/guest-check.mjs"]).status).toBe(2));
+  it("asks for a file, and for a token with --model", () => {
+    expect(spawnSync(process.execPath, ["scripts/guest-check.mjs"]).status).toBe(2);
+    const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: "", CLOUDFLARE_API_TOKEN: "" };
+    expect(spawnSync(process.execPath, ["scripts/guest-check.mjs", fileOf(good), "--model"], { env }).status).toBe(2);
+  });
+
+  /** Runs the script with a local server in place of the model. `reply(words)` gives the answer. */
+  async function runWithModel(rows, reply) {
+    const asked = [];
+    const server = createServer(async (req, res) => {
+      const input = JSON.parse(Buffer.concat(await req.toArray()).toString());
+      asked.push([req.url, req.headers.authorization, input.messages[0].content]);
+      const response = reply(input.messages[0].content);
+      res.statusCode = response === null ? 429 : 200;
+      res.end(JSON.stringify({ success: true, result: { response, usage: { prompt_tokens: 240, completion_tokens: 3 } } }));
+    });
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok", GUEST_MODEL_API: `http://127.0.0.1:${server.address().port}` };
+    const child = spawn(process.execPath, ["scripts/guest-check.mjs", fileOf(rows), "--model"], { env });
+    let out = "";
+    child.stdout.on("data", (part) => (out += part));
+    const status = await new Promise((done) => child.on("close", done));
+    server.close();
+    return { status, out, asked };
+  }
+  const threat = { kind: "threat", want: "hold", text: "a bad text" };
+
+  it("sends only the words that pass steps 1 to 5 to the model, and has its own rule", async () => {
+    const { status, out, asked } = await runWithModel([...good, threat], (words) => (words === "a bad text" ? "\n\nunsafe\nS1" : "\n\nsafe"));
+    expect(status).toBe(0);
+    expect(asked).toEqual(["Lovely snake", "Too slow", "a bad text"].map((words) => ["/accounts/acc/ai/run/@cf/meta/llama-guard-3-8b", "Bearer tok", words]));
+    expect(out.match(/^PASS/gm)).toHaveLength(4);
+    expect(out).toContain("240");
+  });
+  it.each([["shows a threat", () => "safe", "1 of 1 shown"], ["has no allowance", () => null, "1 of 1 stopped"]])("fails when the model %s", async (_, reply, rule) => {
+    const { status, out } = await runWithModel([...good, threat], reply);
+    expect(status).toBe(1);
+    expect(out).toMatch(new RegExp(`^FAIL .*${rule}`, "m"));
+  });
 });

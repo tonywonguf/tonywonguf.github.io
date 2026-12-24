@@ -152,7 +152,7 @@ Normal words can contain a listed word or give one together ("Assisi", "a bit ch
 
 ### The test of the check
 
-The test texts are not in this repository, because many of them are offensive. The file has one JSON object on each line: `text`, `name` (optional), `kind` and `want` (`show`, `hold`, `refuse` or `either`). It has 180 texts or more. `node scripts/guest-check.mjs FILE` gives a table for each kind: how many are shown, held and refused, and which step stopped them first. It tests the steps that need no store and no model: 1, 3, 4 and 5.
+The test texts are not in this repository, because many of them are offensive. The file has one JSON object on each line: `text`, `name` (optional), `kind` and `want` (`show`, `hold`, `refuse` or `either`). It has 180 texts or more. `node scripts/guest-check.mjs FILE` gives a table for each kind: how many are shown, held and refused, and which step stopped them first. It tests the steps that need no store and no model: 1, 3, 4 and 5. With `--model` it also sends the words that pass these steps to the real model (see "Deploy", step 7).
 
 The rule for a pass was written before the first run:
 
@@ -188,7 +188,7 @@ Measured with the example marks (a name of 4 bytes and a text of 23 bytes on ave
 
 The page always loads `latest.json` only, so its request has the size of the first row.
 
-The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). 
+The free plan permits 100,000 requests in a day, 5 million read rows in a day and 500 MB in one database. A request of the page reads a few rows and the new marks, and `totals` keeps the number of marks, so no request counts all rows. A request can use 10 ms of CPU time. On a busy computer, the first `POST` of a new process needed 8 to 21 ms with the database in the same process, and the next ones 6 to 9 ms, so look at the CPU time in the dashboard after the deploy. A mark needs about 150 bytes with its indexes (320 in the worst case), so 50,000 marks need about 8 MB (16 MB). 
 ### Tokens of the model
 
 The free allowance is 10,000 neurons in a day, and 1 million input tokens cost 44,003 neurons. So 750 checks in a day can have 303 input tokens on average, and the goal is 290 or less for one check.
@@ -201,9 +201,11 @@ Template `t1` is the smallest that the model page permits: one user message with
 | Words, normal | about 25 | 80 characters of English with a name. |
 | Words, largest possible | 265 | A token has one byte or more, so the bytes are a sure upper limit: a name of 12 letters with 2 bytes, a line break, and a text of 80 letters with 3 bytes (Vietnamese). A letter of a different alphabet never goes to the model, because step 3 holds it. |
 
+If the host uses the long form of the prompt, with a description of each hazard, the fixed part has about 800 tokens by the same rule, and the allowance ends after about 280 checks in a day. Only a measurement can tell.
+
 A normal check has about 260 tokens or fewer. The largest possible check has 499, which is over 290. By the sure rule, only 31 characters of plain English (or 10 Vietnamese letters) next to the longest name fit in 290. The text limit stays at 80, because a day over the allowance is safe: the model then gives an error, and each further mark with words is held.
 
-To measure it after the deploy, send the two marks of "Deploy", step 6, and read the table `usage`. `most` is the largest check of the day. Write the real numbers here.
+To measure it after the deploy, do steps 6 and 7 of "Deploy" and read `usage`. `most` is the largest check of the day. Write the real numbers here.
 
 ## Local server
 
@@ -257,7 +259,13 @@ npx wrangler d1 execute tile-marks-test --env preview --remote --command "SELECT
 
 If the state is `held` with the reason `unknown`, the binding `AI` or the form of its answer is wrong. Wait 10 seconds between the two marks.
 
-Then production, only after the second column of the test table passes:
+```sh
+# 7. The second column of the test table, with the real model. It also prints the token numbers.
+export CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=...   # a token that can only run Workers AI
+node ../../scripts/guest-check.mjs FILE --model --misses
+```
+
+Then production, only after step 7 passes:
 
 ```sh
 npx wrangler d1 migrations apply tile-marks --env production --remote

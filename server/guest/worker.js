@@ -1,7 +1,7 @@
 // The store of the guest book: one Cloudflare Pages Function with a D1 database.
 // docs/guest-book.md is the contract. `env` has DB (D1), AI (the model),
 // TICKET_KEY (secret) and ORIGINS.
-import { decodeArt, readMark } from "../../src/lib/mark.js";
+import { CELLS, MIN_CELLS, decodeArt, readMark } from "../../src/lib/mark.js";
 import { isSolved } from "../../src/lib/pow.js";
 import { checkWords } from "./check.js";
 import { PROOF, judge } from "./guard.js";
@@ -17,6 +17,14 @@ const PAGE = 200;
 const PAGE_MAX = 500;
 const WORDS = readList(words);
 const SHAPES = readShapes(pictures);
+
+// Why: a request has 10 ms of CPU time on the free plan, and the first run of each pattern and
+// loop is slow. The start of the Worker has its own time, so the first run is here.
+const blank = new Uint8Array(CELLS).fill(1, 0, MIN_CELLS);
+checkWords("Ana", "A warm start, so that the first visitor does not wait", WORDS);
+pictureKey(blank);
+hasListedShape(blank, SHAPES);
+isSolved("ticket", 0, BITS);
 
 const answer = (status, body, keep = "no-store") =>
   Response.json(body, { status, headers: { "Cache-Control": keep, "X-Content-Type-Options": "nosniff" } });
