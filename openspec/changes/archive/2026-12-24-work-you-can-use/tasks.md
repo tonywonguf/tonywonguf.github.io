@@ -5,4 +5,4 @@
 - [x] Blind pick against the live page, in both orders (the animals won 6 of 6 judgments)
 - [x] Extend the winner to the projects on the role pages (the three main projects; the other projects keep their cards)
 - [x] Browser tests for touch, mouse and keyboard in Chromium and WebKit
-- [ ] Mutation run, speed gate, merge and a look at the live page
+- [x] Mutation run, speed gate, merge and a look at the live page
