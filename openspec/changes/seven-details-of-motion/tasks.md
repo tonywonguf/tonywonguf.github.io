@@ -1,0 +1,5 @@
+- [ ] Three versions, and a comparison with the live page in both orders
+- [ ] Component tests and a mutation run of 80 percent or more on the logic
+- [ ] Browser tests in Chromium and WebKit: finger, mouse, keyboard, fling, reduced motion, no scripts
+- [ ] The speed gate
+- [ ] `DESIGN.md`: the rules of the motion
