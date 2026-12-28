@@ -5,5 +5,5 @@
 - [x] Correct the faults that the judges named
 - [x] Component tests with a mutation run of 80 percent or more
 - [x] Browser tests for touch, mouse and keyboard in Chromium
-- [ ] The same browser tests in WebKit (CI)
+- [x] The same browser tests in WebKit (CI)
 - [ ] Speed gate, merge and a look at the live page

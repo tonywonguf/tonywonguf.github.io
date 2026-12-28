@@ -218,15 +218,19 @@ for (const s of document.querySelectorAll("[data-still] > *")) {
   if (url !== s.getAttribute(at)) s.setAttribute(at, url);
 }
 
-// The animals of the work section need only a 2D canvas, so they do not wait for the GPU check.
-// Before the first input they load only when a control is on the screen: the first load stays small.
-const wilds = document.querySelector(".wilds");
-const wake = () => import("./animals.js").then((m) => m.start(wilds, { reduced: reduced.matches })).catch(() => {});
-let awake;
-after(() => {
-  near(wilds?.querySelector(".ctl"), () => (awake ??= wake()), "0px");
-  firstInput.then(() => near(wilds, () => (awake ??= wake()), "400px"));
-});
+// The animals and the river need only a 2D canvas, so they do not wait for the GPU check.
+// Before the first input a scene loads only when a control is on the screen: the first load stays small.
+for (const [scene, control, load] of [
+  [document.querySelector(".wilds"), ".ctl", () => import("./animals.js")],
+  [document.querySelector("[data-river]"), "[data-pool]", () => import("./river.js")],
+]) {
+  let awake;
+  const wake = () => (awake ??= load().then((m) => m.start(scene, { reduced: reduced.matches })).catch(() => {}));
+  after(() => {
+    near(scene?.querySelector(control), wake, "0px");
+    firstInput.then(() => near(scene, wake, "400px"));
+  });
+}
 after(() => near(document.querySelector("[data-papers]"), () => {
   // A key that somebody presses while the script still loads works as soon as it is there.
   const host = document.querySelector("[data-papers]");

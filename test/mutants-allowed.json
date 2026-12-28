@@ -124,5 +124,11 @@
     "line": "return { sure: kept.filter((h) => h.conf >= SURE), possible: kept.filter((h) => h.conf < SURE), score, words };",
     "change": "return { sure: kept.filter((h) => h.conf >= SURE), possible: kept.filter((h) => h.conf <= SURE), score, words };",
     "reason": "It differs only when two calculated numbers are exactly equal, and that does not occur."
+  },
+  {
+    "file": "src/lib/river/words.js",
+    "line": "return `1 time in ${(n < 100 ? Math.round(n) : Math.round(n / 10) * 10).toLocaleString(\"en-US\")}`;",
+    "change": "return `1 time in ${(n <= 100 ? Math.round(n) : Math.round(n / 10) * 10).toLocaleString(\"en-US\")}`;",
+    "reason": "At 100 both roundings give 100."
   }
 ]
