@@ -1,0 +1,48 @@
+---
+// About, as a thing to do: grade 600 papers with an otter, by hand or with a script. The HTML
+// holds the first state (picture and words); src/scripts/papers.js makes it move. The facts are
+// all in the text for a screen reader, and for a page with no script.
+import data from "../content/papers.json";
+import { PAPERS, TOTAL } from "../lib/animals/papers.js";
+import "../styles/papers.css";
+
+interface Props { about: string[]; caption: string }
+const { about, caption } = Astro.props;
+const { wide: W, narrow: N } = PAPERS as any;
+const box = (w: number[], n: number[]) =>
+  `--xw:${w[0] - W.w / 2};--yw:${w[1]};--bw:${w[2]};--bh:${w[3]};--xn:${n[0] - N.w / 2};--yn:${n[1]};--bwn:${n[2]};--bhn:${n[3]}`;
+const books = (L: any) => [L.books[0], L.floor - 30, L.books[1], 31];
+const t = data.things;
+---
+<section id="about" class="papers wrap" aria-labelledby="about-h" data-papers>
+  <h2 id="about-h">About</h2>
+  <div class="papers-facts">
+    {about.map((p) => <p>{p}</p>)}
+    <p>{data.more} {t.sign.fact}</p>
+  </div>
+  <div class="wild papers-field" style={`--hw:${W.h};--hn:${N.h}`}>
+    <div class="wild-scene" data-scene>
+      <picture data-still>
+        <source media="(min-width: 76rem)" srcset="/about/papers-wide-winter-dark.png" />
+        <img class="still" src="/about/papers-narrow-winter-dark.png" alt="" width={N.w} height={N.h} loading="lazy" decoding="async" />
+      </picture>
+      <button type="button" class="at thing flag" style={box(W.flag, N.flag)} data-fact="flag"><span>University of&nbsp;Florida</span></button>
+      <p class="at thing count" style={box(W.board, N.board)}><b data-count>0</b>&nbsp;of {TOTAL}</p>
+      <button type="button" class="at thing books" style={box(books(W), books(N))} data-fact="books" aria-label={t.books.label}><span>Rust</span><span>Go</span><span>C</span></button>
+      <button type="button" class="at thing sign" style={box(W.sign, N.sign)} data-fact="sign"><span>Herndon, Virginia</span></button>
+    </div>
+  </div>
+  <div class="papers-do">
+    <div class="ctl">
+      <button type="button" class="key" data-one>{data.one}</button>
+      <button type="button" class="key" data-run hidden>{data.run}</button>
+      <button type="button" class="key" data-again hidden>{data.again}</button>
+    </div>
+    <p class="fact" aria-live="polite" data-line></p>
+  </div>
+  <!-- Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. -->
+  <figure class="koi" data-koi-slot>
+    <div class="koi-stage"></div>
+    <figcaption class="koi-line">{caption.split(",")[0]}.</figcaption>
+  </figure>
+</section>
