@@ -135,6 +135,22 @@ for (const [size, viewport] of SIZES)
         }
       });
 
+    test("a case study cannot scroll away while its panel comes in", async ({ page }) => {
+      await open(page);
+      // WebKit sometimes scrolled the dialog to the button with the focus, which starts below the screen.
+      const tops = await page.evaluate(async () => {
+        const d = document.querySelector("#case-kumodesu"), out = [];
+        document.querySelector('[data-wild="kumodesu"] .wild-name').click();
+        for (let i = 0; i < 5; i++) {
+          d.scrollTo({ top: 400, left: 400, behavior: "instant" });
+          out.push(d.scrollTop, d.scrollLeft);
+          await new Promise(requestAnimationFrame);
+        }
+        return out;
+      });
+      expect(tops).toEqual(Array(10).fill(0));
+    });
+
     test("open and close at once, then the Back button", async ({ page }) => {
       await open(page);
       const name = page.locator('[data-wild="murmel"] .wild-name'), d = page.locator("#case-murmel");

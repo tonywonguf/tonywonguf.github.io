@@ -421,6 +421,10 @@ main + .foot {
 .sheet.case.dive.stage.in::backdrop {
   opacity: 1;
 }
+/* The picture and the panel start outside the screen. With `hidden`, the focus can scroll to them. */
+.sheet.case.dive.stage {
+  overflow: clip;
+}
 .stage .dive-world {
   overflow: visible;
   cursor: zoom-out;
