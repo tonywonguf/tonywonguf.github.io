@@ -4,7 +4,7 @@ import { bark, grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
 import { RIVER, STICKS, bedAt, poolFloor } from "./layout.js";
-import { createPool, drift, plain, point } from "./pool.js";
+import { createPool, drift, perched, plain, point, waved } from "./pool.js";
 import { createDam, levelUp } from "./dam.js";
 
 /** All that never moves: ground, stones, reeds, the branch and the rack of sticks. */
@@ -14,13 +14,14 @@ export function ground(L) {
   const [l0, l1] = L.lip, wide = L.dir > 0;
   const bed = (x) => bedAt(L, x);
   // The top of the ground in each column, and the place where it goes out in a dither.
-  const { pool: { top }, river: [, r1], down, last, fall: [f0, f1] } = L;
+  const { pool: { top, floor }, river: [, r1], down, last, fall: [f0, f1] } = L;
+  const split = floor + 60; // on a phone: the pool is above this row, the dam below it
   const solid = wide
     ? (x, y) => (x < l0 ? y >= poolFloor(L, x) : x < l1 ? y >= top + 2 : x < r1 + 1 && (y >= bed(x) || (x > r1 - 9 && y >= down + 5)))
     : (x, y) => (x >= f1 ? y >= top - 6 + Math.sin(x) * 0.7
-      : y < 250 ? x < f0 && y >= (x < l0 ? poolFloor(L, x) : top + 2)
+      : y < split ? x < f0 && y >= (x < l0 ? poolFloor(L, x) : top + 2)
       : x >= last[1] - 1 ? y >= bed(x) || (x < last[1] + 8 && y >= down + 5) : x < last[0] && y >= down - 6 + Math.sin(x / 3));
-  const gone = wide ? (x, y) => (y - 190) / 18 : (x, y) => (x < f0 && y < 250 ? (y - 197) / 15 : (y - 410) / 24);
+  const gone = wide ? (x, y) => (y - L.bed - 6) / 18 : (x, y) => (x < f0 && y < split ? (y - floor - 7) / 15 : (y - L.bed - 14) / 24);
   // How far each cell of the ground is from the air: the edge is lit, the inside is dark.
   const D = new Uint8Array(L.w * L.h);
   const far = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? 90 : D[y * L.w + x]);
@@ -32,7 +33,7 @@ export function ground(L) {
       if (d && gone(x, y) <= th) put(g, x, y, d < 2 ? T.g5 : d < 4 ? T.g4 : 1 - d / 22 > th ? T.g3 : 1.4 - d / 36 > th ? T.g2 : T.g1);
     }
   for (let i = 0; i < (wide ? 60 : 46); i++) {
-    const x = Math.round(r() * L.w), y = Math.round((wide ? 90 : 100) + r() * (L.h - 110)), w = 2 + r() * 4;
+    const x = Math.round(r() * L.w), y = Math.round(top + 22 + r() * (L.h - top - 32)), w = 2 + r() * 4;
     if (far(x, y) < 7 || far(x, y) > 40 || gone(x, y) > 0.1 || far(x + 9, y) < 7) continue;
     const s = grid(16, 10);
     limb(s, 5, 5, 1.4 + r(), 5 + w, 5, 1.4 + r(), [T.g2, T.g3, T.g4]);
@@ -54,7 +55,7 @@ export function ground(L) {
   cap(b, 2);
   outline(b);
   stamp(g, b, 0, 0);
-  leaves(g, wide ? [[px + 58, py + 4, 9], [px + 38, py + 26, 5]] : [[px + 58, py + 6, 8]], 6);
+  leaves(g, wide ? [[px + 50, py + 5, 7], [px + 36, py + 25, 5]] : [[px + 58, py + 6, 8]], 6);
   // The rack: a pole on two posts. A stick stands above it (better) or hangs below it (worse).
   const [sx, sy, pitch] = L.sticks, x1 = sx + pitch * (STICKS - 1);
   const [a, z] = [Math.min(sx, x1) - 4, Math.max(sx, x1) + 5];
@@ -73,9 +74,9 @@ export function ground(L) {
 }
 
 /** One scene: the two animals, the ground, and where the water is in the picture. */
-export function createRiver(kind, built = 0) {
+export function createRiver(kind, dam) {
   const L = RIVER[kind];
-  const v = { kind, L, bg: ground(L), pool: createPool(L), dam: createDam(L, { built }) };
+  const v = { kind, L, bg: ground(L), pool: createPool(L), dam: createDam(L, dam) };
   const [x, y] = drift(v.pool);
   point(v.pool, x, y, plain(v.pool.f, x, y));
   return v;
@@ -196,7 +197,7 @@ function paintSticks(g, d) {
 
 function paintBird(g, p) {
   const b = p.bird;
-  if (b.mode === "sit") {
+  if (perched(p)) {
     const s = grid(30, 28);
     const bob = Math.floor(p.t * 0.7) % 4 === 3 ? 1 : 0;
     stamp(s, KINGFISHER, 2, 2 + bob);
@@ -205,7 +206,7 @@ function paintBird(g, p) {
     return;
   }
   const s = grid(56, 56), c = 28;
-  if (b.mode === "up") {
+  if (b.mode === "up" || b.mode === "look") {
     // Wings beat hard: it carries a lot.
     const w = Math.sin(p.t * 44) > 0 ? -1 : 1;
     limb(s, c + 1, c - 5, 3.4, c + 14, c - 5 + w * 10, 1.6, [T.deep, T.shade], 0.7);
@@ -235,7 +236,8 @@ function paintBird(g, p) {
   stamp(g, s, b.x - c - ux * 14, b.y - c - uy * 14);
 }
 
-const RING = Array.from({ length: 72 }, (_, i) => [Math.cos((i / 72) * Math.PI * 2), Math.sin((i / 72) * Math.PI * 2)]);
+const HALO = 15; // cells from the nearest fish to the open ring
+const RING = Array.from({ length: 160 }, (_, i) => [Math.cos((i / 160) * Math.PI * 2), Math.sin((i / 160) * Math.PI * 2)]);
 function paintPool(g, p) {
   const { L } = p;
   const lit = new Set(p.hits), R = p.reach * p.grow;
@@ -243,21 +245,30 @@ function paintPool(g, p) {
     const q = p.f[i];
     if (q.held || lit.has(i)) continue;
     const x = Math.round(q.x), y = Math.round(q.y);
-    const [a, b] = q.tone < 0.5 ? [T.g4, T.g3] : q.tone < 0.88 ? [T.g5, T.g4] : [T.paper, T.g5];
+    const [a, b] = waved(p, q) ? [T.light, T.paper] : q.tone < 0.5 ? [T.g4, T.g3] : q.tone < 0.88 ? [T.g5, T.g4] : [T.paper, T.g5];
     put(g, x, y, a);
     put(g, x - q.dir, y, b);
+  }
+  if (p.aim) {
+    // The small ring goes through the last of the nearest fish, not past it. For a catch it opens,
+    // and a line goes from the ring to each fish that the bird gets.
+    const [ax, ay] = p.aim, O = R + HALO * p.halo;
+    const inWater = (x, y) => y > L.pool.top + 1 && y < poolFloor(L, x);
+    const ring = (r, t) => { for (const [c, s] of RING) if (inWater(ax + c * r, ay + s * r)) put(g, ax + c * r, ay + s * r, t); };
+    if (p.lines) for (const i of p.hits) {
+      const q = p.f[i], dx = q.x - ax, dy = q.y - ay, d = Math.hypot(dx, dy) || 1;
+      const x = ax + (dx / d) * O, y = ay + (dy / d) * O;
+      if (inWater(x, y)) line(g, x, y, x + (q.x - x) * p.lines, y + (q.y - y) * p.lines, T.g5);
+    }
+    if (p.halo) limb(g, ax, ay, R + 1, ax, ay, R + 1, [T.ink]);
+    ring(O + 1, T.ink);
+    ring(O, T.light);
   }
   for (const i of p.hits) {
     const q = p.f[i], on = !p.aim || Math.hypot(q.x - p.aim[0], q.y - p.aim[1]) <= R + 0.01;
     rect(g, q.x - (q.dir > 0 ? 1 : 0), q.y, 2, 1, on ? T.mark : T.g5);
   }
-  if (p.aim) {
-    // The ring goes through the last of the nearest fish, not past it.
-    const ring = (r, t) => { for (const [c, s] of RING) put(g, p.aim[0] + c * r, p.aim[1] + s * r, t); };
-    ring(R + 1, T.ink);
-    ring(R, T.light);
-  }
-  for (const i of p.load) { const q = p.f[i]; rect(g, q.x, q.y, 3, 1, T.mark); put(g, q.x + 2, q.y, T.light); }
+  for (const i of p.load) { const q = p.f[i]; rect(g, q.x - 2, q.y - 1, 6, 4, T.ink); rect(g, q.x, q.y, 3, 2, T.mark); put(g, q.x - 1, q.y + (i % 2), T.mark); put(g, q.x + 2, q.y, T.light); }
   for (const r of p.rings) {
     const w = 4 + r.u * 26 * r.n;
     for (const side of [-1, 1]) rect(g, r.x + side * w - 2, L.pool.top - 1, 5 - Math.round(r.u * 3), 1, T.light);

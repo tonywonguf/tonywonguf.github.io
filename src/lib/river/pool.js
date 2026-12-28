@@ -10,7 +10,7 @@ export function createPool(L, n = FISH) {
     const lobe = i % 9 < 5 ? 0 : i % 9 < 8 ? 1 : 2;
     return { lobe, a: r() * TAU, d: Math.sqrt(0.05 + 0.95 * r()), w: 0.75 + r() * 0.5, p: r() * TAU, tone: r(), x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, dir: 1, held: false, drop: false };
   });
-  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch, a: 0 }, aim: null, hits: [], reach: 0, grow: 1, load: [] };
+  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch, a: 0 }, aim: null, hits: [], reach: 0, grow: 1, load: [], lines: 0, halo: 0, wave: null };
   swim(p, 0);
   return p;
 }
@@ -50,17 +50,27 @@ export function point(p, x, y, hits) {
   p.aim = [x, y];
   p.hits = hits.map((h) => h.index);
   p.reach = hits.at(-1)?.distance ?? 0;
+  p.lines = p.halo = 0;
 }
 export const inPool = ({ pool }, x, y) => [Math.max(pool.x0 + 14, Math.min(pool.x1 - 22, x)), Math.max(pool.top + 12, Math.min(pool.floor - 18, y))];
 /** Where the ring is when nobody points at the water. */
 export const drift = ({ L, t }) => inPool(L, L.pool.x1 * (0.45 + 0.26 * Math.sin(t * 0.37)), L.pool.top + 56 + 22 * Math.sin(t * 0.53));
-export const diving = (p) => p.bird.mode === "down" || p.bird.mode === "grab";
+export const diving = (p) => ["look", "down", "grab"].includes(p.bird.mode);
+/** The bird is on its branch: it can also look at the water from there. */
+export const perched = ({ bird: b, L }) => b.mode === "sit" || (b.mode === "look" && b.x === L.perch[0] && b.y === L.perch[1]);
+
+// Before the bird dives: a wave of light passes each fish, then lines go to the nearest ones.
+const WAVE = 0.22, LINES = [0.12, 0.3], LOOK = 0.5;
+export const BAND = 11;
+/** The wave touches this fish now. */
+export const waved = (p, q) => p.wave !== null && Math.abs(Math.hypot(q.x - p.aim[0], q.y - p.aim[1]) - p.wave) < BAND;
 
 export function strike(p, x, y, hits) {
   letGo(p, true);
   point(p, x, y, hits);
   p.grow = 0;
-  Object.assign(p.bird, { mode: "down", u: 0, from: [p.bird.x, p.bird.y], to: [x, y] });
+  p.wave = 0;
+  Object.assign(p.bird, { mode: "look", u: 0, from: [p.bird.x, p.bird.y], to: [x, y] });
 }
 function letGo(p, all) {
   for (const i of all ? p.load.splice(0) : p.load.splice(0, 1)) {
@@ -80,7 +90,7 @@ export function jump(p, x, y, hits) {
   for (const q of p.f) Object.assign(q, { drop: false, held: false });
   swim(p, 0);
   point(p, x, y, hits);
-  p.grow = 1;
+  p.grow = p.lines = p.halo = 1;
 }
 export function stepPool(p, dt) {
   p.t += dt;
@@ -89,7 +99,14 @@ export function stepPool(p, dt) {
   b.u += dt;
   if (diving(p)) p.grow = Math.min(1, p.grow + dt / 0.16);
   else swim(p, dt);
-  if (b.mode === "down") {
+  if (b.mode === "look") {
+    const { x0, x1, floor } = p.L.pool;
+    const far = Math.hypot(Math.max(b.to[0] - x0, x1 - b.to[0]), Math.max(b.to[1] - top, floor - b.to[1]));
+    p.wave = b.u < WAVE ? (b.u / WAVE) * far : null;
+    p.halo = Math.min(1, b.u / 0.1);
+    p.lines = Math.max(0, Math.min(1, (b.u - LINES[0]) / (LINES[1] - LINES[0])));
+    if (b.u >= LOOK) Object.assign(b, { mode: "down", u: 0 });
+  } else if (b.mode === "down") {
     const u = Math.min(1, b.u / 0.3), e = u * u, y0 = b.y;
     // A short hop up from the branch, then straight down to the place.
     b.x = b.from[0] + (b.to[0] - b.from[0]) * (u * 0.55 + e * 0.45);
@@ -118,12 +135,13 @@ export function stepPool(p, dt) {
     letGo(p);
     b.u -= 0.045;
   }
-  // The caught fish hang at the bill, and the last ones come a little later.
-  const [bx, by] = bill(b);
+  // The caught fish hang at the bill as one bunch, and the last ones come a little later.
+  const [bx, by] = bill(p);
   p.load.forEach((i, j) => {
     const q = p.f[i], k = 1 - Math.exp(-dt * (34 - j * 1.1));
-    q.x += (bx - 2 + ((j * 5) % 11) - 5 - q.x) * k;
-    q.y += (by + 2 + Math.floor(j / 3) * 2.2 + (j % 3) - q.y) * k;
+    const a = j * 2.4, r = 2.1 * Math.sqrt(j);
+    q.x += (bx - 2 + Math.cos(a) * r * 1.15 - q.x) * k;
+    q.y += (by + 9 + Math.sin(a) * r - q.y) * k;
   });
   for (const q of p.f) {
     if (!q.drop) continue;
@@ -142,5 +160,5 @@ export function stepPool(p, dt) {
   p.rings = p.rings.filter((r) => r.u < 1);
 }
 /** The point of the bill: it looks to the left on the branch. */
-export const bill = (b) => (b.mode === "sit" ? [b.x - 13, b.y - 9] : [b.x, b.y + 4]);
+export const bill = (p) => (perched(p) ? [p.bird.x - 13, p.bird.y - 9] : [p.bird.x, p.bird.y + 4]);
 export const lively = (p) => p.bird.mode !== "sit" || p.load.length || p.drops.length || p.f.some((q) => q.drop);
