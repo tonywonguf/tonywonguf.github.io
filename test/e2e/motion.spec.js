@@ -1,6 +1,7 @@
 // The place behind the page and how it moves: the layers follow the scenes, water and words stay
 // apart, the lake at the end answers, and a case study and the resume open from their source.
 import { test, expect } from "@playwright/test";
+import { KEEP_CLEAR } from "../../src/lib/motion/air.js";
 import { floorIsLive, watchErrors } from "./helpers.js";
 
 const SIZES = [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 800 }]];
@@ -295,6 +296,21 @@ test.describe("the cursor", () => {
     }
     expect(Math.max(...seen.map((s) => s[0]))).toBeGreaterThan(8);
     expect(Math.max(...seen.map((s) => s[1]))).toBe(0);
+  });
+
+  test("each text of the page is on the list of places that it keeps clear", async ({ page }) => {
+    await page.goto("/");
+    const open = await page.evaluate((keep) => {
+      const texts = document.createTreeWalker(document.getElementById("main"), NodeFilter.SHOW_TEXT);
+      const out = new Set();
+      while (texts.nextNode()) {
+        const e = texts.currentNode.parentElement;
+        if (!texts.currentNode.data.trim() || e.closest(`${keep}, .hero, noscript, script, style`)) continue;
+        if (e.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) && e.getBoundingClientRect().width > 2) out.add(`${e.className || e.localName}: ${e.textContent.trim().slice(0, 40)}`);
+      }
+      return [...out];
+    }, KEEP_CLEAR);
+    expect(open).toEqual([]);
   });
 
   test("the snake at the lake looks at it", async ({ page }) => {

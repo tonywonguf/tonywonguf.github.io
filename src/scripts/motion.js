@@ -3,7 +3,7 @@
 // the rules are in src/lib/motion; the scroll itself moves the layers (src/styles/motion.css).
 import { TONES, grid } from "../lib/animals/pixel.js";
 import { HILL } from "../lib/animals/hill.js";
-import { add, clear, countOf, createAir, drawOne, kindOf, push, stepAir } from "../lib/motion/air.js";
+import { add, clear, countOf, createAir, drawOne, KEEP_CLEAR, kindOf, push, stepAir } from "../lib/motion/air.js";
 import { createEnd, gaze, paintEnd, ring, scare, send, stepEnd } from "../lib/motion/end.js";
 import { cropOf, stepFrom } from "../lib/motion/step.js";
 
@@ -72,7 +72,7 @@ function air(end) {
     if (now - read < 500 && read) return;
     read = now;
     const Y = scrollY;
-    words = [...main.querySelectorAll("h2, h3, p, a, button:not(.pool), input, textarea, .job, li, .glass, .fix, .koi-stage")].map(box).filter(Boolean);
+    words = [...main.querySelectorAll(KEEP_CLEAR)].map(box).filter(Boolean);
     hill = [...main.querySelectorAll(".papers-field")].map(box).filter(Boolean);
     const top = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top + Y : null; };
     const holes = top(".wild-murmel .wild-scene");

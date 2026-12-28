@@ -52,6 +52,8 @@ export function push(air, x, y, vx, vy, reach = 26) {
 }
 /** How many things a move of the cursor throws up: a quick move throws many. far: cells. */
 export const countOf = (far, speed) => Math.min(12, Math.round((far / 7) * (1 + Math.min(1.6, speed / 320))));
+/** The words, the controls and the pond: no thing shows over them. */
+export const KEEP_CLEAR = "h2, h3, p, figcaption, .tag, a, button:not(.pool), input, textarea, .job, li, .glass, .fix, .koi-stage";
 /** Where a thing shows: not over a box [x0, y0, x1, y1]. */
 export const clear = (p, boxes, m = 5) => !boxes.some(([a, b, c, d]) => p.x > a - m && p.x < c + 1 && p.y > b - m && p.y < d + 1);
 
