@@ -4,6 +4,7 @@
 // all in the text for a screen reader, and for a page with no script.
 import data from "../content/papers.json";
 import { PAPERS, TOTAL } from "../lib/animals/papers.js";
+import { FROG } from "../lib/animals/frog.js";
 import "../styles/papers.css";
 
 interface Props { about: string[]; caption: string }
@@ -33,16 +34,22 @@ const t = data.things;
     </div>
   </div>
   <div class="papers-do">
+    <p class="fact" aria-live="polite" data-line>{data.first}</p>
     <div class="ctl">
       <button type="button" class="key" data-one>{data.one}</button>
       <button type="button" class="key" data-run hidden>{data.run}</button>
       <button type="button" class="key" data-again hidden>{data.again}</button>
     </div>
-    <p class="fact" aria-live="polite" data-line></p>
   </div>
   <!-- Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. -->
   <figure class="koi" data-koi-slot>
     <div class="koi-stage"></div>
+    <div class="frog" style={`--fw:${FROG.w};--fh:${FROG.h};--foot:${FROG.foot};--head:${FROG.head};--reach:${FROG.reach}`}>
+      <button type="button" data-frog aria-label={data.frog.label} aria-describedby="frog-say">
+        <span data-still><img src="/about/frog-winter-dark.png" alt="" width={FROG.w} height={FROG.h} loading="lazy" decoding="async" /></span>
+      </button>
+      <p class="yap" id="frog-say">{data.frog.say.map((t, i) => <>{i > 0 && " "}<span>{t}</span></>)}</p>
+    </div>
     <figcaption class="koi-line">{caption.split(",")[0]}.</figcaption>
   </figure>
 </section>
