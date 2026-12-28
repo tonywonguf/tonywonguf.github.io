@@ -12,6 +12,7 @@ const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230}
 const { wide: W, narrow: N } = RIVER;
 const [pw, pn] = [W.pool, N.pool];
 ---
+<noscript><style is:inline>.sends, .pool { display: none !important; }</style></noscript>
 <div class="wilds river-place">
   <article class="wild river" data-river style={`--hw:${W.h};--hn:${N.h}`} aria-label="miltoast and harness-loop">
     <div class="wild-scene">
@@ -21,17 +22,23 @@ const [pw, pn] = [W.pool, N.pool];
       </picture>
       <div class="river-text at" style={at(20, 6, 10, 0)}>
         <h3><a href={urls.miltoast}>miltoast<Icon name="github" /></a></h3>
+        <p class="what">{t.miltoast.what}</p>
         <p>{t.miltoast.line}</p>
         <p class="found" id="found" data-found></p>
       </div>
       <button type="button" class="pool at" data-pool style={`${at(pw.x0, pw.top - 6, pn.x0, pn.top - 6)};--bw:${pw.x1};--bh:${pw.floor - pw.top};--bwn:${pn.x1};--bhn:${pn.floor - pn.top}`} aria-label="Dive into the water. The arrow keys move the ring." aria-describedby="found"></button>
-      <div class="river-text at" style={at(262, 6, 10, 214)}>
+      <div class="river-text at" style={at(262, 6, 10, 226)}>
         <h3><a href={urls["harness-loop"]}>harness-loop<Icon name="github" /></a></h3>
+        <p class="what">{t["harness-loop"].what}</p>
         <p>{t["harness-loop"].line}</p>
-        <button type="button" class="key" data-send>{t["harness-loop"].button}</button>
+        <div class="sends">
+          <button type="button" class="key" data-send="real">{t.send.real}</button>
+          <button type="button" class="key" data-send="lucky">{t.send.lucky}</button>
+        </div>
       </div>
-      <span class="fix at" data-fix aria-hidden="true">{t.fixes[0].name}</span>
-      <p class="verdict at" data-verdict aria-live="polite" style={at(W.sticks[0] - 3, W.sticks[1] - 24, 10, N.sticks[1] - 26)}><small>{t["harness-loop"].before}</small></p>
+      <span class="fix at" data-fix aria-hidden="true">{t.next}</span>
+      <p class="verdict at" data-verdict aria-live="polite" style={at(262, W.sticks[1] - 15, 10, N.sticks[1] - 15)}></p>
+      <p class="cases at" data-cases style={at(W.sticks[0] + 5, W.sticks[1] + 11, N.sticks[0] - 60, N.sticks[1] + 11)}>{t.cases}</p>
       <p class="sr" aria-live="polite" data-say></p>
     </div>
   </article>

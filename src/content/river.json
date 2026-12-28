@@ -1,12 +1,19 @@
 {
-  "miltoast": { "line": "Tap the water. The bird gets the exact nearest 20 of 2,000." },
-  "harness-loop": { "line": "Logs are fixes. The beaver wants proof.", "button": "Send a fix", "before": "24 cases it never saw, simulated" },
-  "fixes": [
-    { "name": "run the tests first", "effect": 0.6, "noise": 0.6 },
-    { "name": "say please", "effect": 0, "noise": 0.5 },
-    { "name": "read the error twice", "effect": 0.5, "noise": 0.6 },
-    { "name": "WRITE IN CAPS", "effect": -0.1, "noise": 0.5 },
-    { "name": "one change at a time", "effect": 0.55, "noise": 0.6 },
-    { "name": "offer a tip", "effect": 0.05, "noise": 0.5 }
-  ]
+  "miltoast": { "what": "Exact vector search in C.", "line": "Tap the water. The bird gets the nearest 20 of 2,000." },
+  "harness-loop": { "what": "Tests new tricks for coding agents.", "line": "Lucky ones go over the dam." },
+  "send": { "real": "Send a real fix", "lucky": "Send a lucky one" },
+  "cases": "24 test cases, simulated",
+  "next": "next fix",
+  "fixes": {
+    "real": [
+      { "name": "run the tests first", "effect": 0.5 },
+      { "name": "read the error twice", "effect": 0.45 },
+      { "name": "one change at a time", "effect": 0.4 }
+    ],
+    "lucky": [
+      { "name": "say please", "effect": 0 },
+      { "name": "WRITE IN CAPS", "effect": 0 },
+      { "name": "offer a tip", "effect": 0 }
+    ]
+  }
 }

@@ -5,6 +5,7 @@ import { TONES, grid } from "../lib/animals/pixel.js";
 import { CATCH, FISH } from "../lib/river/layout.js";
 import { diving, drift, inPool, jump, lively, plain, point, stepPool, strike } from "../lib/river/pool.js";
 import { send, settle, stepDam } from "../lib/river/dam.js";
+import { verdict as inWords } from "../lib/river/words.js";
 import { createRiver, paintRiver } from "../lib/river/paint.js";
 import { loadVectors } from "../lib/vectors.js";
 
@@ -14,11 +15,11 @@ const layout = () => (matchMedia("(min-width: 76rem)").matches ? "wide" : "narro
 export function start(root, { reduced = false } = {}) {
   const $ = (s) => root.querySelector(s);
   const box = $(".wild-scene"), pool = $("[data-pool]"), found = $("[data-found]"), tag = $("[data-fix]"), verdict = $("[data-verdict]"), say = $("[data-say]");
-  let v, g, canvas, ctx, img, px, lut, engine, n = 0, over = false, aim = null, pending = false;
+  let v, g, canvas, ctx, img, px, lut, engine, over = false, aim = null, pending = null, turn = 0;
 
   const shows = [
     { el: pool, wait: 1, run: () => dive(v.L.pool.x1 * 0.4, v.L.pool.top + 62) },
-    { el: tag, wait: 1.6, run: () => go() },
+    { el: $("[data-cases]"), wait: 1.6, run: () => go("real") },
   ];
   const tones = () => {
     const css = getComputedStyle(document.documentElement);
@@ -40,8 +41,10 @@ export function start(root, { reduced = false } = {}) {
   const mount = () => {
     const kind = layout();
     if (v?.kind === kind) return;
-    v = createRiver(kind, v?.dam.built);
-    aim = null;
+    v = createRiver(kind, v?.dam);
+    aim = pending = null;
+    setText(tag, text.next);
+    verdict.replaceChildren();
     g = grid(v.L.w, v.L.h);
     canvas?.remove();
     canvas = document.createElement("canvas");
@@ -51,7 +54,7 @@ export function start(root, { reduced = false } = {}) {
     img = ctx.createImageData(g.w, g.h);
     px = new Uint32Array(img.data.buffer);
     // The river itself takes a tap too: the log is on it. The pool has its own button.
-    canvas.addEventListener("click", () => { shows[1].used = true; go(); });
+    canvas.addEventListener("click", () => { shows[1].used = true; go(["real", "lucky"][turn++ % 2]); });
     box.prepend(canvas);
     draw();
     box.classList.add("moving");
@@ -111,26 +114,24 @@ export function start(root, { reduced = false } = {}) {
   });
   pool.addEventListener("blur", () => { over = false; });
 
-  const { fixes } = text, before = verdict.firstElementChild;
   const speak = () => {
-    const { better, worse, p, pass } = v.dam.result;
-    const small = document.createElement("small");
-    small.textContent = `, ${p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`}, simulated`;
-    const word = document.createElement("b");
-    word.textContent = pass ? "Proof! " : better > worse ? "Luck. " : "No. ";
-    verdict.replaceChildren(word, `${better} better, ${worse} worse`, small);
+    const { word, why } = inWords(v.dam.result);
+    const b = document.createElement("b");
+    b.textContent = word;
+    verdict.replaceChildren(b, ` ${why}`);
   };
-  const go = () => {
-    if (!send(v.dam, fixes[n % fixes.length])) { pending = true; return; }
-    pending = false;
-    verdict.replaceChildren(before.cloneNode(true));
+  const go = (kind) => {
+    if (!send(v.dam, kind)) { pending = kind; return; }
+    pending = null;
+    verdict.replaceChildren();
+    setText(tag, v.dam.result.name);
     if (!reduced) return;
     settle(v.dam);
     speak();
-    setText(tag, fixes[++n % fixes.length].name);
+    setText(tag, text.next);
     draw();
   };
-  $("[data-send]").addEventListener("click", () => { shows[1].used = true; go(); });
+  for (const b of root.querySelectorAll("[data-send]")) b.addEventListener("click", () => { shows[1].used = true; go(b.dataset.send); });
 
   tones();
   mount();
@@ -152,8 +153,8 @@ export function start(root, { reduced = false } = {}) {
     stepPool(p, dt);
     const e = stepDam(v.dam, dt * (pending ? 2.5 : 1));
     if (e === "result") speak();
-    if (e === "next") setText(tag, fixes[++n % fixes.length].name);
-    if (pending && v.dam.mode === "wait") go();
+    if (e === "next") setText(tag, text.next);
+    if (pending && v.dam.mode === "wait") go(pending);
   };
   let raf = 0, last = 0, on = false, odd = false, rest = 0;
   const loop = (now) => {

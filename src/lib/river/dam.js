@@ -1,33 +1,44 @@
 // The beaver and its dam: one log is one proposed fix. The rule of harness-loop (gate.js)
 // decides if the log goes into the dam or over the edge.
 import { Rng, decide, drawTrial, toPairs } from "../gate.js";
+import text from "../../content/river.json" with { type: "json" };
 import { STICKS } from "./layout.js";
 
 export const MOST = 5; // logs above the base; after that a new log takes the place of an old one
-// With this seed the second log looks good (11 better, 4 worse) and is still only luck.
-export function createDam(L, { seed = 163, built = 0 } = {}) {
-  return { L, rng: new Rng(seed), t: 0, built, level: built, mode: "wait", u: 0, marks: [], shown: 0, result: null, log: { x: L.start, y: L.up, a: 0 }, thump: -9, cheer: -9, drops: [] };
+// The chance that a case changes at all, by the fix or by luck.
+const NOISE = 0.6;
+// Each button has its own row of trials. These seeds show the normal case first: the first two real
+// fixes pass (18 better, 0 worse), and the first two lucky ones do not (11 better, 4 worse).
+// All later trials are as they come: a real fix can fail (the third one), and a lucky one can pass
+// (about 1 of 50, here the tenth one).
+export const SEEDS = { real: 1378, lucky: 5190 };
+const rows = () => Object.fromEntries(Object.entries(SEEDS).map(([kind, seed]) => [kind, { rng: new Rng(seed), n: 0 }]));
+/** old: the dam of the other page size. Its logs stay, and its rows of trials go on. */
+export function createDam(L, { built = 0, row = rows() } = {}) {
+  return { L, row, t: 0, built, level: built, mode: "wait", u: 0, marks: [], shown: 0, result: null, log: { x: L.start, y: L.up, a: 0 }, thump: -9, cheer: -9, drops: [] };
 }
 export const levelUp = (d) => d.L.up - d.level * 2.6;
 export const topOf = (d) => d.L.up - 5 - d.level * 3;
 
-/** Draw the held-out cases of one fix and decide it. Nothing moves here. */
-export function trial(d, fix) {
-  const marks = drawTrial(d.rng, fix.effect, STICKS, fix.noise);
+/** Draw the test cases of the next fix of a kind ("real" or "lucky") and decide it. Nothing moves here. */
+export function trial(d, kind) {
+  const row = d.row[kind], fix = text.fixes[kind][row.n++ % text.fixes[kind].length];
+  const marks = drawTrial(row.rng, fix.effect, STICKS, NOISE);
   const r = decide({ heldout: toPairs(marks) });
   const count = (v) => marks.filter((m) => m === v).length;
-  return { marks, better: count(1), worse: count(-1), same: count(0), p: r.pHolm, pass: r.verdict === "promote" };
+  return { name: fix.name, marks, better: count(1), worse: count(-1), p: r.pHolm, pass: r.verdict === "promote" };
 }
-export function send(d, fix) {
+export function send(d, kind) {
   if (d.mode !== "wait" && d.mode !== "come") return false;
-  Object.assign(d, { result: trial(d, fix), marks: [], shown: 0, mode: "float", u: 0 });
-  d.marks = d.result.marks;
+  const result = trial(d, kind);
+  Object.assign(d, { result, marks: result.marks, shown: 0, mode: "float", u: 0, wet: false });
   return true;
 }
 /** The result at once, for a page with reduced motion. */
 export function settle(d) {
   if (d.result.pass) d.built = Math.min(MOST, d.built + 1);
-  Object.assign(d, { shown: STICKS, level: d.built, mode: "wait", u: 0, log: { x: d.L.start, y: levelUp(d), a: 0 } });
+  Object.assign(d, { shown: STICKS, level: d.built, mode: "wait", u: 0 });
+  d.log = { x: d.L.start, y: levelUp(d), a: 0 };
 }
 const spray = (d, x, y, n) => { for (let i = 0; i < n; i++) d.drops.push({ x, y, vx: (((i * 29) % 21) - 10) * 4, vy: -(18 + ((i * 47) % 55)), end: y + 2 }); };
 
