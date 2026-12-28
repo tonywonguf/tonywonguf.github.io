@@ -1,5 +1,6 @@
 // The rules of the motion: how a scene is built, the things in the air, the step into a scene and
 // the trail on the floor. The pictures of the place are in motion-pictures.test.js.
+import { crc32 } from "node:zlib";
 import { describe, it, expect } from "vitest";
 import { T } from "../../src/lib/animals/pixel.js";
 import { LAYOUT } from "../../src/lib/animals/web.js";
@@ -45,6 +46,7 @@ describe("a scene builds itself", () => {
     expect(left[0]).toBeLessThan(id === "kumodesu" ? 0.75 : 0.65);
     left.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(left[i]));
     expect(left.at(-1)).toBe(1);
+    expect(crc32(when).toString(16)).toMatchSnapshot();
   });
   it("the web grows out from the middle, and turns while it grows", () => {
     const L = LAYOUT.wide, when = order("kumodesu", L), [hx, hy] = L.hub;
@@ -120,7 +122,7 @@ describe("the things in the air", () => {
       expect(area).toBeGreaterThan(2);
       return cells.join(" ");
     });
-    expect([...new Set(shapes)]).toMatchSnapshot();
+    expect(shapes).toMatchSnapshot();
   });
   it("a leaf in spring has the colour of the blossoms", () => {
     const seen = new Set();

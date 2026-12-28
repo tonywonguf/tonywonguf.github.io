@@ -275,7 +275,7 @@ main + .foot {
 }
 @media (min-width: 76rem) {
   .from-papers {
-    --o: var(--space-5);
+    --o: var(--space-4);
   }
   .piece {
     --w: var(--ww);

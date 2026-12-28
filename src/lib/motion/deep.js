@@ -33,7 +33,7 @@ export const PIECES = {
   shore: { wide: { h: 182, y: RIVER.wide.h - 146 }, narrow: { h: 122, y: RIVER.narrow.h - 82 } },
   hills: { wide: { h: 120, y: -46 }, narrow: { h: 110, y: -34 } },
   ridge: { wide: { h: 110, y: -24 }, narrow: { h: 90, y: -16 } },
-  deep: { wide: { h: PAPERS.wide.h - 34 + INTO.wide, y: 34 }, narrow: { h: 560, y: 26 } },
+  deep: { wide: { h: PAPERS.wide.h - 34 + INTO.wide, y: 34 }, narrow: { h: 640, y: 26 } },
   cave: { wide: { h: 250, y: -20 }, narrow: { h: 330, y: -20 } },
   teeth: { wide: { h: 70, y: 18 }, narrow: { h: 56, y: 0 } },
   end: { wide: { h: 262, y: 0 }, narrow: { h: 350, y: 0 } },
