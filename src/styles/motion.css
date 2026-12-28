@@ -72,8 +72,18 @@
   overflow: clip;
 }
 .water .grown {
+  position: relative;
   height: 100%;
   overflow: clip;
+}
+/* The edge where the water goes over. */
+.water > .grown::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: calc(4 * var(--c));
+  background: linear-gradient(var(--pw-light) 25%, var(--pw-g5) 25% 50%, var(--pw-g4) 50%);
 }
 .water img {
   display: block;
@@ -335,6 +345,7 @@ main + .foot {
 /* A case study is a step into its scene: the picture of the scene comes near until it fills
    the screen, and the words slide in beside it. motion.js moves the picture. */
 .sheet.case.dive.stage::backdrop {
+  backdrop-filter: none;
   background: var(--surface);
   opacity: 0;
   transition:
@@ -366,6 +377,12 @@ main + .foot {
 
 /* The resume opens out of its button. */
 .sheet.flow {
+  transition: none;
+}
+/* No blur here: with a view transition it stops the drawing of the page in Chromium 1254. */
+.sheet.flow::backdrop {
+  backdrop-filter: none;
+  background: color-mix(in oklab, var(--surface) 86%, transparent);
   transition: none;
 }
 ::view-transition {
@@ -489,4 +506,13 @@ main + .foot {
   .near {
     display: none;
   }
+}
+/* With no script the facts of About stand above the hill, so the ground is one plain layer. */
+html:not(.js) .from-papers {
+  display: none;
+}
+html:not(.js) .papers {
+  background: var(--pw-g1);
+  box-shadow: 0 0 0 100vmax var(--pw-g1);
+  clip-path: inset(0 -100vmax);
 }

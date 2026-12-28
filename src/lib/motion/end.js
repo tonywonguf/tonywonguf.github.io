@@ -10,12 +10,12 @@ import { threshold } from "../dither.js";
 // lake: the row of the water. bank: [left, right] of the ground. at: the place of each one.
 export const END = {
   wide: {
-    w: 660, h: 262, off: 100, lake: 186, bank: [150, 420], ground: 172, plain: 18, box: 292, fall: [440, 458],
-    at: { saola: 178, one: 254, two: 324, otter: 366, beaver: 404, spider: [226, 74] },
+    w: 660, h: 262, off: 100, lake: 186, bank: [138, 410], ground: 172, plain: 18, box: 282, fall: [424, 442],
+    at: { saola: 168, one: 244, two: 314, otter: 356, beaver: 394, spider: [218, 74] },
   },
   narrow: {
     w: 420, h: 350, off: 102, lake: 262, bank: [2, 214], ground: 250, plain: 40, box: 100, fall: [186, 204],
-    at: { saola: 18, one: 72, two: 124, otter: 160, beaver: null, spider: [166, 142] },
+    at: { saola: 18, one: 72, two: 124, otter: 160, beaver: null, spider: [172, 142] },
   },
 };
 const COME = ["saola", "one", "box", "two", "otter", "beaver", "bird", "spider"];
@@ -199,8 +199,9 @@ function spider(g, s) {
   const { L } = s, u = s.up.spider;
   if (u <= 0) return;
   const [sx, sy] = L.at.spider, x = sx + L.off, e = 1 - (1 - u) ** 3;
-  const y = Math.round(-20 + (sy + 20) * e + Math.sin(s.t * 1.3) * 2);
-  line(g, x, 0, x, y - 9, T.g5);
+  const from = L.w > 500 ? -20 : 96; // on a phone it starts behind the keys, not behind the words
+  const y = Math.round(from + (sy - from) * e + Math.sin(s.t * 1.3) * 2);
+  if (y > 28) line(g, x, 18, x, y - 9, T.g5);
   S.a.fill(0);
   const c = 50, k = Math.floor(s.t * 2) % 2;
   for (const side of [-1, 1])

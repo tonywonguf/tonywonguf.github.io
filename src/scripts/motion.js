@@ -76,7 +76,7 @@ function air(end) {
     places = [["canopy", top("#work")], ["earth", hill && hill + HILL[kind()].top(0) * px], ["wood", top(".wild-saola")], ["river", top("[data-river]")], ["hill", top("#about")], ["end", top("#contact")]].filter((p) => p[1]);
   }
   const placeAt = (y) => places.findLast((p) => p[1] <= y)?.[0];
-  const things = (y) => { const p = placeAt(y); return p && kindOf(p, root.dataset.season); };
+  const things = (y) => { const p = placeAt(y); return p && kindOf(p, root.dataset.season, Math.random()); };
 
   function frame(now) {
     const dt = Math.min(0.06, (now - last) / 1000);
@@ -111,12 +111,12 @@ function air(end) {
     const go = (v, m) => Math.max(-m, Math.min(m, v * 0.32));
     push(a, x, y, go(vx, 90), go(vy, 70));
     end?.look(e);
-    if (gone < 9) return;
+    if (gone < 6) return;
     gone = 0;
     const k = things(e.clientY + scrollY);
     if (!k) return;
     const up = k === "crumb" || k === "drop" ? -52 : 0;
-    add(a, k, x + (Math.random() - 0.5) * 8, y + (Math.random() - 0.5) * 8, go(vx, 60) + (Math.random() - 0.5) * 26, go(vy, 50) + up - Math.random() * 14);
+    for (let i = 0; i < 3; i++) add(a, k, x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 12, go(vx, 60) + (Math.random() - 0.5) * 34, go(vy, 50) + up - Math.random() * 18);
     wake();
   }, { passive: true });
   addEventListener("pointerdown", (e) => {
@@ -308,7 +308,7 @@ function resume() {
     run = t;
     t.finished.finally(() => { to.style.viewTransitionName = ""; if (run === t) run = null; });
   };
-  sheet.showModal = () => flow(btn, sheet, show);
+  sheet.showModal = () => { btn.focus({ preventScroll: true }); flow(btn, sheet, show); };
   const close = () => { if (sheet.open) flow(sheet, btn, () => sheet.close()); };
   x.removeAttribute("commandfor");
   x.removeAttribute("command");

@@ -74,7 +74,7 @@ export function root(g, x, y, len, seed, thick = 2) {
 function trunks(g, list, { tone, lit, density = 1, fade = 60, foot = 0 }) {
   for (const [x, w, lean] of list)
     for (let y = 0; y < g.h; y++) {
-      const X = Math.round(x + (lean * y) / g.h + Math.sin(y / 23 + x) * 1.6), W = w + Math.round(Math.max(0, y - g.h + 30) / 5);
+      const X = Math.round(x + (lean * y) / g.h + Math.sin(y / 23 + x) * 1.6), W = Math.round(w) + Math.round(Math.max(0, y - g.h + 30) / 5);
       const d = density * Math.min(1, y / fade) * (foot ? Math.min(1, (g.h - y) / foot) : 1);
       dither(g, X - W, y, W * 2, 1, tone, () => d);
       dither(g, X - W, y, Math.max(2, W >> 2), 1, lit, () => d * 0.9);
@@ -98,9 +98,9 @@ function hills(g, base, high, seed, tone, lit, trees) {
 }
 
 const PAINT = {
-  far(g, wide) { trunks(g, row(wide ? 11 : 8, g.w, 41, wide ? 15 : 12), { tone: T.g1, lit: T.g2, density: 0.8, foot: 1 }); },
+  far(g, wide) { trunks(g, row(wide ? 11 : 8, g.w, 41, wide ? 15 : 12), { tone: T.g1, lit: T.g1, density: 0.5, foot: 1 }); },
   mid(g, wide) {
-    trunks(g, row(wide ? 6 : 5, g.w, 63, wide ? 9 : 7), { tone: T.g2, lit: T.g3, fade: 90, density: 0.72 });
+    trunks(g, row(wide ? 6 : 5, g.w, 63, wide ? 9 : 7), { tone: T.g1, lit: T.g2, fade: 70 });
   },
   canopy(g, wide, X) {
     const r = rng(8);
