@@ -4,7 +4,7 @@ The work section now shows three tools that a visitor can use. The About section
 
 ## What Changes
 
-- The main page shows at most 25 words in the About section before the visitor does something.
+- The main page shows one or two plain sentences, at most 25 words, in the About section before the visitor does something. The judges missed them in the first version. Signs, keys, the bubble of the frog and the line of the pond do not count.
 - One action shows the facts of the old paragraph as a thing that happens in the pixel world.
 - The koi pond stays and keeps its function.
 - The role pages keep their paragraph.

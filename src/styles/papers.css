@@ -1,7 +1,9 @@
 /* About as 600 papers on a hill. The cells, the keys and the .at places come from animals.css. */
 .papers {
+  --c: 2px;
   position: relative;
-  padding-block: var(--space-5) var(--space-6);
+  isolation: isolate;
+  padding-top: var(--space-4);
 }
 .papers [hidden] {
   display: none;
@@ -28,6 +30,24 @@
 }
 html:not(.js) .papers-do {
   display: none;
+}
+/* The ground goes on below the picture, so the hill, the words and the pond stand on one piece
+   of land. Its last cells are a dither. */
+:is(.papers-do, .papers .koi)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: 50%;
+  width: min(100cqw, 204 * var(--c));
+  transform: translateX(-50%);
+  background: var(--pw-g1);
+}
+.papers .koi::before {
+  --k: calc(2 * var(--c));
+  background:
+    repeating-conic-gradient(var(--pw-g1) 0 25%, transparent 0 50%) 0 100% / var(--k) var(--k) repeat-x,
+    linear-gradient(var(--pw-g1), var(--pw-g1)) 0 0 / 100% calc(100% - var(--k)) no-repeat;
 }
 
 /* The words on the flag, the board, the books and the sign. */
@@ -95,8 +115,9 @@ button.thing:active span {
   letter-spacing: -0.03em;
 }
 
-.papers-do .ctl {
-  margin-top: var(--space-1);
+.papers-do {
+  position: relative;
+  padding-top: var(--space-1);
 }
 .papers-do .key {
   flex: 1;
@@ -118,23 +139,122 @@ button.thing:active span {
     transform: translateY(10px);
   }
 }
+/* The first words and each answer stand on the keys. The box has the height of the longest one. */
 .fact {
-  min-height: 4.2em;
-  margin-top: var(--space-2);
+  display: flex;
+  align-items: flex-end;
+  min-height: 5.6em;
   line-height: 1.4;
   text-wrap: pretty;
 }
 .koi-line {
-  color: var(--muted);
+  color: var(--content);
   font-size: var(--step--1);
   text-align: center;
 }
 .papers .koi {
+  position: relative;
   gap: var(--space-1);
+  padding-block: 6.25rem var(--space-4);
+}
+.papers .koi > :is(.koi-stage, .frog) {
+  grid-area: 1 / 1;
 }
 
+/* The big frog on the stones, and its bubble. --fx and --fy: its feet, as a share of the pond. */
+.frog {
+  --fx: 15%;
+  --fy: 21%;
+  position: relative;
+  pointer-events: none;
+}
+.frog button {
+  --high: calc((var(--head) + 9) * var(--c));
+  position: absolute;
+  left: round(calc(var(--fx) - var(--reach) * var(--c)), 1px);
+  top: round(calc(var(--fy) - var(--high)), 1px);
+  width: calc(2 * var(--reach) * var(--c));
+  height: var(--high);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.frog :is(img, canvas) {
+  position: absolute;
+  left: calc((var(--reach) - var(--fw) / 2) * var(--c));
+  bottom: calc(-1 * var(--foot) * var(--c));
+  width: calc(var(--fw) * var(--c));
+  height: calc(var(--fh) * var(--c));
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+/* Paper with stepped corners and a tail that points at the frog. */
+.yap {
+  position: absolute;
+  left: calc(var(--fx) + 27 * var(--c));
+  bottom: calc(100% - var(--fy) + 18 * var(--c));
+  width: max-content;
+  padding: var(--space-1) 0.75rem;
+  background: var(--pw-paper);
+  color: var(--pw-ink);
+  font-size: var(--step-0);
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow:
+    0 calc(-2 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-paper),
+    0 calc(2 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-paper),
+    0 calc(-3 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-ink),
+    0 calc(3 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-ink),
+    0 calc(-1 * var(--c)) 0 0 var(--pw-ink),
+    0 var(--c) 0 0 var(--pw-ink),
+    var(--c) 0 0 0 var(--pw-ink),
+    calc(-1 * var(--c)) 0 0 0 var(--pw-ink);
+}
+.yap span {
+  display: block;
+}
+.yap::before,
+.yap::after {
+  content: "";
+  position: absolute;
+  right: 100%;
+  bottom: calc(5 * var(--c));
+  width: calc(5 * var(--c));
+  height: calc(6 * var(--c));
+  background: var(--pw-ink);
+  clip-path: polygon(100% 0, 100% 100%, 60% 100%, 60% 83%, 20% 83%, 20% 67%, 0 67%, 0 33%, 20% 33%, 20% 17%, 60% 17%, 60% 0);
+}
+.yap::after {
+  bottom: calc(6 * var(--c));
+  width: calc(4 * var(--c));
+  height: calc(4 * var(--c));
+  background: var(--pw-paper);
+}
+.said .yap {
+  animation: yap 170ms var(--ease-out);
+}
+@keyframes yap {
+  from {
+    transform: translateY(6px) scale(0.94);
+  }
+}
+
+/* The first words need one more line here. */
+@media (max-width: 24rem) {
+  .papers {
+    --text: 24.043rem;
+  }
+  .fact {
+    min-height: 7em;
+  }
+}
 /* On the smallest phones the whole picture is a little smaller, so each word stays in view. */
 @media (max-width: 22rem) {
+  .papers,
   .papers-field {
     --c: 1.5px;
   }
@@ -151,6 +271,9 @@ button.thing:active span {
   }
 }
 @media (min-width: 37.5rem) {
+  .papers {
+    --c: 3px;
+  }
   .thing {
     font-size: var(--step-1);
   }
@@ -159,8 +282,12 @@ button.thing:active span {
   }
 }
 @media (max-width: 75.99rem) {
+  /* A phone does not lay out this section before it comes near the view: that is a third of the
+     layout work at the start. The size is the real one, so nothing below it moves: the picture,
+     the texts with their spaces, the heading and the pond. A browser test compares the two. */
   .papers {
-    padding-block: var(--space-4) var(--space-5);
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(203 * var(--c) + var(--text, 22.555rem) + 1.1 * var(--step-3) + min(100vw - 2 * var(--gutter), 34rem) * 25 / 34);
   }
   .papers-do,
   .papers .koi {
@@ -169,8 +296,9 @@ button.thing:active span {
   }
 }
 @media (min-width: 76rem) {
-  /* One picture: the hill, the otter in the middle, the hand at the left, the pond at the right. */
-  .papers h2 {
+  /* One picture: the words and the keys at the left on the ground line, the otter in the middle,
+     the pond at the right. The section fits in a window of 1280 by 800. */
+  .js .papers h2 {
     position: absolute;
     z-index: 1;
   }
@@ -188,28 +316,48 @@ button.thing:active span {
   .count b {
     font-size: 3rem;
   }
-  .papers-do {
-    position: absolute;
-    left: var(--gutter);
-    top: calc(var(--space-5) + 158 * 3px);
-    width: 18.5rem;
+  :is(.papers-do, .papers .koi)::before {
+    content: none;
   }
-  .papers-do .ctl {
-    margin-top: 0;
+  .papers-do,
+  .papers .koi {
+    position: absolute;
+    padding: 0;
+  }
+  .papers-do {
+    left: var(--gutter);
+    bottom: calc(62 * var(--c));
+    width: 20rem;
   }
   .papers-do .key {
-    min-height: 4rem;
+    min-height: 3.25rem;
     padding-inline: 0.8rem;
   }
   .papers .koi {
-    position: absolute;
     right: var(--gutter);
-    top: calc(var(--space-5) + 143 * 3px);
-    width: 27rem;
+    bottom: calc(13 * var(--c));
+    width: 24rem;
+  }
+  /* The frog sits on the near stones and talks into the free ground at the left. */
+  .frog {
+    --fx: 12%;
+    --fy: 91%;
+  }
+  .yap {
+    left: auto;
+    right: calc(100% - var(--fx) + 27 * var(--c));
+    bottom: calc(100% - var(--fy) + 5 * var(--c));
+  }
+  .yap::before,
+  .yap::after {
+    right: auto;
+    left: 100%;
+    scale: -1 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .js .key.new {
+  .js .key.new,
+  .said .yap {
     animation: none;
   }
 }
