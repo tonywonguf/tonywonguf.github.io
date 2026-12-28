@@ -13,6 +13,14 @@
   position: absolute;
   inset: 0 0 auto;
 }
+/* The quiet words lie on trunks, earth and water here, so they are a step stronger than on the
+   plain page: 4.5 to 1 or more on each ground, in each of the eight palettes. */
+body {
+  --soft: color-mix(in oklab, var(--content) 40%, var(--muted));
+}
+:is(.wilds, .end, .foot) {
+  --muted: var(--soft);
+}
 /* Around a full section: the pieces can go from its top to its end. */
 .place {
   position: relative;

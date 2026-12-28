@@ -11,11 +11,11 @@ import { threshold } from "../dither.js";
 export const END = {
   wide: {
     w: 660, h: 262, off: 100, words: 186, lake: 186, bank: [138, 410], ground: 172, plain: 18, box: 282, fall: [424, 442],
-    at: { saola: 168, one: 244, two: 314, otter: 356, beaver: 394, spider: [218, 74] },
+    at: { saola: 168, one: 244, two: 318, otter: 358, beaver: 396, spider: [218, 74] },
   },
   narrow: {
     w: 420, h: 350, off: 102, words: 0, lake: 262, bank: [2, 214], ground: 250, plain: 40, box: 100, fall: [186, 204],
-    at: { saola: 18, one: 70, two: 130, otter: 162, beaver: null, spider: [172, 142] },
+    at: { saola: 18, one: 70, two: 130, otter: 164, beaver: null, spider: [172, 142] },
   },
 };
 const COME = ["saola", "one", "box", "snake", "two", "otter", "beaver", "bird", "spider"];
@@ -148,11 +148,12 @@ function marmot(s, k, flip) {
     arm(1, up ? 11 : 4, up ? 9 - (Math.floor(s.t * 8) % 2) * 3 : 19);
   };
 }
+const LIFT = 7; // the snake lies below the box
 function mailbox(s) {
-  return (g, x, y) => {
-    const open = s.mail > 0.5;
-    rect(g, x - 2, y - 22, 4, 23, T.g3);
-    rect(g, x - 2, y - 22, 1, 23, T.g5);
+  return (g, x, foot) => {
+    const open = s.mail > 0.5, y = foot - LIFT;
+    rect(g, x - 2, y - 22, 4, 23 + LIFT, T.g3);
+    rect(g, x - 2, y - 22, 1, 23 + LIFT, T.g5);
     for (let i = 0; i < 26; i++) {
       const c = i < 2 || i > 23 ? 3 : i < 4 || i > 21 ? 1 : 0;
       rect(g, x - 13 + i, y - 38 + c, 1, 16 - c, i < 9 ? T.g5 : T.g4);
@@ -169,46 +170,45 @@ function mailbox(s) {
     else { rect(g, x + 7, y - 31, 14, 2, T.mark); rect(g, x + 16, y - 35, 5, 6, T.mark); }
   };
 }
-const HEAD = [19, -15]; // the head of the snake, from the foot of the post
-/** The snake looks at a point: s.eye is the way to it, 0 to 1 in each direction. */
+const HEAD = [7, -17]; // the head of the snake, from the foot of the post
+/** The snake looks at a point: s.eye is the way to it, -1 to 1 in each direction. */
 export function gaze(s, x, y) {
   const dx = x - (s.L.box + s.L.off + HEAD[0]), dy = y - (s.L.ground + HEAD[1]), d = Math.max(14, Math.hypot(dx, dy));
   s.eye = [dx / d, dy / d];
 }
-/** The snake of the first screen: around the post, solid at the head and thin at the tail. */
+/** The snake of the first screen, around the post: solid at the head and thin at the tail. */
 function snake(s, front) {
   return (g, x, y) => {
-    const N = 150, turns = 2.5, [ex, ey] = s.eye;
-    const breath = Math.sin(s.t * 1.8) * 0.6;
-    const hx = x + HEAD[0] + ex * 2, hy = y + HEAD[1] + ey * 1.5 + breath;
+    const [ex, ey] = s.eye, hx = x + HEAD[0] + ex * 2, hy = y + HEAD[1] + ey * 1.5 + Math.sin(s.t * 1.8) * 0.6;
+    // The tail lies on the ground, the body goes around the post, and the neck goes up to the head.
     const at = (u) => {
-      // The tail lies on the ground, the body goes around the post, the neck goes to the head.
-      if (u < 0.22) return [x - 25 + (u / 0.22) * 14, y - 1.5 - Math.sin((u / 0.22) * 7 + s.t * 1.2) * 0.8, 1];
-      const v = (u - 0.22) / 0.63, a = Math.PI + v * turns * Math.PI * 2;
-      const c = [x + Math.cos(a) * 11, y - 2 - v * 14 + Math.sin(a) * 2.6, Math.sin(a)];
-      if (u < 0.85) return c;
-      const n = (u - 0.85) / 0.15, e = n * n * (3 - 2 * n);
-      return [x + 11 + (hx - x - 11) * n, y - 16 + (hy - y + 16) * e, 1];
+      if (u < 0.2) return [x - 29 + u * 80, y - 1 - Math.sin(u * 32 + s.t * 1.2) * 0.8 - u * 6, 1];
+      const v = Math.min(1, (u - 0.2) / 0.62), a = Math.PI - v * Math.PI * 4, n = Math.max(0, (u - 0.82) / 0.18);
+      return [x + Math.cos(a) * 13 * (1 - n) + (hx - x) * n, y - 3 - v * 10 + Math.sin(a) * 2.4 + (hy - y + 13) * n, n > 0 ? 1 : Math.sin(a)];
     };
+    const N = 170;
     for (let i = 0; i <= N; i++) {
-      const u = i / N, [px, py, near] = at(u), r = 1 + Math.min(1, u * 3.4) * 2.1;
-      if (near >= 0 !== front) continue;
+      const u = i / N, [px, py, near] = at(u), r = 0.8 + Math.min(1, u * 3.6) * 2.3;
+      if (near >= -0.05 !== front) continue;
+      // A dark line under each turn keeps the turns apart.
+      for (let dx = -r; dx <= r; dx++) put(g, px + dx, py + r + 1, T.ink);
       for (let dy = -4; dy <= 4; dy++)
         for (let dx = -4; dx <= 4; dx++) {
           if (dx * dx + dy * dy > r * r) continue;
           const X = Math.round(px + dx), Y = Math.round(py + dy);
-          put(g, X, Y, front && threshold(X, Y) < 0.35 + u * 0.9 ? (dy > r * 0.45 ? T.shade : T.body) : T.shade);
+          put(g, X, Y, front && dy < r * 0.5 && threshold(X, Y) < 0.3 + u ? T.body : T.shade);
         }
     }
     if (!front) return;
-    limb(g, hx - 2, hy, 5.4, hx + 2, hy, 5.8, [T.shade, T.body, T.body], 0.3);
+    limb(g, hx - 2.5, hy, 6.4, hx + 2.5, hy, 6.4, [T.ink]);
+    limb(g, hx - 2.5, hy, 5.4, hx + 2.5, hy, 5.4, [T.shade, T.body, T.body], 0.3);
     const lick = s.t % 3.4;
     if (lick < 0.5) {
       const n = Math.round(5 * Math.sin((lick / 0.5) * Math.PI));
-      for (let k = 0; k < n; k++) rect(g, hx + ex * (6 + k), hy + 2 + ey * (6 + k), 1, 1, T.mark);
+      for (let k = 0; k < n; k++) rect(g, hx + ex * (6 + k), hy + 3 + Math.max(0, ey) * (4 + k), 1, 1, T.mark);
     }
     for (const side of [-1, 1]) {
-      const X = Math.round(hx + side * 3) - 1 + (side > 0 ? 0 : -1), Y = Math.round(hy) - 3;
+      const X = Math.round(hx + side * 3.5 - 2), Y = Math.round(hy) - 3;
       if (s.blink < 0) { rect(g, X, Y + 2, 4, 1, T.ink); continue; }
       rect(g, X, Y, 4, 4, T.light);
       rect(g, X + 1 + Math.round(ex), Y + 1 + Math.round(ey), 2, 2, T.ink);
@@ -216,7 +216,7 @@ function snake(s, front) {
   };
 }
 function bird(g, s) {
-  const { L } = s, age = s.t - s.sent, x0 = L.box + L.off + 2, y0 = L.ground - 38;
+  const { L } = s, age = s.t - s.sent, x0 = L.box + L.off + 2, y0 = L.ground - 38 - LIFT;
   if (s.up.bird <= 0) return;
   const u = s.up.bird, fly = age < 3.2 || u < 1;
   if (!fly) {
