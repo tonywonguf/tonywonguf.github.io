@@ -44,6 +44,8 @@ const isMain = variant.id === "main";
 const SCENES = ["kumodesu", "murmel", "saola"];
 const scenes = items.filter((w: any) => SCENES.includes(w.id));
 const cards = items.filter((w: any) => !SCENES.includes(w.id));
+// One place goes down behind the scenes. A page with cards has no such place: a card stands on the plain page.
+const onePlace = scenes.length > 0 && cards.length === 0;
 const email = encodeEmail(site.email.user, site.email.domain);
 const resumeUrl = `/resume/${resume.file}`;
 
@@ -151,10 +153,10 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </div>
     </section>
 
-    {scenes.length > 0 && <Deep show={[["far", "far"], ["mid", "mid"], ["canopy", "close"]]} tiles />}
+    {onePlace && <Deep show={[["far", "far"], ["mid", "mid"], ["canopy", "close"]]} tiles />}
     <section id="work" class="work wrap" aria-labelledby="work-h">
       <h2 id="work-h">Selected work</h2>
-      {scenes.length > 0 && <Animals items={scenes} />}
+      {scenes.length > 0 && <Animals items={scenes} deep={onePlace} />}
       {cards.length > 0 && (
         <ul class="cards" role="list">
           {cards.map((w: any, i: number) => (
@@ -234,7 +236,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </figure>
     </section>)}
 
-    <End email={email} />
+    <End email={email} earth={isMain} />
   </main>
 
   <footer class="foot wrap">

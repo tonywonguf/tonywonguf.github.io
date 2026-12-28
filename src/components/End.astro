@@ -7,13 +7,14 @@ import site from "../content/site.json";
 import { INTO } from "../lib/motion/deep.js";
 import { END } from "../lib/motion/end.js";
 
-interface Props { email: { u: string; d: string } }
-const { email } = Astro.props;
+/** earth: the ground of the page ends above this place, so stone and water can hang from it. */
+interface Props { email: { u: string; d: string }; earth?: boolean }
+const { email, earth = false } = Astro.props;
 // The water comes out of the lower edge of the earth and falls into the lake.
 const pour = (k: "wide" | "narrow") => ({ y: `calc(${INTO[k] - 15} * var(--c))`, h: `calc(${END[k].lake + 16 - INTO[k]} * var(--c))` });
 ---
 <section id="contact" class="end" aria-labelledby="contact-h" data-end>
-  <Deep show={[["cave", "far"], ["end", "set"], ["teeth", "close"]]} falls={[{ wide: { x: END.wide.fall[0], ...pour("wide"), w: 18 }, narrow: { x: END.narrow.fall[0] + 1, ...pour("narrow"), w: 16 } }]} />
+  <Deep show={[["cave", "far"], ["end", "set"], ...(earth ? [["teeth", "close"] as ["teeth", "close"]] : [])]} falls={!earth ? [] : [{ wide: { x: END.wide.fall[0], ...pour("wide"), w: 18 }, narrow: { x: END.narrow.fall[0] + 1, ...pour("narrow"), w: 16 } }]} />
   <div class="end-text wrap">
     <h2 id="contact-h">Contact</h2>
     <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>

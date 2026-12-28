@@ -16,8 +16,9 @@ import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
 import { toneCss } from "../lib/animals/tones.js";
 import "../styles/animals.css";
 
-interface Props { items: any[] }
-const { items } = Astro.props;
+interface Props { items: any[]; deep?: boolean }
+// deep: the place behind the page goes on behind these scenes.
+const { items, deep = false } = Astro.props;
 const webs = Object.fromEntries(["wide", "narrow"].map((k) => [k, startWeb(k, first.picks, first.score, first.chars)]));
 const board = startBoard();
 const hill = startHill("narrow", board);
@@ -66,8 +67,8 @@ const pour = (k: "wide" | "narrow", foot: string) => ({
           {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
         </div>
         <div class="wild-scene">
-          {w.id === "murmel" && <Deep show={[["earth", "set"], ["roots", "grow"]]} near="left" />}
-          {w.id === "saola" && (
+          {deep && w.id === "murmel" && <Deep show={[["earth", "set"], ["roots", "grow"]]} near="left" />}
+          {deep && w.id === "saola" && (
             <Deep
               show={[["wood", "far"], ["ledge", "set", { narrow: "var(--ledge)" }], ["drips", "grow"]]}
               falls={[{ wide: { x: 146, ...pour("wide", "0px"), w: 16 }, narrow: { x: RIVER.narrow.fall[0], ...pour("narrow", "var(--foot)"), w: 14 } }]}
