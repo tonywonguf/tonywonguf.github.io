@@ -16,7 +16,6 @@ const [pw, pn] = [W.pool, N.pool];
 <div class="wilds river-place">
   <article class="wild river" data-river style={`--hw:${W.h};--hn:${N.h}`} aria-label="miltoast and harness-loop">
     <div class="wild-scene">
-      <slot />
       <picture data-still>
         <source media="(min-width: 76rem)" srcset="/work/river-wide-winter-dark.png" />
         <img class="still" src="/work/river-narrow-winter-dark.png" alt="" width="216" height={N.h} loading="lazy" decoding="async" />
@@ -41,6 +40,7 @@ const [pw, pn] = [W.pool, N.pool];
       <p class="verdict at" data-verdict aria-live="polite" style={at(262, W.sticks[1] - 15, 10, N.sticks[1] - 15)}></p>
       <p class="cases at" data-cases style={at(W.sticks[0] + 5, W.sticks[1] + 11, N.sticks[0] - 60, N.sticks[1] + 11)}>{t.cases}</p>
       <p class="sr" aria-live="polite" data-say></p>
+      <slot />
     </div>
   </article>
 </div>
