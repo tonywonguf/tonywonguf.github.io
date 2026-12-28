@@ -243,14 +243,20 @@ button.thing:active span {
   }
 }
 
+/* The first words need one more line here. */
+@media (max-width: 24rem) {
+  .papers {
+    --text: 24.043rem;
+  }
+  .fact {
+    min-height: 7em;
+  }
+}
 /* On the smallest phones the whole picture is a little smaller, so each word stays in view. */
 @media (max-width: 22rem) {
   .papers,
   .papers-field {
     --c: 1.5px;
-  }
-  .fact {
-    min-height: 7em;
   }
   .thing {
     font-size: 0.6875rem;
@@ -276,6 +282,13 @@ button.thing:active span {
   }
 }
 @media (max-width: 75.99rem) {
+  /* A phone does not lay out this section before it comes near the view: that is a third of the
+     layout work at the start. The size is the real one, so nothing below it moves: the picture,
+     the texts with their spaces, the heading and the pond. A browser test compares the two. */
+  .papers {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(203 * var(--c) + var(--text, 22.555rem) + 1.1 * var(--step-3) + min(100vw - 2 * var(--gutter), 34rem) * 25 / 34);
+  }
   .papers-do,
   .papers .koi {
     max-width: 34rem;

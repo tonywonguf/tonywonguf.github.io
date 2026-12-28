@@ -142,7 +142,8 @@ export function start(root, { reduced = false } = {}) {
     go();
   }
   function go() {
-    if (reduced || raf || !on || document.hidden) return;
+    // Work that somebody started goes on to its answer, also when only the keys are in view.
+    if (reduced || raf || document.hidden || !(on || lively(s))) return;
     if (performance.now() - last > 200) last = performance.now();
     raf = requestAnimationFrame(frame);
   }

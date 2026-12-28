@@ -29,7 +29,7 @@ Used by [pages](pages.md), by the browser scripts in `src/scripts/`, and by [scr
 
 - The snake engine only takes a move that keeps a free path from the head to the tail.
 - `floor.js` draws the still picture at build time and the live canvas on the page. The text boxes in its `LAYOUTS` must agree with the hero rows in `site.css`. After a change, run `node scripts/floor-data.mjs`.
-- In `papers.js`, the numbers of the `rows` in each layout must add up to 600, and the lowest row must stay above the head of the otter. Unit tests check both. The places in `papers.css` for a desktop (`bottom` of `.papers-do` and `.koi`) must agree with `floor` and `h` of the wide layout.
+- In `papers.js`, the numbers of the `rows` in each layout must add up to 600, and the lowest row must stay above the head of the otter. Unit tests check both. The places in `papers.css` for a desktop (`bottom` of `.papers-do` and `.koi`) must agree with `floor` and `h` of the wide layout. On a phone, `contain-intrinsic-size` in the same file is the height of the section before it is drawn. After a change of its height, a browser test gives the difference.
 - `headscript.js` must agree with `season.js`. A unit test checks this.
 - The email address is never in the HTML. Phone numbers must not reach the site or the resumes.
 

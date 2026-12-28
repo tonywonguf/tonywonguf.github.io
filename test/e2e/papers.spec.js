@@ -44,7 +44,8 @@ for (const [size, viewport] of SIZES)
         await open(page);
         await expect(line(page)).toHaveText(data.first);
         await expect(key(page, data.run)).toBeHidden();
-        const top = async (name) => Math.round((await key(page, name).boundingBox()).y);
+        // From the top of the section, because a press can scroll the page a little.
+        const top = async (name) => Math.round((await key(page, name).boundingBox()).y - (await about(page).boundingBox()).y);
         const place = await top(data.one);
         await press(way, key(page, data.one));
         await expect(count(page)).toHaveText("1", SLOW);
@@ -214,6 +215,16 @@ test.describe("the section holds its places", () => {
     expect(r.pond.bottom).toBeGreaterThan(r.keys.bottom);
   });
 
+  for (const width of [320, 360, 390, 430, 700])
+    test(`${width} px: the section has its real height before the browser draws it`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      const height = () => about(page).evaluate((e) => e.getBoundingClientRect().height);
+      const before = await height();
+      await about(page).evaluate((e) => { e.style.contentVisibility = "visible"; });
+      expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(1.5);
+    });
+
   for (const [size, viewport] of SIZES)
     test(`${size}: no layout shift while it loads and plays`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -244,6 +255,17 @@ test("a press gets its answer in less than 100 ms of script", async ({ page }) =
     return out;
   });
   for (const t of ms) expect(t).toBeLessThan(100);
+});
+
+test("the script ends its work when only the keys are in view", async ({ page }) => {
+  await page.setViewportSize(SIZES[0][1]);
+  await open(page);
+  await key(page, data.one).click();
+  await expect(count(page)).toHaveText("1", SLOW);
+  await key(page, data.run).evaluate((b) => b.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect.poll(() => about(page).locator("[data-scene]").evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThan(0);
+  await key(page, data.run).evaluate((b) => b.click());
+  await expect(line(page)).toHaveText(data.done, SLOW);
 });
 
 test("a press while the script still loads is not lost", async ({ page }) => {
