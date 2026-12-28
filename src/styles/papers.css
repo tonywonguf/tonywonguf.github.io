@@ -85,7 +85,7 @@ button.thing:active span {
 }
 .flag {
   padding-right: calc(4 * var(--c));
-  color: var(--pw-ink);
+  color: color-mix(in oklab, var(--pw-ink) 50%, black);
 }
 .sign {
   padding: 0 1rem calc(2 * var(--c));

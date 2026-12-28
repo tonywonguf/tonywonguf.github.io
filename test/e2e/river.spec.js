@@ -121,8 +121,8 @@ test.describe("first look, with no script", () => {
         await expect(s.getByText(text[name].line)).toBeVisible();
       }
       await expect(s.getByText(text.cases)).toBeVisible();
-      await middle(s.locator("[data-still]"));
-      await expect.poll(() => s.locator("[data-still] img").evaluate((e) => e.complete && e.naturalWidth), SLOW).toBe(size === "phone" ? 216 : 460);
+      await middle(s.locator(".wild-scene > [data-still]"));
+      await expect.poll(() => s.locator(".wild-scene > [data-still] img").evaluate((e) => e.complete && e.naturalWidth), SLOW).toBe(size === "phone" ? 216 : 460);
       await expect(s.getByRole("button")).toHaveCount(0);
       await ctx.close();
     });

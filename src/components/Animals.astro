@@ -2,6 +2,7 @@
 // The three projects as animals that do the work: a spider, marmots and a saola. The HTML holds
 // the first state of each scene (picture and text); src/scripts/animals.js makes it move.
 import Icon from "./Icon.astro";
+import Deep from "./Deep.astro";
 import data from "../content/animals.json";
 import demo from "../content/work-demo.json";
 import palettes from "../content/palettes.json";
@@ -9,13 +10,15 @@ import { RULES, applyRules, parseRules } from "../lib/phrases.js";
 import { LAYOUT, spot, tags } from "../lib/animals/web.js";
 import { HILL, bubbles, working } from "../lib/animals/hill.js";
 import { DESK } from "../lib/animals/desk.js";
+import { RIVER } from "../lib/river/layout.js";
 import { first, known, names } from "../lib/animals/first.js";
 import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
 import { toneCss } from "../lib/animals/tones.js";
 import "../styles/animals.css";
 
-interface Props { items: any[] }
-const { items } = Astro.props;
+interface Props { items: any[]; deep?: boolean }
+// deep: the place behind the page goes on behind these scenes.
+const { items, deep = false } = Astro.props;
 const webs = Object.fromEntries(["wide", "narrow"].map((k) => [k, startWeb(k, first.picks, first.score, first.chars)]));
 const board = startBoard();
 const hill = startHill("narrow", board);
@@ -27,6 +30,12 @@ const L: any = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
 const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
 const box = ([wx, wy, ww, wh]: number[], [nx, ny, nw, nh]: number[]) => `${at(wx, wy, nx, ny)};--bw:${ww};--bh:${wh};--bwn:${nw};--bhn:${nh}`;
 const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HILL[kind].xs[i]));
+// The water that goes from the floor of the saola down into the pool of the river. foot: the
+// control below the scene.
+const pour = (k: "wide" | "narrow", foot: string) => ({
+  y: `calc(${DESK[k].floor} * var(--c))`,
+  h: `calc(${DESK[k].h - DESK[k].floor + RIVER[k].pool.top + 1} * var(--c) + ${foot} + var(--space-4))`,
+});
 ---
 <style is:inline set:html={toneCss(palettes)} />
 <noscript><style is:inline>.ctl, .acts { display: none !important; }</style></noscript>
@@ -58,6 +67,14 @@ const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HI
           {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
         </div>
         <div class="wild-scene">
+          {deep && w.id === "murmel" && <Deep show={[["earth", "set"], ["roots", "grow"]]} near="left" />}
+          {deep && w.id === "saola" && (
+            <Deep
+              show={[["wood", "far"], ["ledge", "set", { narrow: "var(--ledge)" }], ["drips", "grow"]]}
+              falls={[{ wide: { x: 146, ...pour("wide", "0px"), w: 16 }, narrow: { x: RIVER.narrow.fall[0], ...pour("narrow", "var(--foot)"), w: 14 } }]}
+              near="right"
+            />
+          )}
           {/* Winter dark is the set of the page with no script; boot.js puts in the set of the visitor. */}
           <picture data-still>
             <source media="(min-width: 76rem)" srcset={`/work/${w.id}-wide-winter-dark.png`} />

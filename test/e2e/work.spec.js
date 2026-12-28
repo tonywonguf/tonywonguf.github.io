@@ -235,7 +235,7 @@ test.describe("first look, with no script", () => {
         await expect(s.getByRole("button", { name: work[id].title, exact: true })).toBeVisible();
         await expect(s.getByText(text[id].line)).toBeVisible();
         await expect(s.getByRole("link", { name: `${work[id].title} on GitHub` })).toHaveAttribute("href", work[id].repo);
-        const still = s.locator("[data-still] img");
+        const still = s.locator(".wild-scene > [data-still] img");
         await expect.poll(() => still.evaluate((e) => e.complete && e.naturalWidth), SLOW).toBe(size === "phone" ? 216 : 460);
         await expect(s.locator("canvas")).toHaveCount(0);
       }

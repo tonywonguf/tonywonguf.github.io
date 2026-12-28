@@ -1,0 +1,587 @@
+/* One descent: the place behind the page, and how it moves. The scroll drives it (scroll
+   timelines), so it runs off the main thread. A browser without them shows the still place.
+   Rules: only transforms move, in whole pixels; the words never move and never wait. */
+.deep {
+  --c: 2px;
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+/* In a scene the pieces hang on the box of the scene. */
+.wild-scene > .deep,
+.end > .deep {
+  position: absolute;
+  inset: 0 0 auto;
+}
+/* The quiet words lie on trunks, earth and water here, so they are a step stronger than on the
+   plain page: 4.5 to 1 or more on each ground, in each of the eight palettes. */
+body {
+  --soft: color-mix(in oklab, var(--content) 40%, var(--muted));
+}
+:is(.wilds, .end, .foot) {
+  --muted: var(--soft);
+}
+/* Around a full section: the pieces can go from its top to its end. */
+.place {
+  position: relative;
+}
+.place > .deep {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+/* The scenes and their pieces go to the edges of the page; the root cuts them there. */
+.work:has(.wilds) {
+  overflow-x: visible;
+}
+.wilds {
+  overflow-x: visible;
+}
+.work > .deep {
+  margin-inline: calc(50% - 50cqw);
+}
+.from-papers {
+  --o: calc(var(--space-4) + var(--step-3) * 1.1 + var(--space-2));
+}
+.piece {
+  --w: var(--wn);
+  --h: var(--hn);
+  --y: var(--yn);
+  position: absolute;
+  z-index: -2;
+  left: calc(50% - var(--w) * var(--c) / 2);
+  left: round(calc(50% - var(--w) * var(--c) / 2), 1px);
+  top: calc(var(--y) * var(--c) + var(--o, 0px));
+  width: calc(var(--w) * var(--c));
+  height: calc(var(--h) * var(--c));
+}
+.piece picture,
+.piece img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A piece whose height the page decides: its upper part, and its lower edge at the end. */
+.fit {
+  --cut: calc(30 * var(--c));
+  height: var(--fn, calc(var(--h) * var(--c)));
+}
+.fit[data-piece="shore"] {
+  --cut: calc(10 * var(--c));
+}
+.fit > div {
+  position: absolute;
+  inset: 0 0 var(--cut);
+  overflow: clip;
+}
+.fit > div + div {
+  inset: auto 0 0;
+  height: var(--cut);
+}
+.fit picture {
+  height: calc(var(--h) * var(--c));
+}
+.fit > div + div picture {
+  position: absolute;
+  bottom: 0;
+}
+/* Below the scene of the saola on a phone: the key, then the space to the river. */
+.wild-saola {
+  --foot: calc(var(--space-1) + 3.75rem);
+  --ledge: calc(18 * var(--c) + var(--foot) + var(--space-4));
+}
+.deep img {
+  max-width: none;
+  image-rendering: pixelated;
+}
+/* Far things are behind the ground, so a trunk or a stone tooth comes out of it. */
+.piece.far,
+.piece.mid,
+.piece.close:not([data-piece="canopy"]),
+.from-papers .water {
+  z-index: -3;
+}
+.water {
+  --x: var(--xn);
+  --t: var(--tn);
+  --l: var(--ln);
+  --s: var(--sn);
+  position: absolute;
+  z-index: -2;
+  left: calc(50% + var(--x) * var(--c));
+  left: round(calc(50% + var(--x) * var(--c)), 1px);
+  top: calc(var(--t) + var(--o, 0px));
+  width: calc(var(--s) * var(--c));
+  height: var(--l);
+  overflow: clip;
+}
+.water .grown {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+}
+/* The edge where the water goes over. */
+.water > .grown::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: calc(4 * var(--c));
+  background: linear-gradient(var(--pw-light) 25%, var(--pw-g5) 25% 50%, var(--pw-g4) 50%);
+}
+.water img {
+  display: block;
+  width: calc(20 * var(--c));
+  height: calc(432 * var(--c));
+}
+.run {
+  display: block;
+  position: relative;
+  top: calc(-36 * var(--c));
+}
+.wide-only {
+  display: none;
+}
+.shard {
+  position: absolute;
+  z-index: -2;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1px);
+}
+.shard img {
+  display: block;
+  zoom: 2;
+}
+@media (max-width: 37.49rem) {
+  .roomy {
+    display: none;
+  }
+}
+.near {
+  position: absolute;
+  z-index: 1;
+  top: calc(150 * var(--c));
+}
+.near img {
+  display: block;
+  width: calc(54 * var(--c));
+  height: calc(64 * var(--c));
+}
+/* Only as much of it shows as the page has free at its edge. */
+.near-left {
+  left: calc(var(--gutter) - 50 * var(--c));
+}
+.near-right {
+  right: calc(var(--gutter) - 50 * var(--c));
+  scale: -1 1;
+}
+
+/* The small things in the air: one canvas that stays on the screen. */
+.air {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+}
+.air canvas {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 50cqw);
+  image-rendering: pixelated;
+}
+
+/* The last place. */
+.end {
+  --c: 2px;
+  position: relative;
+  height: calc(350 * var(--c));
+  touch-action: pan-y;
+}
+.end canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.end-text {
+  position: relative;
+  padding-top: calc(20 * var(--c));
+}
+.end-text h2 {
+  font-size: clamp(2.5rem, 2rem + 2.4vw, 4rem);
+  letter-spacing: -0.035em;
+}
+.end-text p {
+  max-width: 22rem;
+  margin-top: var(--space-1);
+  line-height: 1.35;
+}
+.end-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  max-width: 24rem;
+  margin-top: var(--space-2);
+}
+.end-keys .key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: 3.25rem;
+  text-decoration: none;
+}
+.end-keys .key:first-child {
+  grid-column: 1 / -1;
+  min-height: 3.75rem;
+  font-size: var(--step-1);
+}
+/* The words of the footer lie on the water. */
+.end + .foot,
+main + .foot {
+  --c: 2px;
+  margin-top: calc(-62 * var(--c));
+  min-height: calc(62 * var(--c));
+  padding-block: 0 var(--space-2);
+  display: grid;
+  align-content: end;
+}
+
+/* Water and controls stay apart: a wide control ends before the fall beside it. */
+@media (max-width: 75.99rem) {
+  .wild-saola .ctl.ctl-talk {
+    margin-right: max(var(--gutter), 50cqw - 71 * var(--c) + 0.75rem);
+  }
+  .end-text > :not(h2) {
+    max-width: min(24rem, 50cqw + 79 * var(--c) - var(--gutter) - 0.75rem);
+  }
+  /* The roots hang from the lower edge of the ledge. */
+  .piece[data-piece="drips"] {
+    top: calc(181 * var(--c) + var(--foot) + var(--space-4));
+  }
+}
+@media (min-width: 37.5rem) {
+  .deep,
+  .end {
+    --c: 3px;
+  }
+  .shard img {
+    zoom: 3;
+  }
+  .shard {
+    top: calc(var(--y) * 1.5px);
+  }
+}
+@media (min-width: 76rem) {
+  .from-papers {
+    --o: var(--space-4);
+  }
+  .piece {
+    --w: var(--ww);
+    --h: var(--hw);
+    --y: var(--yw);
+  }
+  .fit {
+    height: var(--fw, calc(var(--h) * var(--c)));
+  }
+  .water {
+    --x: var(--xw);
+    --t: var(--tw);
+    --l: var(--lw);
+    --s: var(--sw);
+  }
+  .wide-only {
+    display: block;
+  }
+  .narrow-only {
+    display: none;
+  }
+  .end {
+    height: calc(262 * var(--c));
+  }
+  .end-text {
+    padding-top: calc(44 * var(--c));
+  }
+  .end-text p {
+    font-size: var(--step-1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Water runs only near the view: motion.js sets the class. */
+  .awake .run {
+    animation: run 330ms steps(18) infinite;
+  }
+  @supports (animation-timeline: view()) {
+    .far,
+    .mid,
+    .close,
+    .near {
+      animation: drift linear both;
+      animation-timing-function: steps(200);
+      animation-timeline: view();
+      will-change: transform;
+    }
+    .far {
+      --d: 110px;
+    }
+    .mid {
+      --d: 56px;
+    }
+    .close {
+      --d: -34px;
+    }
+    .near {
+      --d: -90px;
+    }
+    /* Roots grow and water pours: a window goes down, and the picture in it stays. */
+    .grow,
+    .water {
+      animation: open linear both;
+      animation-timing-function: steps(120);
+      animation-timeline: view();
+      animation-range: entry 0% cover 36%;
+    }
+    .grow {
+      overflow: clip;
+    }
+    .grow > .grown,
+    .water > .grown {
+      animation: hold linear both;
+      animation-timing-function: steps(120);
+      animation-timeline: --hang;
+      animation-range: entry 0% cover 36%;
+    }
+    .grow,
+    .water {
+      view-timeline: --hang;
+    }
+    /* The tiles at the edge of the floor break off and fall into the trees. */
+    .shard {
+      animation: tumble linear both;
+      animation-timing-function: steps(150);
+      animation-timeline: scroll(root);
+      animation-range: 0 150vh;
+    }
+    /* The hill of papers comes up from behind the ground. */
+    .papers-field .wild-scene {
+      animation: rise linear both;
+      animation-timing-function: steps(90);
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+@keyframes run {
+  to {
+    transform: translateY(calc(36 * var(--c)));
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(calc(-1 * var(--d)));
+  }
+  to {
+    transform: translateY(var(--d));
+  }
+}
+@keyframes open {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes hold {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes tumble {
+  to {
+    transform: translateY(calc(var(--far) * 1vh));
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(90px);
+  }
+}
+
+/* A case study is a step into its scene: the picture of the scene comes near until it fills
+   the screen, and the words slide in beside it. motion.js moves the picture. */
+.sheet.case.dive.stage::backdrop {
+  backdrop-filter: none;
+  background: var(--surface);
+  opacity: 0;
+  transition:
+    opacity 260ms steps(5),
+    overlay 420ms allow-discrete,
+    display 420ms allow-discrete;
+}
+.sheet.case.dive.stage.in::backdrop {
+  opacity: 1;
+}
+/* The picture and the panel start outside the screen. With `hidden`, the focus can scroll to them. */
+.sheet.case.dive.stage {
+  overflow: clip;
+}
+.stage .dive-world {
+  overflow: visible;
+  cursor: zoom-out;
+}
+.stage .dive-gl {
+  position: absolute;
+  max-width: none;
+  transform-origin: 0 0;
+}
+.stage[open] .case-panel {
+  animation: none;
+  transform: translateX(calc(100% + 2rem));
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.stage.in .case-panel {
+  transform: none;
+  opacity: 1;
+}
+
+/* The resume opens out of its button. */
+.sheet.flow {
+  transition: none;
+}
+/* No blur here: with a view transition it stops the drawing of the page in Chromium 1254. */
+.sheet.flow::backdrop {
+  backdrop-filter: none;
+  background: color-mix(in oklab, var(--surface) 86%, transparent);
+  transition: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(sheet) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  overflow: clip;
+}
+::view-transition-old(sheet),
+::view-transition-new(sheet) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  mix-blend-mode: normal;
+  animation: none;
+}
+::view-transition-old(sheet) {
+  opacity: 0;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: steps(5);
+}
+
+/* Small answers of each control. */
+.top nav a,
+.act,
+.wild-gh {
+  --run: 0;
+  background: linear-gradient(var(--accent), var(--accent)) 0 calc(100% - 0.45rem) / calc(var(--run) * 100%) 2px no-repeat;
+  transition:
+    background-size 200ms steps(8),
+    color 160ms var(--ease-out);
+}
+.act,
+.act:hover,
+.wild-gh:hover {
+  text-decoration-color: transparent;
+}
+.act {
+  text-decoration: none;
+}
+.icon {
+  transition: translate 160ms steps(3);
+}
+.wild-name {
+  transition:
+    text-decoration-color 160ms var(--ease-out),
+    translate 160ms steps(4);
+}
+.key {
+  transition: background-size 120ms steps(3);
+}
+.btn,
+.mode,
+.feed-btn {
+  transition:
+    transform 160ms var(--ease-out),
+    filter 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+@media (hover: hover) {
+  .top nav a:hover,
+  .act:hover,
+  .wild-gh:hover {
+    --run: 1;
+  }
+  :is(.act, .btn, .wild-gh, .key, .river-text a):hover .icon {
+    translate: 0 -3px;
+  }
+  .wild-name:hover {
+    translate: 4px 0;
+  }
+  .btn:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+  .mode:hover > span {
+    transform: rotate(45deg);
+  }
+  .key:hover:not(:active, .down) {
+    background-size: 100% calc(100% - 2 * var(--p));
+    background-color: var(--pw-light);
+  }
+  .feed-btn:hover .feed-fruit {
+    animation: hop 360ms steps(4) 2;
+  }
+}
+:is(.top nav a, .act, .wild-gh):focus-visible {
+  --run: 1;
+}
+.end-keys .key.slow:focus-visible {
+  outline-color: var(--content);
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 640px) {
+  .stage[open] .case-panel {
+    transform: translateY(calc(100% + 1rem));
+  }
+  .stage.in .case-panel {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage[open] .case-panel,
+  .sheet.case.dive.stage::backdrop {
+    transition: none;
+  }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .deep .piece:not([data-piece="end"]),
+  .deep .shard,
+  .near {
+    display: none;
+  }
+}
+/* With no script the facts of About stand above the hill, so the ground is one plain layer. */
+html:not(.js) .from-papers {
+  display: none;
+}
+html:not(.js) .papers {
+  background: var(--pw-g1);
+  box-shadow: 0 0 0 100vmax var(--pw-g1);
+  clip-path: inset(0 -100vmax);
+}

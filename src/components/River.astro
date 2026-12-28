@@ -40,6 +40,7 @@ const [pw, pn] = [W.pool, N.pool];
       <p class="verdict at" data-verdict aria-live="polite" style={at(262, W.sticks[1] - 15, 10, N.sticks[1] - 15)}></p>
       <p class="cases at" data-cases style={at(W.sticks[0] + 5, W.sticks[1] + 11, N.sticks[0] - 60, N.sticks[1] + 11)}>{t.cases}</p>
       <p class="sr" aria-live="polite" data-say></p>
+      <slot />
     </div>
   </article>
 </div>

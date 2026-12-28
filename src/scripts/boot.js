@@ -244,6 +244,10 @@ after(() => near(document.querySelector("[data-papers]"), () => {
   }).catch(() => {});
 }, "400px"));
 
+// The place behind the page moves without this. It adds the cursor, the lake and the step into
+// a scene, so it waits for the first input.
+firstInput.then(() => import("./motion.js").then((m) => m.start({ reduced: reduced.matches })).catch(() => {}));
+
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
   const gpu = detectGpu();

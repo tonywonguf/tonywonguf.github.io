@@ -6,4 +6,5 @@
 - [x] Component tests with a mutation run of 80 percent or more
 - [x] Browser tests for touch, mouse and keyboard in Chromium
 - [x] The same browser tests in WebKit (CI)
-- [ ] Speed gate, merge and a look at the live page
+- [x] Speed gate and merge (pull request 33)
+- [ ] A look at the live page

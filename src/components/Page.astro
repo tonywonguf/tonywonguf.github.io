@@ -6,6 +6,10 @@ import Icon from "./Icon.astro";
 import Fruit from "./Fruit.astro";
 import River from "./River.astro";
 import Papers from "./Papers.astro";
+import Deep from "./Deep.astro";
+import End from "./End.astro";
+import { INTO, PIECES } from "../lib/motion/deep.js";
+import { RIVER as FLOW } from "../lib/river/layout.js";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -40,6 +44,8 @@ const isMain = variant.id === "main";
 const SCENES = ["kumodesu", "murmel", "saola"];
 const scenes = items.filter((w: any) => SCENES.includes(w.id));
 const cards = items.filter((w: any) => !SCENES.includes(w.id));
+// One place goes down behind the scenes. A page with cards has no such place: a card stands on the plain page.
+const onePlace = scenes.length > 0 && cards.length === 0;
 const email = encodeEmail(site.email.user, site.email.domain);
 const resumeUrl = `/resume/${resume.file}`;
 
@@ -50,6 +56,14 @@ const more = moreWork(repos, { topic: site.moreWork.topic, exclude: site.moreWor
 const RIVER = ["miltoast", "harness-loop"];
 const inRiver = isMain && RIVER.every((n) => more.some((r: any) => r.name === n));
 const urls = Object.fromEntries(more.map((r: any) => [r.name, r.url]));
+// The place behind the page: the last fall of the river goes behind its bank and comes out over
+// the hill of papers, and the earth below the hill goes down into the last place.
+const { wide: RW, narrow: RN } = FLOW;
+const cells = (n: number) => `calc(${n} * var(--c))`;
+const LAP = "3rem";
+const behind = `calc(-1 * var(--o) - ${LAP})`;
+const down = (k: "wide" | "narrow") => `calc(100% - var(--o) + ${cells(INTO[k] - (PIECES as any).deep[k].y)})`;
+const earth = { wide: down("wide"), narrow: down("narrow") };
 const rest = inRiver ? more.filter((r: any) => !RIVER.includes(r.name)) : more;
 
 // The static dot picture of each card: the first paint and the no-script view.
@@ -110,6 +124,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
   </header>
 
   <main id="main">
+    <div class="air" aria-hidden="true" data-air></div>
     <section class="hero" aria-labelledby="name">
       <div class="hero-text">
         <h1 id="name">{site.name}</h1>
@@ -138,9 +153,10 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </div>
     </section>
 
+    {onePlace && <Deep show={[["far", "far"], ["mid", "mid"], ["canopy", "close"]]} tiles />}
     <section id="work" class="work wrap" aria-labelledby="work-h">
       <h2 id="work-h">Selected work</h2>
-      {scenes.length > 0 && <Animals items={scenes} />}
+      {scenes.length > 0 && <Animals items={scenes} deep={onePlace} />}
       {cards.length > 0 && (
         <ul class="cards" role="list">
           {cards.map((w: any, i: number) => (
@@ -163,7 +179,17 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
         </ul>
       )}
 
-      {inRiver && <River urls={urls} />}
+      {inRiver && (
+        <River urls={urls}>
+          <Deep
+            show={[["shore", "set", { narrow: `calc(${cells(82)} + var(--space-6) - 0.25rem)` }]]}
+            falls={[
+              { wide: { x: RW.last[0], y: cells(RW.down + 28), h: cells(RW.h - RW.down + 2) }, narrow: { x: RN.last[0], y: cells(RN.h - 24), h: cells(33), w: 18 } },
+              { narrow: { x: 174, y: cells(RN.h + 9), h: `calc(var(--space-6) - 0.75rem - ${cells(9)})`, w: 16 } },
+            ]}
+          />
+        </River>
+      )}
       {rest.length > 0 && (
         <div class="more">
           <h3>More on GitHub</h3>
@@ -179,7 +205,16 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       )}
     </section>
 
-    {isMain && <Papers about={variant.about} caption={site.koiCaption} />}
+    {isMain && (
+      <div class="place">
+        <Deep
+          from="from-papers"
+          show={[["hills", "far"], ["ridge", "mid"], ["deep", "set", earth]]}
+          falls={[{ wide: { x: RW.last[0], y: behind, h: `calc(${cells(48)} + var(--o) + ${LAP})` }, narrow: { x: 174, y: behind, h: `calc(${cells(36)} + var(--o) + ${LAP})`, w: 16 } }]}
+        />
+        <Papers about={variant.about} caption={site.koiCaption} />
+      </div>
+    )}
     {!isMain && (<section id="about" class="about wrap" aria-labelledby="about-h">
       <div class="about-text">
         <h2 id="about-h">About</h2>
@@ -201,15 +236,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </figure>
     </section>)}
 
-    <section id="contact" class="contact wrap" aria-labelledby="contact-h">
-      <h2 id="contact-h">Contact</h2>
-      <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
-      <div class="actions">
-        <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
-        <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
-        <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
-      </div>
-    </section>
+    <End email={email} earth={isMain} />
   </main>
 
   <footer class="foot wrap">
