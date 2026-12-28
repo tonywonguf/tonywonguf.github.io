@@ -71,6 +71,17 @@ The About section of the main page is a hill with 600 papers (`src/components/Pa
 - The words are in `src/content/papers.json`. A screen reader, and a page with no script, have the full text.
 - On a desktop the section is one picture that fits in a window of 1280 by 800. The words, the otter and the pond stand on one ground line. On a phone the land goes on from the hill to the pond.
 
+## One place behind the page
+
+On the main page the space between the scenes is a part of the picture. The scroll goes down through it to the lake at the end, where the contact links are.
+
+- `src/lib/motion/deep.js` draws the layers: trees, roots, soil, falling water, hills and stone. The build writes each one as a picture for each layout and season set (`src/pages/deep/[still].png.ts`). `src/components/Deep.astro` puts them behind a scene, and `src/styles/motion.css` moves them with the scroll. A browser without scroll timelines shows the same place, still.
+- The places of the layers come from the layouts of the scenes (`DESK`, `RIVER`, `PAPERS`) and from the box of the section. So a new height of a scene moves its layers too. `test/e2e/motion.spec.js` measures this at 9 widths.
+- `src/lib/motion/gate.js` builds a scene while it comes in: the web ring by ring, the rooms from the grass down, the desk from the floor up. The ground behind the words is there from the start.
+- `src/lib/motion/end.js` is the lake, with all animals and the snake (`src/components/End.astro`).
+- `src/scripts/motion.js` starts after the first input. It adds the small things in the air (`air.js`), the lake, the step into a scene for a case study (`step.js`), and the resume that opens out of its button.
+- The trail of the cursor on the first screen is in `src/lib/floor.js` (`warmth`) and `src/scripts/floor.js`.
+
 ## Card worlds and the dive
 
 The main projects now show as animal scenes, so no page shows the card worlds of Kumodesu, Murmel and saola. The other projects on the role pages still use the cards and the dive.

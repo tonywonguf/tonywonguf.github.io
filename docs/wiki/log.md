@@ -8,3 +8,4 @@
 - 2026-12-24 lib and pages: the animal scenes of the work section (`src/lib/animals/`, `work/[still].png.ts`)
 - 2026-12-27 lib: the river of miltoast and harness-loop (`src/lib/river/`, `vectors.js`, `gate.js`)
 - 2026-12-27 lib and pages: the About section with 600 papers (`papers.js`, `otter.js`, `frog.js`, `about/[still].png.ts`)
+- 2026-12-27 lib and pages: the place behind the page and its motion (`src/lib/motion/`, `deep/[still].png.ts`), the lake at the end, the trail on the floor

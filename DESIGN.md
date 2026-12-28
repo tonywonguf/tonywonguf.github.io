@@ -18,6 +18,7 @@ The site is one pixel world. The same dither, the same cell and the same season 
 - The snake moves on Spectre tiles, an aperiodic tiling.
 - The koi grows from the GitHub activity of Tony.
 - About is a hill with 600 papers. An otter grades one by hand, and a script grades the rest. A frog at the pond speaks for Tony.
+- The snake is on the first screen and at the end of the page, around the post of the mailbox.
 - The main projects are animals that do the work of the tool: a spider, marmots, a saola, a kingfisher and a beaver. The picture shows the rule of the tool. The words are page text beside it.
 - The season comes from the date of the visitor. Light and dark mode come from the system.
 
@@ -63,6 +64,13 @@ The first screen is one floor of Spectre tiles from edge to edge. The words stan
 - A demo that nobody uses can play by itself one time. Then it waits. It stops off screen and in a hidden tab.
 - With reduced motion, the page shows a complete still picture, and each action goes directly to its result.
 - An animation changes only `transform`, `opacity` or a canvas.
+- The page is one place, and the scroll goes down through it: the floor, the trees, the marmot ground, the forest, the river, the hill of papers and the lake. Each section goes into the next one by roots, soil, stone or falling water. There is no empty gap between two sections.
+- The scroll moves only the layers of the place, with CSS scroll timelines and in whole pixels. The words do not move, do not fade and do not wait. The page never changes the speed or the target of a scroll.
+- Words lie on a quiet ground at each scroll position. A scene that builds itself shows the ground behind its words first. No torn edge, no root and no falling water is behind a word or a control.
+- The quiet words of the place use `--muted` with 40 percent of `--content`. They have 4.5 to 1 or more on earth, trunks and water in all 8 sets.
+- The cursor disturbs the place. On the floor the tiles light up and go out in 1.5 s. Below it, a quick move throws up many leaves, crumbs, drops or sheets, and none of them is over a word, a control or the pond. Without a cursor only a few things fall.
+- A sheet opens from the thing that the visitor pressed, and it closes back to it. The visitor can close it before it is open.
+- The page ends at the lake. The animals of all scenes wait there with the mailbox. A new main project also gets a place there.
 
 ## Voice
 
