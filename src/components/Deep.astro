@@ -20,8 +20,9 @@ const { show = [], falls = [], tiles = false, near, from } = Astro.props;
 const P: any = PIECES;
 const src = (id: string, kind: string) => `/deep/${id}-${kind}-winter-dark.png`;
 const size = (id: string) => `--ww:${WIDTH.wide};--hw:${P[id].wide.h};--yw:${P[id].wide.y};--wn:${WIDTH.narrow};--hn:${P[id].narrow.h};--yn:${P[id].narrow.y}`;
-// Where each tile breaks off (percent of the width), its start and how deep it falls.
-const SHARD = [[6, 0, 118], [21, -26, 74], [47, -8, 96], [61, -30, 132], [73, 2, 64], [86, -16, 112], [94, 6, 88]].slice(0, SHARDS);
+// Where each tile breaks off (percent of the width), its start and how deep it falls. The left
+// part of the screen belongs to the heading below, on a phone the left half.
+const SHARD = [[29, 0, 118], [40, -26, 74], [53, -8, 96], [64, -30, 132], [74, 2, 64], [86, -16, 112], [94, 6, 88]].slice(0, SHARDS);
 ---
 <div class:list={["deep", from]} aria-hidden="true">
   {show.map(([id, move, fit]) => {
@@ -44,7 +45,7 @@ const SHARD = [[6, 0, 118], [21, -26, 74], [47, -8, 96], [61, -30, 132], [73, 2,
     </div>
   ))}
   {tiles && SHARD.map(([x, y, far], i) => (
-    <picture class="shard" data-still style={`--x:${x};--y:${y};--far:${far}`}><img src={src(`tile${i}`, "wide")} alt="" loading="lazy" decoding="async" /></picture>
+    <picture class:list={["shard", x < 50 && "roomy"]} data-still style={`--x:${x};--y:${y};--far:${far}`}><img src={src(`tile${i}`, "wide")} alt="" loading="lazy" decoding="async" /></picture>
   ))}
   {near && <picture class={`near near-${near}`} data-still><img src={src("near", "wide")} alt="" width="54" height="64" loading="lazy" decoding="async" /></picture>}
 </div>

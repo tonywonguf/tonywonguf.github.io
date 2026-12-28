@@ -1,0 +1,147 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the last place (narrow) > a play: they come, the mail goes, rings, waves, and the cursor 1`] = `
+[
+  "214a2ede",
+  "0e73d152",
+  "9110290f",
+  "f8871c13",
+  "e09ea172",
+  "6fa2fdc7",
+  "32e299d0",
+  "cf7b9392",
+  "e90ad7f8",
+  "07ba4a5f",
+  "caf8a5c7",
+  "52d8c39e",
+  "a858539e",
+  "5ed4f54e",
+  "d6d563fe",
+  "ac389f2b",
+  "ac4415ed",
+  "269958e9",
+]
+`;
+
+exports[`the last place (narrow) > still: all are there 1`] = `"a13136f3"`;
+
+exports[`the last place (wide) > a play: they come, the mail goes, rings, waves, and the cursor 1`] = `
+[
+  "55e1eb9b",
+  "10c7c873",
+  "74c723b5",
+  "c8fcdfb2",
+  "288df623",
+  "061f57f4",
+  "879f4d53",
+  "81c8d151",
+  "0b0e3d6d",
+  "d7aec6a6",
+  "1a5c025b",
+  "cfa3d788",
+  "ef0077da",
+  "78f531b5",
+  "0b2f1d5b",
+  "e87cb6e6",
+  "01dd3b77",
+  "74daa49a",
+]
+`;
+
+exports[`the last place (wide) > still: all are there 1`] = `"ba1c0d9d"`;
+
+exports[`the place (narrow) > canopy 1`] = `"8cabb779"`;
+
+exports[`the place (narrow) > cave 1`] = `"f5abd276"`;
+
+exports[`the place (narrow) > deep 1`] = `"3740b9f3"`;
+
+exports[`the place (narrow) > drips 1`] = `"f7a36883"`;
+
+exports[`the place (narrow) > earth 1`] = `"6f347ba6"`;
+
+exports[`the place (narrow) > end 1`] = `"a13136f3"`;
+
+exports[`the place (narrow) > fall 1`] = `"4dcde8e5"`;
+
+exports[`the place (narrow) > far 1`] = `"ad94b660"`;
+
+exports[`the place (narrow) > hills 1`] = `"c9c2bb3b"`;
+
+exports[`the place (narrow) > ledge 1`] = `"6d927197"`;
+
+exports[`the place (narrow) > mid 1`] = `"f66eb7fd"`;
+
+exports[`the place (narrow) > near 1`] = `"970bc27e"`;
+
+exports[`the place (narrow) > ridge 1`] = `"2a7c208e"`;
+
+exports[`the place (narrow) > roots 1`] = `"6d508b83"`;
+
+exports[`the place (narrow) > shore 1`] = `"5e20723d"`;
+
+exports[`the place (narrow) > teeth 1`] = `"0d41c925"`;
+
+exports[`the place (narrow) > tile0 1`] = `"cea053c2"`;
+
+exports[`the place (narrow) > tile1 1`] = `"febb13df"`;
+
+exports[`the place (narrow) > tile2 1`] = `"65963360"`;
+
+exports[`the place (narrow) > tile3 1`] = `"5b9f83e4"`;
+
+exports[`the place (narrow) > tile4 1`] = `"c2b6446c"`;
+
+exports[`the place (narrow) > tile5 1`] = `"58017d01"`;
+
+exports[`the place (narrow) > tile6 1`] = `"6007370a"`;
+
+exports[`the place (narrow) > wood 1`] = `"3e6f03ba"`;
+
+exports[`the place (wide) > canopy 1`] = `"75a105f0"`;
+
+exports[`the place (wide) > cave 1`] = `"153198ae"`;
+
+exports[`the place (wide) > deep 1`] = `"c2259af4"`;
+
+exports[`the place (wide) > drips 1`] = `"4c1d7463"`;
+
+exports[`the place (wide) > earth 1`] = `"96a4572c"`;
+
+exports[`the place (wide) > end 1`] = `"ba1c0d9d"`;
+
+exports[`the place (wide) > fall 1`] = `"4dcde8e5"`;
+
+exports[`the place (wide) > far 1`] = `"13c59158"`;
+
+exports[`the place (wide) > hills 1`] = `"78a5b697"`;
+
+exports[`the place (wide) > ledge 1`] = `"2f829f27"`;
+
+exports[`the place (wide) > mid 1`] = `"f395a676"`;
+
+exports[`the place (wide) > near 1`] = `"970bc27e"`;
+
+exports[`the place (wide) > ridge 1`] = `"a16de7f5"`;
+
+exports[`the place (wide) > roots 1`] = `"e44a6429"`;
+
+exports[`the place (wide) > shore 1`] = `"2fccbce2"`;
+
+exports[`the place (wide) > teeth 1`] = `"8aa488eb"`;
+
+exports[`the place (wide) > tile0 1`] = `"7219b623"`;
+
+exports[`the place (wide) > tile1 1`] = `"e6cdfd4b"`;
+
+exports[`the place (wide) > tile2 1`] = `"9651668a"`;
+
+exports[`the place (wide) > tile3 1`] = `"fd76f383"`;
+
+exports[`the place (wide) > tile4 1`] = `"c4a57cff"`;
+
+exports[`the place (wide) > tile5 1`] = `"971ca7c9"`;
+
+exports[`the place (wide) > tile6 1`] = `"19771b4e"`;
+
+exports[`the place (wide) > wood 1`] = `"91e4a30d"`;

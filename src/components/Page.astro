@@ -180,10 +180,10 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       {inRiver && (
         <River urls={urls}>
           <Deep
-            show={[["shore", "set"]]}
+            show={[["shore", "set", { narrow: `calc(${cells(82)} + var(--space-6) - 0.25rem)` }]]}
             falls={[
               { wide: { x: RW.last[0], y: cells(RW.down + 28), h: cells(RW.h - RW.down + 2) }, narrow: { x: RN.last[0], y: cells(RN.h - 24), h: cells(33), w: 18 } },
-              { narrow: { x: 174, y: cells(RN.h + 9), h: cells(28), w: 16 } },
+              { narrow: { x: 174, y: cells(RN.h + 9), h: `calc(var(--space-6) - 0.75rem - ${cells(9)})`, w: 16 } },
             ]}
           />
         </River>

@@ -66,6 +66,9 @@ body {
   --cut: calc(30 * var(--c));
   height: var(--fn, calc(var(--h) * var(--c)));
 }
+.fit[data-piece="shore"] {
+  --cut: calc(10 * var(--c));
+}
 .fit > div {
   position: absolute;
   inset: 0 0 var(--cut);
@@ -148,6 +151,11 @@ body {
 .shard img {
   display: block;
   zoom: 2;
+}
+@media (max-width: 37.49rem) {
+  .roomy {
+    display: none;
+  }
 }
 .near {
   position: absolute;
