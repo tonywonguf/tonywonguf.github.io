@@ -5,6 +5,7 @@ import Animals from "./Animals.astro";
 import Icon from "./Icon.astro";
 import Fruit from "./Fruit.astro";
 import River from "./River.astro";
+import Papers from "./Papers.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -178,12 +179,13 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       )}
     </section>
 
-    <section id="about" class="about wrap" aria-labelledby="about-h">
+    {isMain && <Papers about={variant.about} caption={site.koiCaption} />}
+    {!isMain && (<section id="about" class="about wrap" aria-labelledby="about-h">
       <div class="about-text">
         <h2 id="about-h">About</h2>
         {variant.about.map((p: string) => <p>{p}</p>)}
       </div>
-      <!-- Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. -->
+      {/* Koi pond (repo koi-grain). boot.js loads /pond/pond-loader.js, which mounts the pond in .koi-stage. */}
       <figure class="koi" data-koi-slot>
         <div class="koi-stage"></div>
         <figcaption class="koi-cap">
@@ -197,7 +199,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
           <span class="koi-cap-text">{site.koiCaption}</span>
         </figcaption>
       </figure>
-    </section>
+    </section>)}
 
     <section id="contact" class="contact wrap" aria-labelledby="contact-h">
       <h2 id="contact-h">Contact</h2>

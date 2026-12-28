@@ -231,6 +231,18 @@ for (const [scene, control, load] of [
     firstInput.then(() => near(scene, wake, "400px"));
   });
 }
+after(() => near(document.querySelector("[data-papers]"), () => {
+  // A key that somebody presses while the script still loads works as soon as it is there.
+  const host = document.querySelector("[data-papers]");
+  let early;
+  const keep = (e) => { early = e.target.closest("button"); };
+  host.addEventListener("click", keep);
+  import("./papers.js").then((m) => {
+    host.removeEventListener("click", keep);
+    m.start(host, { reduced: reduced.matches });
+    early?.click();
+  }).catch(() => {});
+}, "400px"));
 
 after(() => {
   // Context creation is not free (more so in software), so it waits for idle time too.
