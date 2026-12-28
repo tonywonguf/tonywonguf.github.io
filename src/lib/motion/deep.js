@@ -42,7 +42,7 @@ export const PIECES = {
 const wave = (x, s) => Math.sin(x / 13 + s) * 2.4 + Math.sin(x / 5.3 + s * 2) * 1.5 + Math.sin(x / 31 + s * 3) * 4;
 
 /** Ground between two lines: a lit edge above, stones and dark earth inside, a torn edge below. */
-export function soil(g, top, low, seed, { turf = true, stones = 14 } = {}) {
+function soil(g, top, low, seed, { turf = true, stones = 14 } = {}) {
   const r = rng(seed);
   for (let x = 0; x < g.w; x++) {
     const a = Math.round(top(x)), b = Math.round(low(x));
@@ -61,7 +61,7 @@ export function soil(g, top, low, seed, { turf = true, stones = 14 } = {}) {
 }
 
 /** One root: it goes down, bends, gets thin, and has small arms. */
-export function root(g, x, y, len, seed, thick = 2) {
+function root(g, x, y, len, seed, thick = 2) {
   const r = rng(seed * 977 + 13);
   let X = x, bend = 0;
   for (let k = 0; k < len; k++) {
@@ -219,7 +219,7 @@ const PAINT = {
 };
 
 /** A Spectre tile as a sprite. size: cells for one edge. turn: twelfths of a turn. */
-export function tile(size, turn, fill, edge) {
+function tile(size, turn, fill, edge) {
   const a = (turn * Math.PI) / 6;
   const p = SPECTRE.map(([x, y]) => [(x * Math.cos(a) - y * Math.sin(a)) * size, (x * Math.sin(a) + y * Math.cos(a)) * size]);
   const x0 = Math.min(...p.map((q) => q[0])) - 2, y0 = Math.min(...p.map((q) => q[1])) - 2;
