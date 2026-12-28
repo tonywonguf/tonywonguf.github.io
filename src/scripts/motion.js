@@ -3,8 +3,8 @@
 // the rules are in src/lib/motion; the scroll itself moves the layers (src/styles/motion.css).
 import { TONES, grid } from "../lib/animals/pixel.js";
 import { HILL } from "../lib/animals/hill.js";
-import { add, createAir, drawOne, kindOf, push, stepAir } from "../lib/motion/air.js";
-import { createEnd, paintEnd, ring, scare, send, stepEnd } from "../lib/motion/end.js";
+import { add, clear, countOf, createAir, drawOne, kindOf, push, stepAir } from "../lib/motion/air.js";
+import { createEnd, gaze, paintEnd, ring, scare, send, stepEnd } from "../lib/motion/end.js";
 import { cropOf, stepFrom } from "../lib/motion/step.js";
 
 const root = document.documentElement;
@@ -44,7 +44,7 @@ export function start({ reduced = false } = {}) {
   air(end);
 }
 
-/** Leaves, crumbs, drops and sheets. They fall between the words, never over them. */
+/** Leaves, crumbs, drops and sheets. They fall between the words, never over them or the pond. */
 function air(end) {
   const host = document.querySelector("[data-air]");
   if (!host) return;
@@ -52,7 +52,7 @@ function air(end) {
   const ctx = c.getContext("2d");
   host.append(c);
   const a = createAir();
-  let px, raf = 0, last = 0, words = [], read = 0, places = [], drawn = false;
+  let px, raf = 0, last = 0, words = [], hill = [], read = 0, places = [], drawn = false;
   const size = () => {
     px = cell();
     c.width = Math.ceil(innerWidth / px);
@@ -64,16 +64,19 @@ function air(end) {
   size();
   addEventListener("resize", size);
   const main = document.getElementById("main");
+  const box = (e) => {
+    const r = e.getBoundingClientRect(), Y = scrollY;
+    return r.width > 2 && r.height > 2 && r.bottom > -200 && r.top < innerHeight + 200 && [(r.left - 6) / px, (r.top + Y - 6) / px, (r.right + 6) / px, (r.bottom + Y + 6) / px];
+  };
   function measure(now) {
     if (now - read < 500 && read) return;
     read = now;
     const Y = scrollY;
-    words = [...main.querySelectorAll("h2, h3, p, a, button, input, textarea, .job, li")].map((e) => e.getBoundingClientRect())
-      .filter((r) => r.width > 2 && r.height > 2 && r.bottom > -200 && r.top < innerHeight + 200 && r.height < 200)
-      .map((r) => [(r.left - 6) / px, (r.top + Y - 6) / px, (r.right + 6) / px, (r.bottom + Y + 6) / px]);
+    words = [...main.querySelectorAll("h2, h3, p, a, button:not(.pool), input, textarea, .job, li, .glass, .fix, .koi-stage")].map(box).filter(Boolean);
+    hill = [...main.querySelectorAll(".papers-field")].map(box).filter(Boolean);
     const top = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top + Y : null; };
-    const hill = top(".wild-murmel .wild-scene");
-    places = [["canopy", top("#work")], ["earth", hill && hill + HILL[kind()].top(0) * px], ["wood", top(".wild-saola")], ["river", top("[data-river]")], ["hill", top("#about")], ["end", top("#contact")]].filter((p) => p[1]);
+    const holes = top(".wild-murmel .wild-scene");
+    places = [["canopy", top("#work")], ["earth", holes && holes + HILL[kind()].top(0) * px], ["wood", top(".wild-saola")], ["river", top("[data-river]")], ["hill", top("#about")], ["end", top("#contact")]].filter((p) => p[1]);
   }
   const placeAt = (y) => places.findLast((p) => p[1] <= y)?.[0];
   const things = (y) => { const p = placeAt(y); return p && kindOf(p, root.dataset.season, Math.random()); };
@@ -87,7 +90,7 @@ function air(end) {
     const Y = Math.round(scrollY / px);
     ctx.clearRect(0, 0, c.width, c.height);
     for (const p of a.list) {
-      if (p.y < Y - 8 || p.y > Y + c.height + 8 || words.some((w) => p.x > w[0] - 4 && p.x < w[2] && p.y > w[1] - 4 && p.y < w[3])) continue;
+      if (p.y < Y - 8 || p.y > Y + c.height + 8 || !clear(p, words) || (p.fell && !clear(p, hill))) continue;
       drawOne(p, (x, y, w, h, t) => { ctx.fillStyle = css[t]; ctx.fillRect(x, y - Y, w, h); });
     }
     drawn = a.list.length > 0;
@@ -108,15 +111,20 @@ function air(end) {
     const vx = was ? (x - was.x) / dt : 0, vy = was ? (y - was.y) / dt : 0;
     if (was) gone += Math.hypot(x - was.x, y - was.y);
     was = { x, y, t: now };
+    const speed = Math.hypot(vx, vy);
     const go = (v, m) => Math.max(-m, Math.min(m, v * 0.32));
     push(a, x, y, go(vx, 90), go(vy, 70));
     end?.look(e);
     if (gone < 6) return;
+    const n = countOf(gone, speed);
     gone = 0;
     const k = things(e.clientY + scrollY);
     if (!k) return;
     const up = k === "crumb" || k === "drop" ? -52 : 0;
-    for (let i = 0; i < 3; i++) add(a, k, x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 12, go(vx, 60) + (Math.random() - 0.5) * 34, go(vy, 50) + up - Math.random() * 18);
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * Math.min(dt, 0.1); // back along the way of the cursor
+      add(a, k, x - vx * u + (Math.random() - 0.5) * 16, y - vy * u + (Math.random() - 0.5) * 12, go(vx, 60) + (Math.random() - 0.5) * 34, go(vy, 50) + up - Math.random() * 18);
+    }
     wake();
   }, { passive: true });
   addEventListener("pointerdown", (e) => {
@@ -126,17 +134,17 @@ function air(end) {
     for (let i = 0; i < 9; i++) add(a, k, e.clientX / px, (e.clientY + scrollY) / px, (i - 4) * 13, -30 - Math.random() * 46);
     wake();
   }, { passive: true });
-  // The way down shakes the place: something falls for each part of a screen.
+  // The way down shakes the place: here and there a leaf, a crumb or a sheet falls.
   let from = scrollY;
   addEventListener("scroll", () => {
     const d = scrollY - from;
-    if (Math.abs(d) < 70) return;
+    if (Math.abs(d) < 180) return;
     from = scrollY;
     measure(performance.now());
-    const n = innerWidth < 600 ? 2 : 4;
-    for (let i = 0; i < n; i++) {
+    for (let i = innerWidth < 600 ? 1 : 2; i--; ) {
       const y = scrollY + innerHeight * (0.1 + Math.random() * 0.6), k = things(y);
-      if (k) add(a, k, Math.random() * c.width, y / px, (Math.random() - 0.5) * 20, k === "crumb" ? 20 : 8);
+      if (!k || k === "drop" || k === "spark") continue;
+      add(a, k, Math.random() * c.width, y / px, (Math.random() - 0.5) * 20, k === "crumb" ? 20 : 8).fell = true;
     }
     wake();
   }, { passive: true });
@@ -203,6 +211,7 @@ function lastPlace(reduced) {
   host.addEventListener("pointerdown", (e) => {
     if (!s || e.target.closest("a")) return;
     const [x, y] = at(e);
+    gaze(s, x, y);
     if (y > s.L.lake) ring(s, x, y, 2);
     else { scare(s, x, y); s.wave.one = s.wave.two = s.wave.beaver = s.t; }
   });
@@ -213,6 +222,7 @@ function lastPlace(reduced) {
       const [x, y] = at(e);
       if (y < 0) return;
       s.look = Math.sign(Math.round((x - s.L.box - s.L.off) / 60));
+      gaze(s, x, y);
       scare(s, x, y);
       far += Math.hypot(x - was[0], y - was[1]);
       was = [x, y];

@@ -7,18 +7,18 @@ import { paintOtter, POSES } from "../animals/otter.js";
 import { grass } from "../animals/land.js";
 import { threshold } from "../dither.js";
 
-// lake: the row of the water. bank: [left, right] of the ground. at: the place of each one.
+// words: the fireflies stay at the right of this x. lake: the row of the water. bank: [left, right] of the ground. at: the place of each one.
 export const END = {
   wide: {
-    w: 660, h: 262, off: 100, lake: 186, bank: [138, 410], ground: 172, plain: 18, box: 282, fall: [424, 442],
+    w: 660, h: 262, off: 100, words: 186, lake: 186, bank: [138, 410], ground: 172, plain: 18, box: 282, fall: [424, 442],
     at: { saola: 168, one: 244, two: 314, otter: 356, beaver: 394, spider: [218, 74] },
   },
   narrow: {
-    w: 420, h: 350, off: 102, lake: 262, bank: [2, 214], ground: 250, plain: 40, box: 100, fall: [186, 204],
-    at: { saola: 18, one: 72, two: 124, otter: 160, beaver: null, spider: [172, 142] },
+    w: 420, h: 350, off: 102, words: 0, lake: 262, bank: [2, 214], ground: 250, plain: 40, box: 100, fall: [186, 204],
+    at: { saola: 18, one: 70, two: 130, otter: 162, beaver: null, spider: [172, 142] },
   },
 };
-const COME = ["saola", "one", "box", "two", "otter", "beaver", "bird", "spider"];
+const COME = ["saola", "one", "box", "snake", "two", "otter", "beaver", "bird", "spider"];
 const COATS = [T.deep, T.shade, T.shade];
 const LETTER = sprite(`
   kkkkkkkkkkk
@@ -32,10 +32,10 @@ const LETTER = sprite(`
 
 export function createEnd(kind, { all = false } = {}) {
   const L = END[kind];
-  const s = { kind, L, t: 0, up: Object.fromEntries(COME.map((k) => [k, all ? 1 : 0])), all, go: all ? 1 : 0, mail: 0, want: 0, wave: { one: -9, two: -9, beaver: -9 }, look: 0, sent: -9, blink: 2, rings: [], drops: [], flies: [] };
+  const s = { kind, L, t: 0, up: Object.fromEntries(COME.map((k) => [k, all ? 1 : 0])), all, go: all ? 1 : 0, mail: 0, want: 0, wave: { one: -9, two: -9, beaver: -9 }, look: 0, eye: [-1, 0], sent: -9, blink: 2, rings: [], drops: [], flies: [] };
   s.bg = ground(L, kind);
   const r = rng(5);
-  for (let i = 0; i < (kind === "wide" ? 26 : 13); i++) s.flies.push({ x: L.off + L.bank[0] - 40 + r() * (L.bank[1] - L.bank[0] + 90), y: L.ground - 22 - r() * 74, a: r() * 6.28, s: 0.5 + r(), dx: 0, dy: 0 });
+  for (let i = 0; i < (kind === "wide" ? 26 : 13); i++) s.flies.push({ x: L.off + Math.max(L.words, L.bank[0] - 40) + r() * (L.bank[1] + 50 - Math.max(L.words, L.bank[0] - 40)), y: L.ground - 22 - r() * 74, a: r() * 6.28, s: 0.5 + r(), dx: 0, dy: 0 });
   return s;
 }
 
@@ -169,6 +169,52 @@ function mailbox(s) {
     else { rect(g, x + 7, y - 31, 14, 2, T.mark); rect(g, x + 16, y - 35, 5, 6, T.mark); }
   };
 }
+const HEAD = [19, -15]; // the head of the snake, from the foot of the post
+/** The snake looks at a point: s.eye is the way to it, 0 to 1 in each direction. */
+export function gaze(s, x, y) {
+  const dx = x - (s.L.box + s.L.off + HEAD[0]), dy = y - (s.L.ground + HEAD[1]), d = Math.max(14, Math.hypot(dx, dy));
+  s.eye = [dx / d, dy / d];
+}
+/** The snake of the first screen: around the post, solid at the head and thin at the tail. */
+function snake(s, front) {
+  return (g, x, y) => {
+    const N = 150, turns = 2.5, [ex, ey] = s.eye;
+    const breath = Math.sin(s.t * 1.8) * 0.6;
+    const hx = x + HEAD[0] + ex * 2, hy = y + HEAD[1] + ey * 1.5 + breath;
+    const at = (u) => {
+      // The tail lies on the ground, the body goes around the post, the neck goes to the head.
+      if (u < 0.22) return [x - 25 + (u / 0.22) * 14, y - 1.5 - Math.sin((u / 0.22) * 7 + s.t * 1.2) * 0.8, 1];
+      const v = (u - 0.22) / 0.63, a = Math.PI + v * turns * Math.PI * 2;
+      const c = [x + Math.cos(a) * 11, y - 2 - v * 14 + Math.sin(a) * 2.6, Math.sin(a)];
+      if (u < 0.85) return c;
+      const n = (u - 0.85) / 0.15, e = n * n * (3 - 2 * n);
+      return [x + 11 + (hx - x - 11) * n, y - 16 + (hy - y + 16) * e, 1];
+    };
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, [px, py, near] = at(u), r = 1 + Math.min(1, u * 3.4) * 2.1;
+      if (near >= 0 !== front) continue;
+      for (let dy = -4; dy <= 4; dy++)
+        for (let dx = -4; dx <= 4; dx++) {
+          if (dx * dx + dy * dy > r * r) continue;
+          const X = Math.round(px + dx), Y = Math.round(py + dy);
+          put(g, X, Y, front && threshold(X, Y) < 0.35 + u * 0.9 ? (dy > r * 0.45 ? T.shade : T.body) : T.shade);
+        }
+    }
+    if (!front) return;
+    limb(g, hx - 2, hy, 5.4, hx + 2, hy, 5.8, [T.shade, T.body, T.body], 0.3);
+    const lick = s.t % 3.4;
+    if (lick < 0.5) {
+      const n = Math.round(5 * Math.sin((lick / 0.5) * Math.PI));
+      for (let k = 0; k < n; k++) rect(g, hx + ex * (6 + k), hy + 2 + ey * (6 + k), 1, 1, T.mark);
+    }
+    for (const side of [-1, 1]) {
+      const X = Math.round(hx + side * 3) - 1 + (side > 0 ? 0 : -1), Y = Math.round(hy) - 3;
+      if (s.blink < 0) { rect(g, X, Y + 2, 4, 1, T.ink); continue; }
+      rect(g, X, Y, 4, 4, T.light);
+      rect(g, X + 1 + Math.round(ex), Y + 1 + Math.round(ey), 2, 2, T.ink);
+    }
+  };
+}
 function bird(g, s) {
   const { L } = s, age = s.t - s.sent, x0 = L.box + L.off + 2, y0 = L.ground - 38;
   if (s.up.bird <= 0) return;
@@ -224,6 +270,7 @@ export function paintEnd(s, g) {
   g.a.fill(0);
   show(g, s, "saola", L.at.saola, saola(s), 20);
   show(g, s, "one", L.at.one, marmot(s, "one", false));
+  show(g, s, "snake", L.box, snake(s, false));
   show(g, s, "box", L.box, mailbox(s));
   show(g, s, "two", L.at.two, marmot(s, "two", true));
   if (s.up.otter > 0) {
@@ -236,6 +283,7 @@ export function paintEnd(s, g) {
     limb(q, x + 8, y - 4, 3, x + 20, y - (up ? 13 : 2), 4, [T.deep, T.shade], 1.6);
     stamp(q, BEAVER, x - 14, y - 23, { flip: true });
   });
+  show(g, s, "snake", L.box, snake(s, true));
   for (let i = 0; i < s.bg.a.length; i++) if (s.bg.a[i]) g.a[i] = s.bg.a[i];
   bird(g, s);
   spider(g, s);

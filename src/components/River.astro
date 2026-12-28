@@ -16,6 +16,7 @@ const [pw, pn] = [W.pool, N.pool];
 <div class="wilds river-place">
   <article class="wild river" data-river style={`--hw:${W.h};--hn:${N.h}`} aria-label="miltoast and harness-loop">
     <div class="wild-scene">
+      <slot />
       <picture data-still>
         <source media="(min-width: 76rem)" srcset="/work/river-wide-winter-dark.png" />
         <img class="still" src="/work/river-narrow-winter-dark.png" alt="" width="216" height={N.h} loading="lazy" decoding="async" />

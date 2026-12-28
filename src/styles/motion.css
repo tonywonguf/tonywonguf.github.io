@@ -13,6 +13,15 @@
   position: absolute;
   inset: 0 0 auto;
 }
+/* Around a full section: the pieces can go from its top to its end. */
+.place {
+  position: relative;
+}
+.place > .deep {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
 /* The scenes and their pieces go to the edges of the page; the root cuts them there. */
 .work:has(.wilds) {
   overflow-x: visible;
@@ -22,9 +31,6 @@
 }
 .work > .deep {
   margin-inline: calc(50% - 50cqw);
-}
-.from-river {
-  --o: var(--space-4);
 }
 .from-papers {
   --o: calc(var(--space-4) + var(--step-3) * 1.1 + var(--space-2));
@@ -47,6 +53,32 @@
   width: 100%;
   height: 100%;
 }
+/* A piece whose height the page decides: its upper part, and its lower edge at the end. */
+.fit {
+  --cut: calc(30 * var(--c));
+  height: var(--fn, calc(var(--h) * var(--c)));
+}
+.fit > div {
+  position: absolute;
+  inset: 0 0 var(--cut);
+  overflow: clip;
+}
+.fit > div + div {
+  inset: auto 0 0;
+  height: var(--cut);
+}
+.fit picture {
+  height: calc(var(--h) * var(--c));
+}
+.fit > div + div picture {
+  position: absolute;
+  bottom: 0;
+}
+/* Below the scene of the saola on a phone: the key, then the space to the river. */
+.wild-saola {
+  --foot: calc(var(--space-1) + 3.75rem);
+  --ledge: calc(18 * var(--c) + var(--foot) + var(--space-4));
+}
 .deep img {
   max-width: none;
   image-rendering: pixelated;
@@ -54,7 +86,8 @@
 /* Far things are behind the ground, so a trunk or a stone tooth comes out of it. */
 .piece.far,
 .piece.mid,
-.piece.close:not([data-piece="canopy"]) {
+.piece.close:not([data-piece="canopy"]),
+.from-papers .water {
   z-index: -3;
 }
 .water {
@@ -157,7 +190,7 @@
 }
 .end-text {
   position: relative;
-  padding-top: 2.25rem;
+  padding-top: calc(20 * var(--c));
 }
 .end-text h2 {
   font-size: clamp(2.5rem, 2rem + 2.4vw, 4rem);
@@ -199,6 +232,19 @@ main + .foot {
   align-content: end;
 }
 
+/* Water and controls stay apart: a wide control ends before the fall beside it. */
+@media (max-width: 75.99rem) {
+  .wild-saola .ctl.ctl-talk {
+    margin-right: max(var(--gutter), 50cqw - 71 * var(--c) + 0.75rem);
+  }
+  .end-text > :not(h2) {
+    max-width: min(24rem, 50cqw + 79 * var(--c) - var(--gutter) - 0.75rem);
+  }
+  /* The roots hang from the lower edge of the ledge. */
+  .piece[data-piece="drips"] {
+    top: calc(181 * var(--c) + var(--foot) + var(--space-4));
+  }
+}
 @media (min-width: 37.5rem) {
   .deep,
   .end {
@@ -219,6 +265,9 @@ main + .foot {
     --w: var(--ww);
     --h: var(--hw);
     --y: var(--yw);
+  }
+  .fit {
+    height: var(--fw, calc(var(--h) * var(--c)));
   }
   .water {
     --x: var(--xw);

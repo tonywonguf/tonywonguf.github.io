@@ -261,6 +261,16 @@ const grain = (k) => [0, 0, 8 / 64, 0, 16 / 64][(k * 73 + 41) % 5];
 /** True for a tile that a screen shows well enough to play on. half: half the width of the screen. */
 export const inside = ({ mid }, half) => Math.abs(mid[0]) < half - 1 && mid[1] > 4;
 
+export const GLOW = 6; // the steps in which a warm tile goes out
+export const GLOW_MS = 1500;
+/** How warm a tile is, 0 to GLOW, some ms after the pointer left it. */
+export const warmth = (ms) => Math.max(0, Math.min(GLOW, Math.ceil(GLOW * (1 - ms / GLOW_MS))));
+/** The points of a quick move, so that the trail has no holes. step: the distance between two. */
+export function between([ax, ay], [bx, by], step) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+  return Array.from({ length: n }, (_, i) => [ax + ((bx - ax) * (i + 1)) / n, ay + ((by - ay) * (i + 1)) / n]);
+}
+
 /** What lies on the floor. season: null draws food with no fruit. order: -1, or the place of the tile in the snake (0 = head). */
 export function newLook(n, season = "winter") {
   return {
@@ -271,6 +281,7 @@ export function newLook(n, season = "winter") {
     food: new Uint8Array(n),
     route: new Uint8Array(n),
     lit: new Uint8Array(n),
+    warm: new Uint8Array(n), // the trail of the pointer: 0, or 1 to GLOW
     hot: -1, // the tile under the pointer
     head: null, // { tile, x, y, dx, dy, to }: the head fills its tile up to the line "to"
     tail: null, // the same for the tile that the tail leaves
@@ -333,6 +344,7 @@ export function cell(view, look, x, y) {
   }
   if (look.route[k] && far < 3) return ACCENT;
   if (look.lit[k]) return LIT;
+  if (look.warm[k]) return t < (0.7 * look.warm[k]) / GLOW ? ACCENT + PALE : LIT;
   return t < grain(k) ? SPECK : SLAB;
 }
 

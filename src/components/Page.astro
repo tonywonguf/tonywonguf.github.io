@@ -8,6 +8,8 @@ import River from "./River.astro";
 import Papers from "./Papers.astro";
 import Deep from "./Deep.astro";
 import End from "./End.astro";
+import { INTO, PIECES } from "../lib/motion/deep.js";
+import { RIVER as FLOW } from "../lib/river/layout.js";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -52,6 +54,14 @@ const more = moreWork(repos, { topic: site.moreWork.topic, exclude: site.moreWor
 const RIVER = ["miltoast", "harness-loop"];
 const inRiver = isMain && RIVER.every((n) => more.some((r: any) => r.name === n));
 const urls = Object.fromEntries(more.map((r: any) => [r.name, r.url]));
+// The place behind the page: the last fall of the river goes behind its bank and comes out over
+// the hill of papers, and the earth below the hill goes down into the last place.
+const { wide: RW, narrow: RN } = FLOW;
+const cells = (n: number) => `calc(${n} * var(--c))`;
+const LAP = "3rem";
+const behind = `calc(-1 * var(--o) - ${LAP})`;
+const down = (k: "wide" | "narrow") => `calc(100% - var(--o) + ${cells(INTO[k] - (PIECES as any).deep[k].y)})`;
+const earth = { wide: down("wide"), narrow: down("narrow") };
 const rest = inRiver ? more.filter((r: any) => !RIVER.includes(r.name)) : more;
 
 // The static dot picture of each card: the first paint and the no-script view.
@@ -168,16 +178,16 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       )}
 
       {inRiver && (
-        <Deep
-          from="from-river"
-          show={[["shore", "set"]]}
-          falls={[
-            { wide: { x: 416, y: "calc(182 * var(--c))", h: "calc(80 * var(--c) + var(--space-6) - var(--space-4) + var(--space-5))" }, narrow: { x: 16, y: "calc(428 * var(--c))", h: "calc(33 * var(--c))", w: 18 } },
-            { narrow: { x: 174, y: "calc(461 * var(--c))", h: "calc(110 * var(--c))", w: 16 } },
-          ]}
-        />
+        <River urls={urls}>
+          <Deep
+            show={[["shore", "set"]]}
+            falls={[
+              { wide: { x: RW.last[0], y: cells(RW.down + 28), h: cells(RW.h - RW.down + 2) }, narrow: { x: RN.last[0], y: cells(RN.h - 24), h: cells(33), w: 18 } },
+              { narrow: { x: 174, y: cells(RN.h + 9), h: cells(28), w: 16 } },
+            ]}
+          />
+        </River>
       )}
-      {inRiver && <River urls={urls} />}
       {rest.length > 0 && (
         <div class="more">
           <h3>More on GitHub</h3>
@@ -194,13 +204,15 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
     </section>
 
     {isMain && (
-      <Deep
-        from="from-papers"
-        show={[["hills", "far"], ["ridge", "mid"], ["deep", "set"]]}
-        falls={[{ wide: { x: 416, y: "calc(120 * var(--c))", h: "calc(74 * var(--c))" }, narrow: { x: 174, y: "calc(150 * var(--c))", h: "calc(150 * var(--c))", w: 16 } }]}
-      />
+      <div class="place">
+        <Deep
+          from="from-papers"
+          show={[["hills", "far"], ["ridge", "mid"], ["deep", "set", earth]]}
+          falls={[{ wide: { x: RW.last[0], y: behind, h: `calc(${cells(48)} + var(--o) + ${LAP})` }, narrow: { x: 174, y: behind, h: `calc(${cells(36)} + var(--o) + ${LAP})`, w: 16 } }]}
+        />
+        <Papers about={variant.about} caption={site.koiCaption} />
+      </div>
     )}
-    {isMain && <Papers about={variant.about} caption={site.koiCaption} />}
     {!isMain && (<section id="about" class="about wrap" aria-labelledby="about-h">
       <div class="about-text">
         <h2 id="about-h">About</h2>

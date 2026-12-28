@@ -113,6 +113,7 @@ export async function start(floor, { reduced, note, button, place }) {
   let shown = 0;
   let meals = []; // how far each meal is in the snake
   let waves = [];
+  let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
   let turn = [1, 0];
   let tops = []; // the cells under the eyes, the tongue, the sparkle and the weather
@@ -324,6 +325,24 @@ export async function start(floor, { reduced, note, button, place }) {
     for (let k = 0; k < look.lit.length; k++) flag(look.lit, k, on.has(k) ? 1 : 0);
   }
 
+  // The tiles that the pointer goes over light up, their neighbours a little less.
+  function warm(from, to, now) {
+    if (reduced()) return;
+    for (const [x, y] of F.between(from ?? to, to, V.layout.unit)) {
+      const k = V.ids[Math.floor(y) * V.cols + Math.floor(x) - V.left] ?? -1;
+      if (k < 0 || !V.down[k]) continue;
+      glow.set(k, now);
+      for (const v of V.tiles[k].adj) if (V.down[v]) glow.set(v, Math.max(glow.get(v) ?? 0, now - F.GLOW_MS * 0.6));
+    }
+  }
+  function showGlow(now) {
+    for (const [k, at] of glow) {
+      const w = F.warmth(now - at);
+      flag(look.warm, k, w);
+      if (!w) glow.delete(k);
+    }
+  }
+
   let raf = 0;
   let last = 0;
   let visible = true;
@@ -346,6 +365,7 @@ export async function start(floor, { reduced, note, button, place }) {
     setEnds();
     if (shown < route.length) showRoute(now);
     showWaves(now);
+    showGlow(now);
     draw(now);
     wake();
   }
@@ -406,7 +426,9 @@ export async function start(floor, { reduced, note, button, place }) {
   });
   place.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
+    const from = pointer;
     pointer = cellAt(e);
+    warm(from, pointer, performance.now());
     const k = V.ids[Math.floor(pointer[1]) * V.cols + Math.floor(pointer[0]) - V.left] ?? -1;
     const hot = !e.target.closest("a, button") && V.ground.local.has(k) ? k : -1;
     if (hot === look.hot) return;
@@ -469,6 +491,7 @@ export async function start(floor, { reduced, note, button, place }) {
     meals = [];
     eaten = null;
     waves = [];
+    glow = new Map();
     dirty.clear();
     setSize();
     if (V.name === same) setSnake(body, food);

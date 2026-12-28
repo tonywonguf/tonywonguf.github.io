@@ -7,6 +7,9 @@ import { dither, grid, limb, outline, put, rect, rng, stamp, at, T } from "../an
 import { grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { SPECTRE } from "../spectre.js";
+import { DESK } from "../animals/desk.js";
+import { PAPERS } from "../animals/papers.js";
+import { RIVER } from "../river/layout.js";
 import { createEnd, paintEnd } from "./end.js";
 
 const SCENE = { wide: 460, narrow: 216 };
@@ -14,7 +17,10 @@ export const WIDTH = { wide: 660, narrow: 420 };
 /** From an x of a scene to an x of a piece. */
 export const inPiece = (kind, x) => x + (WIDTH[kind] - SCENE[kind]) / 2;
 
-// h: the height in cells. y: the top, in cells from the anchor in the page.
+// How far the earth goes down into the last place, in cells. The words there begin below it.
+export const INTO = { wide: 40, narrow: 16 };
+// h: the height in cells. y: the top, in cells from the anchor in the page. The numbers of a
+// scene come from its layout, so a new height of the scene moves its piece too.
 export const PIECES = {
   far: { wide: { h: 372, y: -10 }, narrow: { h: 560, y: -10 } },
   mid: { wide: { h: 372, y: -10 }, narrow: { h: 560, y: -10 } },
@@ -22,14 +28,14 @@ export const PIECES = {
   earth: { wide: { h: 130, y: 74 }, narrow: { h: 126, y: 80 } },
   roots: { wide: { h: 74, y: 196 }, narrow: { h: 60, y: 196 } },
   wood: { wide: { h: 206, y: -14 }, narrow: { h: 226, y: -34 } },
-  ledge: { wide: { h: 40, y: 166 }, narrow: { h: 72, y: 173 } },
-  drips: { wide: { h: 62, y: 194 }, narrow: { h: 40, y: 236 } },
-  shore: { wide: { h: 182, y: 62 }, narrow: { h: 122, y: 370 } },
+  ledge: { wide: { h: 40, y: DESK.wide.floor - 6 }, narrow: { h: 72, y: DESK.narrow.floor - 6 } },
+  drips: { wide: { h: 62, y: DESK.wide.h + 12 }, narrow: { h: 40, y: 0 } },
+  shore: { wide: { h: 182, y: RIVER.wide.h - 146 }, narrow: { h: 122, y: RIVER.narrow.h - 82 } },
   hills: { wide: { h: 120, y: -46 }, narrow: { h: 110, y: -34 } },
   ridge: { wide: { h: 110, y: -24 }, narrow: { h: 90, y: -16 } },
-  deep: { wide: { h: 292, y: 34 }, narrow: { h: 440, y: 26 } },
+  deep: { wide: { h: PAPERS.wide.h - 34 + INTO.wide, y: 34 }, narrow: { h: 560, y: 26 } },
   cave: { wide: { h: 250, y: -20 }, narrow: { h: 330, y: -20 } },
-  teeth: { wide: { h: 70, y: 8 }, narrow: { h: 56, y: 8 } },
+  teeth: { wide: { h: 70, y: 18 }, narrow: { h: 56, y: 0 } },
   end: { wide: { h: 262, y: 0 }, narrow: { h: 350, y: 0 } },
 };
 
@@ -143,8 +149,8 @@ const PAINT = {
   },
   drips(g, wide, X) {
     const list = wide
-      ? [[-60, 50, 3], [-14, 38, 3], [10, 58, 4], [132, 30, 2], [174, 24, 2], [204, 48, 3], [226, 34, 2], [248, 54, 3], [400, 46, 3], [440, 58, 4], [476, 40, 3], [520, 54, 3]]
-      : [[-50, 34, 3], [-10, 30, 2], [12, 12, 2], [118, 12, 2], [160, 14, 2], [206, 36, 3], [244, 30, 3]];
+      ? [[-60, 50, 3], [-14, 38, 3], [10, 58, 4], [174, 24, 2], [204, 48, 3], [226, 34, 2], [248, 54, 3], [400, 46, 3], [440, 58, 4], [476, 40, 3], [520, 54, 3]]
+      : [[-50, 34, 3], [-10, 30, 2], [160, 14, 2], [206, 36, 3], [244, 30, 3]];
     list.forEach(([x, n, w], i) => root(g, X(x), 0, n, i + 40, w));
   },
   // The banks of the river, and the rock under it down to the next open place.
@@ -183,13 +189,13 @@ const PAINT = {
     for (let x = 0; x < g.w; x++) if (Math.abs(x - g.w / 2) > w * 0.47) rect(g, x, Math.round(edge(x)), 1, 2, T.snow);
     grass(g, (x) => (Math.abs(x - g.w / 2) > w * 0.48 ? Math.round(edge(x)) - 1 : -9), 0, g.w, 19);
     // Bands of older earth.
-    for (const [k, y1] of (wide ? [180, 214, 246] : [214, 268, 330, 388]).entries())
+    for (const [k, y1] of (wide ? [216, 230] : [214, 268, 330, 388, 446]).entries())
       for (let x = 0; x < g.w; x++) {
         const y = Math.round(y1 + Math.sin(x / (41 + k * 9) + k) * 5 + Math.sin(x / 13) * 1.2);
         if (x % (17 + k * 5) < 11 + k) put(g, x, y, T.g3);
         for (let j = 1; j < 9; j++) if (0.55 - j / 16 > threshold(x, y + j) && at(g, x, y + j)) put(g, x, y + j, T.g2);
       }
-    const spots = wide ? [[-58, 200, 0], [34, 236, 2], [126, 262, 5], [214, 228, 1], [470, 210, 3], [250, 264, 4]] : [[-40, 230, 0], [22, 372, 2], [190, 396, 1], [96, 402, 4], [240, 280, 3]];
+    const spots = wide ? [[-58, 200, 0], [24, 222, 2], [168, 226, 5], [470, 210, 3]] : [[-40, 230, 0], [-22, 372, 2], [234, 396, 1], [240, 280, 3]];
     for (const [x, y, turn] of spots) stamp(g, tile(4, turn, T.g2, T.g3), X(x), y - 8);
   },
   cave(g, wide) {

@@ -10,6 +10,7 @@ import { RULES, applyRules, parseRules } from "../lib/phrases.js";
 import { LAYOUT, spot, tags } from "../lib/animals/web.js";
 import { HILL, bubbles, working } from "../lib/animals/hill.js";
 import { DESK } from "../lib/animals/desk.js";
+import { RIVER } from "../lib/river/layout.js";
 import { first, known, names } from "../lib/animals/first.js";
 import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
 import { toneCss } from "../lib/animals/tones.js";
@@ -28,6 +29,12 @@ const L: any = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
 const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
 const box = ([wx, wy, ww, wh]: number[], [nx, ny, nw, nh]: number[]) => `${at(wx, wy, nx, ny)};--bw:${ww};--bh:${wh};--bwn:${nw};--bhn:${nh}`;
 const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HILL[kind].xs[i]));
+// The water that goes from the floor of the saola down into the pool of the river. foot: the
+// control below the scene.
+const pour = (k: "wide" | "narrow", foot: string) => ({
+  y: `calc(${DESK[k].floor} * var(--c))`,
+  h: `calc(${DESK[k].h - DESK[k].floor + RIVER[k].pool.top + 1} * var(--c) + ${foot} + var(--space-4))`,
+});
 ---
 <style is:inline set:html={toneCss(palettes)} />
 <noscript><style is:inline>.ctl, .acts { display: none !important; }</style></noscript>
@@ -62,8 +69,8 @@ const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HI
           {w.id === "murmel" && <Deep show={[["earth", "set"], ["roots", "grow"]]} near="left" />}
           {w.id === "saola" && (
             <Deep
-              show={[["wood", "far"], ["ledge", "set"], ["drips", "grow"]]}
-              falls={[{ wide: { x: 146, y: "calc(171 * var(--c))", h: "calc(82 * var(--c) + var(--space-4))", w: 16 }, narrow: { x: 179, y: "calc(179 * var(--c))", h: "calc(86 * var(--c) + var(--space-1) + 3.75rem + var(--space-4))", w: 14 } }]}
+              show={[["wood", "far"], ["ledge", "set", { narrow: "var(--ledge)" }], ["drips", "grow"]]}
+              falls={[{ wide: { x: 146, ...pour("wide", "0px"), w: 16 }, narrow: { x: RIVER.narrow.fall[0], ...pour("narrow", "var(--foot)"), w: 14 } }]}
               near="right"
             />
           )}

@@ -7,8 +7,8 @@ import "../styles/motion.css";
 
 type Size = { x: number; y: string; h: string; w?: number };
 interface Props {
-  /** A list of [piece, how it moves]. */
-  show?: [string, "set" | "far" | "mid" | "close" | "grow"][];
+  /** A list of [piece, how it moves, its height as a CSS length if the page decides it]. */
+  show?: [string, "set" | "far" | "mid" | "close" | "grow", { wide?: string; narrow?: string }?][];
   /** Falling water: the left edge in cells of the scene, the top and the height as CSS lengths. */
   falls?: { wide?: Size; narrow?: Size }[];
   tiles?: boolean;
@@ -24,13 +24,15 @@ const size = (id: string) => `--ww:${WIDTH.wide};--hw:${P[id].wide.h};--yw:${P[i
 const SHARD = [[6, 0, 118], [21, -26, 74], [47, -8, 96], [61, -30, 132], [73, 2, 64], [86, -16, 112], [94, 6, 88]].slice(0, SHARDS);
 ---
 <div class:list={["deep", from]} aria-hidden="true">
-  {show.map(([id, move]) => {
+  {show.map(([id, move, fit]) => {
     const picture = (
       <picture data-still>
         <source media="(min-width: 76rem)" srcset={src(id, "wide")} />
         <img src={src(id, "narrow")} alt="" width={WIDTH.narrow} height={P[id].narrow.h} loading="lazy" decoding="async" />
       </picture>
     );
+    // The upper part and the lower edge are two windows on one picture, so the piece can be shorter.
+    if (fit) return <div class={`piece ${move} fit`} style={`${size(id)}${fit.wide ? `;--fw:${fit.wide}` : ""}${fit.narrow ? `;--fn:${fit.narrow}` : ""}`} data-piece={id}><div>{picture}</div><div>{picture}</div></div>;
     return <div class={`piece ${move}`} style={size(id)} data-piece={id}>{move === "grow" ? <div class="grown">{picture}</div> : picture}</div>;
   })}
   {falls.map(({ wide, narrow }) => (
