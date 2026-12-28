@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a sheet > draws each size, mark, wind and light set 1`] = `
+[
+  "6ec96117 6ec96117 6ec96117 6ec96117 53d5f7ed 53d5f7ed 53d5f7ed 53d5f7ed",
+  "29ecda19 29ecda19 29ecda19 29ecda19 232ac113 232ac113 232ac113 232ac113",
+  "56cc6d06 56cc6d06 56cc6d06 56cc6d06 bd01352c bd01352c bd01352c bd01352c",
+  "55ad2987 55ad2987 90dd9897 90dd9897 5e2aaa9b 5e2aaa9b a58edf71 a58edf71",
+  "7d71a165 97a2a4f4 6cddb32e 860eb6bf 882d6048 882d6048 35261609 35261609",
+  "272c78c2 272c78c2 92f12b01 92f12b01 dd60eac2 aee7a820 736ce591 00eba773",
+  "a0df735a a0df735a f8d47e4e f8d47e4e 96365c7c 96365c7c 2fc37753 2fc37753",
+  "da40e9aa e56fe932 8db6952d b29995b5 bf2d3279 bf2d3279 62ad6596 62ad6596",
+  "b7908a9b b7908a9b 3d19281a 3d19281a 81bbacd8 ad27588c 6ccd154d 4051e119",
+  "057fa7d8 057fa7d8 154d2b91 154d2b91 71ef9d7f 71ef9d7f 863e208d 863e208d",
+  "fc7e1a38 6094a074 9b38da2b 07d26067",
+]
+`;
+
+exports[`the hill (narrow) > the pictures of a full play 1`] = `
+[
+  "9756a695 d099744c 1b706217 2882469a a03dc602 4aee4b2a 976d822a 47a2e438",
+  "24bba274 a32e0d87 96584704 b8e94829 ea4d9fa4 900ba089 86dfba20 fee5544c",
+  "9ea6176d a9e4dd5b 69101316 4b620c82 79b8e6dd 06e64030 b27de02a 69495a15",
+  "af8e3faa 241e45f0 f5d6c8eb f5d6c8eb edbdedcf ad1ca3fc 9763c34d 08b07fba",
+  "1f1cf2bd 06a00b33 1eed54f5 7a32fe53 8ddc1463 85a905df c5172bc1 c5172bc1",
+  "4cf0de3c 4cf0de3c 4739e60e c78d40c5 4e6ab538 ed01fe84",
+]
+`;
+
+exports[`the hill (wide) > the pictures of a full play 1`] = `
+[
+  "30d5abaa 03c998be dffd74fa 37de5949 089a92b4 12e5e412 b6941464 57dd7e38",
+  "f146bf5c 62450ca0 b0ddcdb4 44cee1e5 7e94a158 b38565e1 1c628440 f6b28980",
+  "68899d30 bdcc5e52 304570d6 7d074e7e 0bb47adf d5c7d2e4 99a70b2f ba69c308",
+  "5184350e b1c67d7c 600e44bb 1fe8006b d213729e 11f7eecd 79882bca 9271059e",
+  "f2609ba3 100a9e65 579ef88a 5f11367a 5c23b319 ecb834d6 9f86715b 9f86715b",
+  "cb4d80f4 cb4d80f4 402e254e b873c579 ecb834d6 38c6d29c",
+]
+`;
+
+exports[`the otter > draws each pose with its breath, its eyes, its tail and the stamp 1`] = `
+[
+  "bf1f384c 0de224e7 a8d767e3 38dcb63b 7ac4b6e6 17537cc8 840ba699 226e2e96",
+  "af59ae8e a371661e",
+]
+`;

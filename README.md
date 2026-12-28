@@ -53,6 +53,15 @@ At build time, `src/pages/work/[still].png.ts` draws the first picture of each s
 
 The start data, the ideas and the example prompts are in `src/content/animals.json`.
 
+## The 600 papers
+
+The About section of the main page is a hill with 600 papers (`src/components/Papers.astro`, `src/scripts/papers.js`, `src/styles/papers.css`). An otter grades one paper with a stamp. Then a script grades all of them, and the otter leans back. The flag, the books and the sign each say a fact. A frog on the stones of the koi pond says who Tony is, and it puffs its throat after a touch. The role pages keep their paragraph.
+
+- `src/lib/animals/papers.js` has the hill, the sheets and the rules. `otter.js` and `frog.js` have the two animals.
+- `src/pages/about/[still].png.ts` draws the first pictures at build time.
+- The words are in `src/content/papers.json`. A screen reader, and a page with no script, have the full text.
+- On a desktop the section is one picture that fits in a window of 1280 by 800. The words, the otter and the pond stand on one ground line. On a phone the land goes on from the hill to the pond.
+
 ## Card worlds and the dive
 
 The main projects now show as animal scenes, so no page shows the card worlds of Kumodesu, Murmel and saola. The other projects on the role pages still use the cards and the dive.
@@ -115,9 +124,9 @@ The pond comes from the repository `tonywonguf/koi-grain` (see its `docs/pond.md
 
 The pond is clean pixel art (koi-grain branch `claude/koi-pond`): one flat dark water color with a soft dither only near the rim, a few moving glints and pixel ripple rings, flat stones with a 1 px top highlight and a 1 px bottom shadow, and a big koi (0.82 units long, about two times its old size on the screen) in 2 to 3 solid tones with a 1 px outline and a pixel drop shadow. The seasonal detail: petals in spring, a lily pad in summer, leaves in autumn and a thin ice edge in winter. All pond colors come from the five palette tokens (`pondColors` in koi-grain `web/pond-frame.js`).
 
-The About part gives the pond the wider column: the pond is about 693 px wide on a 1440 px screen (pass 5: 579 px), and the About text keeps at least 22rem. On a phone, the pond fills the width inside the page margins.
+On the main page the pond is a part of the land of the 600 papers. On a role page, the About part gives the pond the wider column: the pond is about 693 px wide on a 1440 px screen (pass 5: 579 px), and the About text keeps at least 22rem. On a phone, the pond fills the width inside the page margins.
 
-The caption under the pond is a small plate in the pixel style of the page: a pixel koi, the label "koi-grain", a dotted 3 px rule in the line colour and the text of `koiCaption` in `src/content/site.json`.
+On a role page, the caption under the pond is a small plate in the pixel style of the page: a pixel koi, the label "koi-grain", a dotted 3 px rule in the line colour and the text of `koiCaption` in `src/content/site.json`. The main page shows only the first part of that text.
 
 ## Analytics
 

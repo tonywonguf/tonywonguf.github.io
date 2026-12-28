@@ -17,10 +17,10 @@ export const PAPERS = {
     flag: [96, 5, 54, 24], board: [199, 0, 62, 29], sign: [326, 9, 50, 23], books: [158, 54],
   },
   narrow: {
-    w: 216, h: 201, floor: 191, x: 92, ridge: 30, start: 39, bend: 8, side: [6, 210],
+    w: 216, h: 203, floor: 193, x: 92, ridge: 30, start: 39, bend: 8, side: [6, 210],
     rows: [...many(8, 50, 3, 3, 4), ...many(4, 32, 5, 7, 7), ...many(3, 24, 7, 10, 11)],
-    fade: 201,
-    flag: [21, 3, 47, 23], board: [80, 0, 60, 28], sign: [150, 158, 46, 23], books: [22, 48],
+    fade: 203,
+    flag: [21, 3, 47, 23], board: [80, 0, 60, 28], sign: [150, 160, 46, 23], books: [22, 48],
   },
 };
 const STUMP = [20, 26, 19]; // from the hip: left edge, width, height
@@ -163,8 +163,8 @@ export function sheet(w, h, mark, lean, light = false) {
         for (let i = 0; i < w - 1; i++) put(g, 2 + i, y - i, text);
       } else {
         const lo = Math.round(n * 0.36);
-        line(g, 1 + (big > 1), y0 + n - lo - (big > 1) + k - (big > 1), 1 + lo, y0 + n - 1 - (big > 1) + k, text);
-        line(g, 1 + lo, y0 + n - 1 - (big > 1) + k, w - (big > 1), y0 + 1 - (big > 1) + k, text);
+        line(g, 2, y0 + n - lo - 2 + k, 1 + lo, y0 + n - 2 + k, text);
+        line(g, 1 + lo, y0 + n - 2 + k, w - 1, y0 + k, text);
       }
     }
   }

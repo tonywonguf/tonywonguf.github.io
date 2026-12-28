@@ -17,6 +17,7 @@ The site is one pixel world. The same dither, the same cell and the same season 
 
 - The snake moves on Spectre tiles, an aperiodic tiling.
 - The koi grows from the GitHub activity of Tony.
+- About is a hill with 600 papers. An otter grades one by hand, and a script grades the rest. A frog at the pond speaks for Tony.
 - The main projects are animals that do the work of the tool: a spider, marmots and a saola. The picture shows the rule of the tool. The words are page text beside it.
 - The season comes from the date of the visitor. Light and dark mode come from the system.
 
@@ -44,6 +45,8 @@ Headings use sentence case. There is no small label in capitals above a heading.
 ## Spacing and layout
 
 Use the tokens `--space-1` to `--space-6`, `--wrap` and `--gutter`. Never write a raw spacing value in a layout rule. The left edge of the text is the same on the full page. The first screen is the only exception: its text stands in the middle of a clearing. A block that a finger uses is 44 px high or more.
+
+About is one piece of land. The hill, the words with their keys, the otter and the pond stand on the same ground. An answer comes at the place of the first words, and the keys do not move.
 
 The page has different block shapes. Three equal cards in a row are not a shape that this site uses for new work.
 

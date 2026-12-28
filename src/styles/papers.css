@@ -313,7 +313,7 @@ button.thing:active span {
   }
   .papers-do {
     left: var(--gutter);
-    bottom: calc(65 * var(--c));
+    bottom: calc(62 * var(--c));
     width: 20rem;
   }
   .papers-do .key {

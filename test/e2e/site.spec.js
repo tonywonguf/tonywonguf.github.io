@@ -561,12 +561,13 @@ test.describe("phones (G9)", () => {
   });
 });
 
+// The role pages keep the About text beside a large pond. The main page has its own test file (papers.spec.js).
 test.describe("about and koi pond (G8)", () => {
   test("the pond loads near the view, uses the page tokens and follows the mode toggle", async ({ page }) => {
     const errs = watchErrors(page);
     const urls = [];
     page.on("request", (r) => urls.push(new URL(r.url()).pathname));
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     const fig = page.locator("figure[data-koi-slot]");
     await expect(fig.locator("figcaption .koi-cap-text")).toHaveText("This koi grows from my GitHub activity, rebuilt daily.");
     await expect(fig.locator("figcaption .koi-cap-tag")).toHaveText("koi-grain");
@@ -631,7 +632,7 @@ const pondBox = (page) =>
 test.describe("koi pond, pass 7", () => {
   test("desktop: the pond is 680 to 720 px wide, and the About text keeps its room", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     const fig = page.locator("figure[data-koi-slot]");
     await fig.scrollIntoViewIfNeeded();
     await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
@@ -647,7 +648,7 @@ test.describe("koi pond, pass 7", () => {
   test("phone: the pond is full width with the page margins", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
-    await page.goto("/?gl=1");
+    await page.goto(`${cardPage}?gl=1`);
     const fig = page.locator("figure[data-koi-slot]");
     await fig.scrollIntoViewIfNeeded();
     await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
@@ -664,7 +665,7 @@ test.describe("koi pond, pass 7", () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", colorScheme: "light" });
     const page = await ctx.newPage();
     const errs = watchErrors(page);
-    await page.goto("/?season=spring");
+    await page.goto(`${cardPage}?season=spring`);
     const fig = page.locator("figure[data-koi-slot]");
     await fig.scrollIntoViewIfNeeded();
     await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
@@ -673,7 +674,7 @@ test.describe("koi pond, pass 7", () => {
     const shots = { spring: await canvas.evaluate((c) => c.toDataURL()) };
     // No switcher (pass 9): ?season= picks each season.
     for (const season of ["summer", "autumn", "winter"]) {
-      await page.goto(`/?season=${season}`);
+      await page.goto(`${cardPage}?season=${season}`);
       await expect(page.locator("html")).toHaveAttribute("data-season", season);
       await fig.scrollIntoViewIfNeeded();
       await expect(fig).toHaveClass(/has-pond/, { timeout: 15000 });
