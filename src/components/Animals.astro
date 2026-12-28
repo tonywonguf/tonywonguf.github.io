@@ -2,6 +2,7 @@
 // The three projects as animals that do the work: a spider, marmots and a saola. The HTML holds
 // the first state of each scene (picture and text); src/scripts/animals.js makes it move.
 import Icon from "./Icon.astro";
+import Deep from "./Deep.astro";
 import data from "../content/animals.json";
 import demo from "../content/work-demo.json";
 import palettes from "../content/palettes.json";
@@ -58,6 +59,14 @@ const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HI
           {w.id === "saola" && <div class="ctl ctl-talk"><button type="button" class="key key-talk" data-talk>{t.button}</button></div>}
         </div>
         <div class="wild-scene">
+          {w.id === "murmel" && <Deep show={[["earth", "set"], ["roots", "grow"]]} near="left" />}
+          {w.id === "saola" && (
+            <Deep
+              show={[["wood", "far"], ["ledge", "set"], ["drips", "grow"]]}
+              falls={[{ wide: { x: 146, y: "calc(171 * var(--c))", h: "calc(82 * var(--c) + var(--space-4))", w: 16 }, narrow: { x: 179, y: "calc(179 * var(--c))", h: "calc(86 * var(--c) + var(--space-1) + 3.75rem + var(--space-4))", w: 14 } }]}
+              near="right"
+            />
+          )}
           {/* Winter dark is the set of the page with no script; boot.js puts in the set of the visitor. */}
           <picture data-still>
             <source media="(min-width: 76rem)" srcset={`/work/${w.id}-wide-winter-dark.png`} />

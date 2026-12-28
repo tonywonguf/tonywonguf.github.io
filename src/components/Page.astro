@@ -6,6 +6,8 @@ import Icon from "./Icon.astro";
 import Fruit from "./Fruit.astro";
 import River from "./River.astro";
 import Papers from "./Papers.astro";
+import Deep from "./Deep.astro";
+import End from "./End.astro";
 import site from "../content/site.json";
 import { variantData } from "../lib/load.js";
 import { encodeEmail } from "../lib/email.js";
@@ -110,6 +112,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
   </header>
 
   <main id="main">
+    <div class="air" aria-hidden="true" data-air></div>
     <section class="hero" aria-labelledby="name">
       <div class="hero-text">
         <h1 id="name">{site.name}</h1>
@@ -138,6 +141,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </div>
     </section>
 
+    {scenes.length > 0 && <Deep show={[["far", "far"], ["mid", "mid"], ["canopy", "close"]]} tiles />}
     <section id="work" class="work wrap" aria-labelledby="work-h">
       <h2 id="work-h">Selected work</h2>
       {scenes.length > 0 && <Animals items={scenes} />}
@@ -163,6 +167,16 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
         </ul>
       )}
 
+      {inRiver && (
+        <Deep
+          from="from-river"
+          show={[["shore", "set"]]}
+          falls={[
+            { wide: { x: 416, y: "calc(182 * var(--c))", h: "calc(80 * var(--c) + var(--space-6) - var(--space-4) + var(--space-5))" }, narrow: { x: 16, y: "calc(428 * var(--c))", h: "calc(33 * var(--c))", w: 18 } },
+            { narrow: { x: 174, y: "calc(461 * var(--c))", h: "calc(110 * var(--c))", w: 16 } },
+          ]}
+        />
+      )}
       {inRiver && <River urls={urls} />}
       {rest.length > 0 && (
         <div class="more">
@@ -179,6 +193,13 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       )}
     </section>
 
+    {isMain && (
+      <Deep
+        from="from-papers"
+        show={[["hills", "far"], ["ridge", "mid"], ["deep", "set"]]}
+        falls={[{ wide: { x: 416, y: "calc(120 * var(--c))", h: "calc(74 * var(--c))" }, narrow: { x: 174, y: "calc(150 * var(--c))", h: "calc(150 * var(--c))", w: 16 } }]}
+      />
+    )}
     {isMain && <Papers about={variant.about} caption={site.koiCaption} />}
     {!isMain && (<section id="about" class="about wrap" aria-labelledby="about-h">
       <div class="about-text">
@@ -201,15 +222,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
       </figure>
     </section>)}
 
-    <section id="contact" class="contact wrap" aria-labelledby="contact-h">
-      <h2 id="contact-h">Contact</h2>
-      <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
-      <div class="actions">
-        <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
-        <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
-        <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
-      </div>
-    </section>
+    <End email={email} />
   </main>
 
   <footer class="foot wrap">

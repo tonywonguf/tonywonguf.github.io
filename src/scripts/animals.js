@@ -10,6 +10,7 @@ import { createDesk, hear, hit, paintDesk, stepDesk } from "../lib/animals/desk.
 import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
 import { accept, addTask, answer, columnOf, tick } from "../lib/board.js";
 import { buildIndex, route } from "../lib/router.js";
+import { built, hold, order } from "../lib/motion/gate.js";
 import { RULES, applyRules, parseRules } from "../lib/phrases.js";
 
 const el = (tag, props = {}, ...kids) => {
@@ -46,6 +47,7 @@ class Scene {
     this.build(kind);
     const { w, h } = this.size();
     this.g = grid(w, h);
+    if (!this.reduced && !(this.part >= 1)) this.when = order(this.root.dataset.wild, this.size());
     this.canvas?.remove();
     this.canvas = el("canvas", { width: w, height: h });
     this.canvas.setAttribute("aria-hidden", "true");
@@ -60,8 +62,15 @@ class Scene {
   draw() {
     this.paint(this.g);
     const { a } = this.g;
+    if (this.when) this.enter(a);
     for (let i = 0; i < a.length; i++) this.px[i] = lut[a[i]];
     this.ctx.putImageData(this.img, 0, 0);
+  }
+  /** The scene builds itself while it comes in, and it never goes back. */
+  enter(a) {
+    this.part = Math.max(this.part ?? 0, built(this.box.getBoundingClientRect().top, innerHeight));
+    if (this.part >= 1) this.when = null;
+    else hold(a, this.when, this.part);
   }
   /** A point on the screen as a cell of the picture. */
   cell(x, y) {
@@ -72,7 +81,7 @@ class Scene {
     this.step(dt);
     // A quiet scene draws at half the rate: an animal at rest moves in slow steps.
     this.odd = !this.odd;
-    if (this.odd || this.lively()) this.draw();
+    if (this.odd || this.when || this.lively()) this.draw();
   }
 }
 

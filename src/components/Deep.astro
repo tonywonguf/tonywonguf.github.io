@@ -1,0 +1,48 @@
+---
+// Pieces of the one place behind the page (src/lib/motion/deep.js). Each one hangs on the box
+// around this component. src/styles/motion.css moves them with the scroll; with no script and
+// with reduced motion they are a still picture.
+import { FALL, PIECES, SHARDS, WIDTH } from "../lib/motion/deep.js";
+import "../styles/motion.css";
+
+type Size = { x: number; y: string; h: string; w?: number };
+interface Props {
+  /** A list of [piece, how it moves]. */
+  show?: [string, "set" | "far" | "mid" | "close" | "grow"][];
+  /** Falling water: the left edge in cells of the scene, the top and the height as CSS lengths. */
+  falls?: { wide?: Size; narrow?: Size }[];
+  tiles?: boolean;
+  near?: "left" | "right";
+  /** The way from the box around this to the zero line of the pieces. */
+  from?: string;
+}
+const { show = [], falls = [], tiles = false, near, from } = Astro.props;
+const P: any = PIECES;
+const src = (id: string, kind: string) => `/deep/${id}-${kind}-winter-dark.png`;
+const size = (id: string) => `--ww:${WIDTH.wide};--hw:${P[id].wide.h};--yw:${P[id].wide.y};--wn:${WIDTH.narrow};--hn:${P[id].narrow.h};--yn:${P[id].narrow.y}`;
+// Where each tile breaks off (percent of the width), its start and how deep it falls.
+const SHARD = [[6, 0, 118], [21, -26, 74], [47, -8, 96], [61, -30, 132], [73, 2, 64], [86, -16, 112], [94, 6, 88]].slice(0, SHARDS);
+---
+<div class:list={["deep", from]} aria-hidden="true">
+  {show.map(([id, move]) => {
+    const picture = (
+      <picture data-still>
+        <source media="(min-width: 76rem)" srcset={src(id, "wide")} />
+        <img src={src(id, "narrow")} alt="" width={WIDTH.narrow} height={P[id].narrow.h} loading="lazy" decoding="async" />
+      </picture>
+    );
+    return <div class={`piece ${move}`} style={size(id)} data-piece={id}>{move === "grow" ? <div class="grown">{picture}</div> : picture}</div>;
+  })}
+  {falls.map(({ wide, narrow }) => (
+    <div
+      class:list={["water", !wide && "narrow-only", !narrow && "wide-only"]}
+      style={[wide && `--xw:${wide.x - 230};--tw:${wide.y};--lw:${wide.h};--sw:${wide.w ?? FALL.w}`, narrow && `--xn:${narrow.x - 108};--tn:${narrow.y};--ln:${narrow.h};--sn:${narrow.w ?? FALL.w}`].filter(Boolean).join(";")}
+    >
+      <div class="grown"><picture class="run" data-still><img src={src("fall", "wide")} alt="" width={FALL.w} height={FALL.period * FALL.times} loading="lazy" decoding="async" /></picture></div>
+    </div>
+  ))}
+  {tiles && SHARD.map(([x, y, far], i) => (
+    <picture class="shard" data-still style={`--x:${x};--y:${y};--far:${far}`}><img src={src(`tile${i}`, "wide")} alt="" loading="lazy" decoding="async" /></picture>
+  ))}
+  {near && <picture class={`near near-${near}`} data-still><img src={src("near", "wide")} alt="" width="54" height="64" loading="lazy" decoding="async" /></picture>}
+</div>

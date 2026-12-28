@@ -1,0 +1,22 @@
+---
+// Contact is the last place of the page: the animals wait at a still lake with a mailbox. The
+// words are page text; src/scripts/motion.js moves the picture.
+import Icon from "./Icon.astro";
+import Deep from "./Deep.astro";
+import site from "../content/site.json";
+
+interface Props { email: { u: string; d: string } }
+const { email } = Astro.props;
+---
+<section id="contact" class="end" aria-labelledby="contact-h" data-end>
+  <Deep show={[["cave", "far"], ["end", "set"], ["teeth", "close"]]} falls={[{ wide: { x: 440, y: "calc(-46 * var(--c))", h: "calc(233 * var(--c))", w: 18 }, narrow: { x: 187, y: "calc(-60 * var(--c))", h: "calc(323 * var(--c))", w: 16 } }]} />
+  <div class="end-text wrap">
+    <h2 id="contact-h">Contact</h2>
+    <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
+    <div class="end-keys">
+      <a class="key" href="#contact" data-u={email.u} data-d={email.d} data-mail><Icon name="mail" />Email</a>
+      <a class="key slow" href={site.links.linkedin} data-hello="one"><Icon name="linkedin" />LinkedIn</a>
+      <a class="key slow" href={site.links.github} data-hello="two"><Icon name="github" />GitHub</a>
+    </div>
+  </div>
+</section>
