@@ -10,7 +10,7 @@ export function createPool(L, n = FISH) {
     const lobe = i % 9 < 5 ? 0 : i % 9 < 8 ? 1 : 2;
     return { lobe, a: r() * TAU, d: Math.sqrt(0.05 + 0.95 * r()), w: 0.75 + r() * 0.5, p: r() * TAU, tone: r(), x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, dir: 1, held: false, drop: false };
   });
-  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch, a: 0 }, aim: null, hits: [], reach: 0, grow: 1, load: [], lines: 0, halo: 0, wave: null };
+  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch }, aim: null, hits: [], reach: 0, grow: 1, load: [], lines: 0, halo: 0, wave: null };
   swim(p, 0);
   return p;
 }

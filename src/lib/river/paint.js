@@ -166,8 +166,9 @@ function paintBeaver(g, d) {
   const { L } = d;
   const s = grid(52, 40);
   const up = d.mode === "over" ? d.u < 0.7 : d.t - d.thump < 0.07 || (d.t - d.cheer < 0.8 && Math.floor(d.t * 9) % 2 === 0);
-  // It hops for a log that passed, and jumps over a log that did not.
-  const jump = d.mode === "over" ? Math.sin(Math.max(0, Math.min(1, (d.u - 0.1) / 0.62)) * Math.PI) * 17 : 0;
+  // It hops for a log that passed, and jumps over a log that did not. On a high dam it jumps less,
+  // because the verdict is above it.
+  const jump = d.mode === "over" ? Math.sin(Math.max(0, Math.min(1, (d.u - 0.1) / 0.62)) * Math.PI) * (17 - d.level * 1.6) : 0;
   const hop = d.t - d.cheer < 0.8 ? Math.round(Math.abs(Math.sin((d.t - d.cheer) * 12)) * 3) : 0;
   // The flat tail: it hits the dam one time for each few cases.
   const ty = up ? 20 : 30;

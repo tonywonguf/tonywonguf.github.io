@@ -53,6 +53,15 @@ At build time, `src/pages/work/[still].png.ts` draws the first picture of each s
 
 The start data, the ideas and the example prompts are in `src/content/animals.json`.
 
+## The river
+
+Below the three scenes, miltoast and harness-loop are one river (`src/components/River.astro`, `src/scripts/river.js`, `src/styles/river.css`). It uses the same grid, tones and still pictures as the animal scenes. Its logic is in `src/lib/river/`, and its texts are in `src/content/river.json`.
+
+- miltoast is a kingfisher over 2,000 fish (`pool.js`). The exact search of miltoast runs in the browser as WebAssembly (`src/lib/vectors.js`, `public/work/miltoast.wasm`). A tap sends a wave of light through all fish. Then a line goes to each of the nearest 20, and the bird gets them. The page shows the measured time of one search.
+- harness-loop is a beaver at its dam (`dam.js`). A log is a fix. The rule of harness-loop (`src/lib/gate.js`) decides on 24 simulated test cases if the log goes into the dam or over it. "Send a real fix" draws cases with a true effect, and "Send a lucky one" draws cases with none. The start numbers in `SEEDS` show the normal case for the first two presses of each button. After that, a real fix can fail and a lucky one can pass. `words.js` makes the verdict from the p value.
+
+To build the WebAssembly file again, start `scripts/miltoast-wasm/build.sh` with a checkout of miltoast.
+
 ## Card worlds and the dive
 
 The main projects now show as animal scenes, so no page shows the card worlds of Kumodesu, Murmel and saola. The other projects on the role pages still use the cards and the dive.

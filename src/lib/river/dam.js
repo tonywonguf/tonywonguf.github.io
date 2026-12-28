@@ -9,8 +9,9 @@ export const MOST = 5; // logs above the base; after that a new log takes the pl
 const NOISE = 0.6;
 // Each button has its own row of trials. These seeds show the normal case first: the first two real
 // fixes pass (18 better, 0 worse), and the first two lucky ones do not (11 better, 4 worse).
-// All later trials are as they come: a real fix can fail, and a lucky one can pass.
-export const SEEDS = { real: 1378, lucky: 2840 };
+// All later trials are as they come: a real fix can fail (the third one), and a lucky one can pass
+// (about 1 of 50, here the tenth one).
+export const SEEDS = { real: 1378, lucky: 5190 };
 const rows = () => Object.fromEntries(Object.entries(SEEDS).map(([kind, seed]) => [kind, { rng: new Rng(seed), n: 0 }]));
 /** old: the dam of the other page size. Its logs stay, and its rows of trials go on. */
 export function createDam(L, { built = 0, row = rows() } = {}) {
@@ -36,7 +37,8 @@ export function send(d, kind) {
 /** The result at once, for a page with reduced motion. */
 export function settle(d) {
   if (d.result.pass) d.built = Math.min(MOST, d.built + 1);
-  Object.assign(d, { shown: STICKS, level: d.built, mode: "wait", u: 0, log: { x: d.L.start, y: levelUp(d), a: 0 } });
+  Object.assign(d, { shown: STICKS, level: d.built, mode: "wait", u: 0 });
+  d.log = { x: d.L.start, y: levelUp(d), a: 0 };
 }
 const spray = (d, x, y, n) => { for (let i = 0; i < n; i++) d.drops.push({ x, y, vx: (((i * 29) % 21) - 10) * 4, vy: -(18 + ((i * 47) % 55)), end: y + 2 }); };
 
