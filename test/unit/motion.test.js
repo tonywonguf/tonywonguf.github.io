@@ -150,6 +150,9 @@ describe("the step into a scene", () => {
     // The spider is at 108, 88. Upright it is in the middle; else at 32 percent, clear of the words.
     expect(at(320, 568)).toMatchObject({ x: 68, y: 57 });
     expect(at(568, 320)).toMatchObject({ x: 63, y: 48 });
+    // Few rows (79 of 4 px) show more of the upper part than 80 rows.
+    expect(at(700, 316)).toMatchObject({ y: 39 });
+    expect(at(700, 320)).toMatchObject({ y: 48 });
     expect(at(640, 640)).toMatchObject({ x: 28, y: 53 });
     expect(at(641, 700)).toMatchObject({ x: 55, y: 1 });
   });

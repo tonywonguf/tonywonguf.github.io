@@ -18,8 +18,10 @@ export function cropOf(id, kind, [w, h], [vw, vh], size) {
   const cols = Math.ceil(vw / size), rows = Math.ceil(vh / size);
   // The words are below the picture. In each other case they are at the right of it (site.css).
   const below = vw <= 640 && vh >= vw;
+  // A phone that lies shows few rows: a little more of the upper part, so the head of an animal is not cut.
+  const low = rows < 80;
   const [fx, fy] = FOCUS[id][kind];
-  const x = Math.round(fx - cols * (below ? 0.5 : 0.32)), y = Math.round(fy - rows * (below ? 0.22 : 0.5));
+  const x = Math.round(fx - cols * (below ? 0.5 : 0.32)), y = Math.round(fy - rows * (below ? 0.22 : low ? 0.62 : 0.5));
   const at = { x: cols < w ? clamp(x, 0, w - cols) : x, y: rows < h ? clamp(y, 0, h - rows) : Math.max(0, y) };
   return { ...at, w, h: Math.max(h, at.y + rows), size };
 }
