@@ -121,7 +121,7 @@ export async function start(floor, { reduced, button, place }) {
   let meals = []; // how far each meal is in the snake
   let flowed = 0; // the time up to which the water moved
   let wavy = false; // the canvas shows a wave
-  let water = null; // see pond()
+  let water = null; // it starts with the first fruit, so that it costs nothing when the page starts
   let turned = new Map(); // the step of the water up to which a fruit stays up or down
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
@@ -156,7 +156,6 @@ export async function start(floor, { reduced, button, place }) {
     base = new Uint8Array(V.cols * V.rows);
     water = null;
     turned = new Map();
-    if (!reduced()) window.requestIdleCallback?.(pond);
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
 
@@ -338,13 +337,9 @@ export async function start(floor, { reduced, button, place }) {
     ctx.putImageData(img, 0, 0);
   }
 
-  // The water costs some ms, so it starts in a quiet moment after the page, or with the first fruit.
-  function pond() {
-    water ??= new Water(V);
-  }
   // A fruit falls on the water. Each fruit goes to the same field, so the waves affect each other.
   function splash(k, now, strength) {
-    pond();
+    water ??= new Water(V);
     if (!water.moving) flowed = now - 1000 * STEP;
     const [x, y] = V.tiles[k].heart;
     water.drop(x - V.left, y, strength);
