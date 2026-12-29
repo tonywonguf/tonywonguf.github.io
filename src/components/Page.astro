@@ -248,17 +248,19 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
     <div class="sheet-bar">
       <h2 id="resume-h">Resume <span class="ver">{resume.date}</span></h2>
       <div class="sheet-actions">
-        <a class="act" href={resumeUrl} target="_blank" rel="noopener"><Icon name="external" />Open in new tab</a>
-        <a class="act" href={resumeUrl} download="TonyWong_Resume.pdf"><Icon name="download" />Download</a>
+        {/* On a phone the words go and the icons stay, so each link also has its name in a label. */}
+        <a class="act" href={resumeUrl} target="_blank" rel="noopener" aria-label="Open in new tab"><Icon name="external" /><span>Open in new tab</span></a>
+        <a class="act" href={resumeUrl} download="TonyWong_Resume.pdf" aria-label="Download"><Icon name="download" /><span>Download</span></a>
         <button type="button" class="x" commandfor="resume" command="close" aria-label="Close resume"><Icon name="close" /></button>
       </div>
     </div>
     <div class="pdf" data-src={`${resumeUrl}#view=FitH&toolbar=0&navpanes=0`}>
+      {/* src/scripts/pages.js makes the pages larger with a tap or two fingers. */}
       <div class="pdf-fallback" tabindex="0" role="region" aria-label="Resume pages">
-        {(resume.preview ?? []).map((src: string, n: number) => (
+        <div class="pages">{(resume.preview ?? []).map((src: string, n: number) => (
           <img src={`/resume/${src}`} alt={n === 0 ? `Page ${n + 1} of the resume of ${site.name}. Open in new tab or Download gives the PDF with the text.` : `Page ${n + 1} of the resume`} width="1224" height="1584" loading="lazy" decoding="async" />
-        ))}
-        <p>This browser shows a picture of the resume. Use Open in new tab or Download for the PDF.</p>
+        ))}</div>
+        <p>Press the page to see it larger. The two buttons above give the PDF.</p>
       </div>
     </div>
   </dialog>}

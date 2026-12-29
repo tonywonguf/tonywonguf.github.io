@@ -100,7 +100,8 @@ const testsOf = (file) =>
     .map((f) => join(TESTS, f))
     .filter((f) => [...readFileSync(f, "utf8").matchAll(/(?:from|import\()\s*["'](\.[^"']+)["']/g)].some(([, to]) => resolve(dirname(f), to) === resolve(file)));
 
-function scratchCopy(dir) {
+/** Copies the files of this folder to dir, with a link to node_modules. */
+export function scratchCopy(dir) {
   const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], { encoding: "utf8" }).split("\n").filter((f) => f && existsSync(f));
   for (const f of files) {
     mkdirSync(join(dir, dirname(f)), { recursive: true });

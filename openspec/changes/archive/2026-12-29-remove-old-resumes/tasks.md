@@ -1,3 +1,3 @@
 - [x] Remove the files and make the resume optional
 - [x] Component tests and browser tests
-- [ ] Look at the live page after the merge
+- [x] Look at the live page after the merge

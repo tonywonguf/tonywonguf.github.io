@@ -242,7 +242,8 @@ function cases(reduced) {
     d.classList.add("dive", "stage");
     for (const b of [btn, x]) { b.removeAttribute("commandfor"); b.removeAttribute("command"); }
     const ctx = c.getContext("2d");
-    const open = () => {
+    /** The picture for the screen as it is now, and its way there from the page. */
+    const lay = () => {
       const src = art.querySelector(".wild-scene > canvas") ?? art.querySelector(".still");
       const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
       const r = src.getBoundingClientRect();
@@ -258,16 +259,32 @@ function cases(reduced) {
         ctx.drawImage(src, 0, 0, w, h);
         raf = reduced ? 0 : requestAnimationFrame(copy);
       };
+      now.stop = () => cancelAnimationFrame(raf);
+      copy();
+      if (!reduced) now.move = c.animate([{ transform: stepFrom(r, w, k) }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "both" });
+    };
+    const open = () => {
       btn.focus({ preventScroll: true });
       root.classList.add("dive-open");
       d.showModal();
+      // Close goes back in the history. The browser must not scroll then: after a turn of the phone,
+      // the old place is a different part of the page.
+      history.scrollRestoration = "manual";
       history.pushState({ ...history.state, step: d.id }, "");
-      now = { d, stop: () => cancelAnimationFrame(raf) };
-      copy();
+      history.scrollRestoration = "auto";
+      now = { d, stop() {}, turn };
+      lay();
       if (reduced) return d.classList.add("in");
-      const move = c.animate([{ transform: stepFrom(r, w, k) }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "both" });
-      now.move = move;
       requestAnimationFrame(() => { if (now?.d === d && !now.closing) d.classList.add("in"); });
+    };
+    // The phone turns, or the window gets a new size: a new picture, and the same way back.
+    const turn = () => {
+      if (now.closing) return;
+      now.turned = true;
+      now.stop();
+      now.move?.cancel();
+      lay();
+      now.move?.finish();
     };
     const finish = () => {
       now?.stop();
@@ -279,6 +296,11 @@ function cases(reduced) {
     };
     const close = ({ pop = false } = {}) => {
       if (now?.d !== d || now.closing) return;
+      if (now.turned) {
+        // The page has another height now, so the scene can be off the screen. The picture hides the jump.
+        btn.scrollIntoView({ block: "center", behavior: "instant" });
+        turn();
+      }
       now.closing = true;
       if (!pop && history.state?.step === d.id) { skip = true; history.back(); }
       d.classList.remove("in");
@@ -294,7 +316,10 @@ function cases(reduced) {
     d.addEventListener("click", (e) => { if (!e.target.closest(".case-panel")) close(); });
     d.addEventListener("close", () => { if (now?.d === d) finish(); });
   }
+  addEventListener("resize", () => now?.turn());
   addEventListener("popstate", () => {
+    // WebKit puts the scroll back after this event, so the usual mode waits for the next frames.
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!now || now.closing) history.scrollRestoration = "auto"; }));
     if (skip) { skip = false; return; }
     if (now) document.querySelector(`[data-wild="${now.d.dataset.case}"]`)?.shut({ pop: true });
   });

@@ -20,8 +20,9 @@ This repository is public, and each merge to `main` goes live on https://tonywon
 2. A change to the page comes with component tests, browser tests for the new action and a mutation run of 80 percent or more. If a mutant survives, add a test or write the reason.
 3. The browser tests must pass in Chromium and WebKit at 390 px and on a desktop. Test each action with a finger, a mouse and the keyboard.
 4. The mobile speed gate: 98 or more in the four Lighthouse scores, largest paint under 1.2 s, blocking time 50 ms or less, first load under 100 KB.
-5. If a thing moves with the scroll, test it with a fling of 3000 to 6000 px/s.
-6. After the merge, wait for the `pages` run and look at the live page at 390 px.
+5. A window or a wide block must pass `test/e2e/fit.spec.js`: 320 px and up, portrait and landscape, with a notch, and with larger text.
+6. If a thing moves with the scroll, test it with a fling of 3000 to 6000 px/s.
+7. After the merge, wait for the `pages` run and look at the live page at 390 px.
 
 The undo for a merge is `git revert -m 1 SHA`.
 

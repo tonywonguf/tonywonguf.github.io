@@ -743,6 +743,8 @@ test.describe("page counts (GoatCounter)", () => {
     await expect(page.locator("script[data-goatcounter]")).toHaveAttribute("src", "/gc/count.js", { timeout: 10000 });
     await expect(page.locator("script[data-goatcounter]")).toHaveAttribute("data-goatcounter", "https://tonyyywwwong.goatcounter.com/count");
     // count.js skips headless browsers (navigator.webdriver); call the count URL builder to check the path.
+    // The script tag is on the page before the script ran.
+    await page.waitForFunction(() => typeof window.goatcounter?.url === "function");
     const url = await page.evaluate(() => window.goatcounter.url());
     expect(new URL(url).origin + new URL(url).pathname).toBe("https://tonyyywwwong.goatcounter.com/count");
     expect(new URL(url).searchParams.get("p")).toBe(`/r/${v.slug}/`);

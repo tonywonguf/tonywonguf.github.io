@@ -243,7 +243,7 @@ main + .foot {
   --c: 2px;
   margin-top: calc(-62 * var(--c));
   min-height: calc(62 * var(--c));
-  padding-block: 0 var(--space-2);
+  padding-block: 0 max(var(--space-2), var(--safe-b));
   display: grid;
   align-content: end;
 }
@@ -555,7 +555,7 @@ main + .foot {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .stage[open] .case-panel {
     transform: translateY(calc(100% + 1rem));
   }

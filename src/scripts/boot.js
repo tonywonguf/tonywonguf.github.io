@@ -145,7 +145,11 @@ for (const a of document.querySelectorAll("a[data-resume]")) {
     if (!sheet || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     const box = sheet.querySelector(".pdf");
-    if (box && !box.querySelector("iframe") && navigator.pdfViewerEnabled !== false) {
+    // The browser of an iPhone or an iPad says that it can show a PDF. In a frame it shows only a
+    // cut first page that nobody can scroll or zoom, so a finger gets the pictures of the pages.
+    const frame = navigator.pdfViewerEnabled !== false && !matchMedia("(pointer: coarse)").matches;
+    if (!frame) import("./pages.js").then((m) => m.start(sheet)).catch(() => {});
+    else if (!box.querySelector("iframe")) {
       const f = document.createElement("iframe");
       f.src = box.dataset.src;
       f.title = "Resume PDF";
