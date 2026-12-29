@@ -42,9 +42,10 @@ jobs:
     # The image has the browsers and their system libraries. Without it each job got 22 to 140 MB
     # from an Ubuntu mirror that was sometimes so slow that a job did not end in time.
     # The version is the version of Playwright in package-lock.json (test/unit/ci.test.js).
+    # User 1001 is the user of the runner: git refuses a folder of another user.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-resolute
-      options: --ipc=host
+      options: --ipc=host --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -120,7 +121,7 @@ jobs:
     continue-on-error: true
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-resolute
-      options: --ipc=host
+      options: --ipc=host --user 1001
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
