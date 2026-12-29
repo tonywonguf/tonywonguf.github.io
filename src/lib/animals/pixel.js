@@ -3,7 +3,7 @@
 import { threshold } from "../dither.js";
 
 // The tones, in the order of the palette of a still picture; tones.js gives the colors. 0 is clear.
-export const TONES = ["ink", "deep", "shade", "body", "light", "mark", "g1", "g2", "g3", "g4", "g5", "paper", "snow", "bloom", "hole", "ring", "silk"];
+export const TONES = ["ink", "deep", "shade", "body", "light", "mark", "g1", "g2", "g3", "g4", "g5", "paper", "snow", "bloom", "hole", "ring", "silk", "ray"];
 export const T = Object.fromEntries(TONES.map((n, i) => [n, i + 1]));
 const CHAR = { k: T.ink, d: T.deep, s: T.shade, b: T.body, l: T.light, m: T.mark, 1: T.g1, 2: T.g2, 3: T.g3, 4: T.g4, 5: T.g5, p: T.paper };
 
@@ -90,6 +90,26 @@ export function stamp(g, s, x, y, { flip = false, clipY = Infinity, clipTop = -I
       if (t && X >= 0 && X < g.w) g.a[Y * g.w + X] = t;
     }
   }
+}
+
+// How much of the light a cell has, by its steps to the lower right edge: the edge is solid.
+const FADE = [0, 1, 0.55, 0.32, 0.14];
+/**
+ * The low light of the season on a thing, before its outline: a rim on the lower right, and a
+ * dither that ends after some cells. side = -1: for a sprite that is drawn from right to left.
+ * deep: the steps that it goes in (1 = only the rim, for a flat thing like a sign).
+ * A thin part (a leg, a wire) has no room for it. Eyes and white marks stay as they are.
+ */
+export function shine(g, side = 1, deep = FADE.length - 1) {
+  for (let y = 0; y < g.h; y++)
+    for (let x = 0; x < g.w; x++) {
+      const t = g.a[y * g.w + x];
+      if (!t || t === T.ink || t === T.light || [1, 2, 3].some((k) => !at(g, x - k * side, y - k))) continue;
+      let d = 1;
+      while (d <= deep && at(g, x + side * d, y + d)) d++;
+      if (d <= deep && FADE[d] > threshold(x, y)) g.a[y * g.w + x] = T.ray;
+    }
+  return g;
 }
 
 /** A 1 px outline around all that is drawn on the surface. */

@@ -47,6 +47,24 @@ describe("palettes.json", () => {
     expect(css).toContain("color-scheme:light");
     expect(() => paletteCss({ winter: {} })).toThrow(/missing palette/);
   });
+  it("the light of the season has its own hue in each season, and the same one in both modes", () => {
+    const hue = (s, m) => oklch(palettes[s][m].ray)[2];
+    const gap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+    for (const s of SEASONS) {
+      expect(gap(hue(s, "dark"), hue(s, "light")), s).toBeLessThan(12);
+      for (const o of SEASONS) if (o !== s) expect(gap(hue(s, "dark"), hue(o, "dark")), `${s} and ${o}`).toBeGreaterThan(40);
+    }
+  });
+  it("the page has the light of winter dark before a script sets the season", () => {
+    const css = readFileSync("src/styles/site.css", "utf8");
+    expect(css.match(/--ray: (#\w+);/)[1]).toBe(palettes.winter.dark.ray);
+  });
+  it("cssVars leaves out a color that a set does not have", () => {
+    const { ray, ...rest } = palettes.winter.dark;
+    expect(cssVars({ ...rest, ray })).toContain(`--ray:${ray}`);
+    expect(cssVars(rest)).not.toContain("--ray");
+    expect(checkTokens(rest)).toEqual([]);
+  });
   it("cssVars converts camelCase keys", () => {
     expect(cssVars(palettes.spring.dark)).toMatch(/--on-accent:#/);
   });
@@ -63,9 +81,19 @@ describe("checkTokens catches each failure", () => {
     ["signal", "#222222", "signal/surface"],
     ["onAccent", good.accent, "onAccent/accent"],
     ["raised", "#e0e0e0", "content/raised"],
+    ["ray", "#3a0a50", "ray/surface"],
+    ["ray", good.accent, "ray too close to accent"],
+    ["ray", "#9a9aa8", "ray is pale"],
   ])("bad %s", (k, v, msg) => {
     const f = checkTokens({ ...good, [k]: v });
     expect(f.some((x) => x.startsWith(msg))).toBe(true);
+  });
+  it("the light of the season needs 4.5:1 on a dark page and 2.5:1 on a light one", () => {
+    const ray = (set, v) => checkTokens({ ...set, ray: v }).filter((f) => f.startsWith("ray/surface"));
+    expect(contrast("#a82cf0", good.surface)).toBeGreaterThan(3.6);
+    expect(ray(good, "#a82cf0")).toHaveLength(1); // 3.8:1 is not enough at night
+    expect(ray(palettes.summer.light, "#4c9f00")).toEqual([]);
+    expect(ray(palettes.summer.light, "#5cb80a")).toHaveLength(1);
   });
   it("muted is checked on the raised surface too", () => {
     const raised = mix(good.surface, good.muted, 0.45);

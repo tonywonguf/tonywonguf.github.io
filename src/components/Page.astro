@@ -97,7 +97,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
   <a class="skip" href="#work">Skip to work</a>
   {/* The floor: a still picture in masks, one for each colour. src/scripts/floor.js takes over. */}
   <div class="floor" aria-hidden="true">
-    {["t", "e", "a", "s", "k", "w"].map((k) => <i class={`floor-${k}`} />)}
+    {["t", "e", "a", "s", "k", "w", "d", "ed", "r", "er"].map((k) => <i class={`floor-${k}`} />)}
     <Fruit class="floor-fruit" />
   </div>
   <header class="top wrap">
@@ -128,7 +128,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
     <div class="air" aria-hidden="true" data-air></div>
     <section class="hero" aria-labelledby="name">
       <div class="hero-text">
-        <h1 id="name">{site.name}</h1>
+        <h1 id="name" data-name={site.name}>{site.name}</h1>
         {/* One sentence per line: each sentence is a block span; the space keeps the text one string. */}
         <div class="words">
           <p class:list={["line", { long: variant.hero.length > 60 }]}>{variant.hero.split(/(?<=\.)\s+/).map((t: string, i: number) => <>{i > 0 && " "}<span>{t}</span></>)}</p>

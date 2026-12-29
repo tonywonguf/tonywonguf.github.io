@@ -53,6 +53,11 @@ function startOf(layout, tiles) {
   return { body, food: route.at(-1), route };
 }
 
+// Under the light of the season is the plain floor, for the mode that does not show it.
+const strength = (code) => F.STRENGTH[code === F.SHADE ? F.SLAB : code === F.RIM ? F.LIPS : code] ?? 0;
+const night = (code) => (code === F.RAY || code === F.RIM ? 255 : 0);
+const day = (code) => (code === F.RAY || code === F.SHADE ? 255 : 0);
+
 mkdirSync("public/floor", { recursive: true });
 const starts = {};
 for (const [name, layout] of Object.entries(F.LAYOUTS)) {
@@ -80,11 +85,13 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const part = (from, n, f) => uri(cols, n, all.subarray(from * cols, (from + n) * cols).map(f));
   const only = (code) => (c) => (c === code ? 255 : 0);
   const css = [
-    `.floor-t{mask-image:${part(0, rows, (c) => F.STRENGTH[c] ?? 0)}}`,
+    `.floor-t{mask-image:${part(0, rows, (c) => strength(c))}}`,
     `.floor-a{mask-image:${part(0, rows, only(F.ACCENT))}}`,
     `.floor-s{mask-image:${part(0, rows, only(F.SIGNAL))}}`,
     `.floor-k{mask-image:${part(0, rows, only(F.INK))}}`,
     `.floor-w{mask-image:${part(0, rows, only(F.SHINE))}}`,
+    `.floor-r{mask-image:${part(0, rows, night)}}`,
+    `.floor-d{mask-image:${part(0, rows, day)}}`,
     `.floor{--w:${cols};--h:${rows};--fx:${hx - 4};--fy:${hy - 4}}`,
   ];
   const lips = {};
@@ -92,14 +99,17 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
     const c = codes(end);
     const top = (end - F.LIP) * cols;
     if (end !== layout.ends.at(-1) && codes(layout.ends.at(-1)).subarray(0, top).some((v, i) => v !== c[i])) throw new Error(`the floor above the lip changes at ${end}`);
-    lips[end] = uri(cols, F.LIP, c.subarray(top).map((v) => F.STRENGTH[v] ?? 0));
+    const lip = (f) => uri(cols, F.LIP, c.subarray(top).map(f));
+    lips[`e${end}`] = lip((v) => strength(v));
+    lips[`er${end}`] = lip(night);
+    lips[`ed${end}`] = lip(day);
   }
-  css.push(`.floor{${Object.entries(lips).map(([end, src]) => `--e${end}:${src}`).join(";")}}`);
+  css.push(`.floor{${Object.entries(lips).map(([end, src]) => `--${end}:${src}`).join(";")}}`);
   let floor = "";
   for (const s of F.SCREENS) {
     floor = s.floor ?? floor;
     if (floor !== name) continue;
-    const rule = `.floor-e{mask-image:var(--e${s.rows})}`;
+    const rule = ["e", "er", "ed"].map((k) => `.floor-${k}{mask-image:var(--${k}${s.rows})}`).join("");
     css.push(s.media ? `@media ${s.media}{${rule}}` : rule);
   }
   const text = css.join("\n");

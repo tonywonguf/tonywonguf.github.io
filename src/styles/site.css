@@ -41,6 +41,7 @@
   --accent: #9be4fe;
   --on-accent: #0d1417;
   --signal: #f3afb6;
+  --ray: #ff4a1c;
   /* Card colors (src/lib/cardcolors.js) for winter dark; a unit test keeps them in step. */
   --card-face: #253034;
   --card-band: #2c383c;
@@ -204,15 +205,26 @@ ul[role="list"] {
 .floor > i {
   top: 0;
   width: calc(var(--w) * var(--c));
-  height: min(var(--h) * var(--c), (var(--rows) - 28) * var(--c));
+  height: min(var(--h) * var(--c), (var(--rows) - 36) * var(--c));
   margin-left: calc(var(--w) * var(--c) / -2);
   background: var(--accent);
   mask-size: calc(var(--w) * var(--c)) auto;
   mask-repeat: no-repeat;
 }
-.floor > .floor-e {
-  top: calc((var(--rows) - 28) * var(--c));
-  height: calc(28 * var(--c));
+.floor > :is(.floor-e, .floor-er, .floor-ed) {
+  top: calc((var(--rows) - 36) * var(--c));
+  height: calc(36 * var(--c));
+}
+/* The light of the season (--ray): a rim and its fade on a dark page, only a shade on a light one. */
+.floor > :is(.floor-r, .floor-er, .floor-d, .floor-ed) {
+  background: var(--ray);
+}
+.floor > :is(.floor-d, .floor-ed),
+[data-mode="light"] .floor > :is(.floor-r, .floor-er) {
+  display: none;
+}
+[data-mode="light"] .floor > :is(.floor-d, .floor-ed) {
+  display: block;
 }
 .floor > .floor-s {
   background: var(--food);
@@ -388,6 +400,22 @@ h1 {
   font-size: calc(40 * var(--c));
   letter-spacing: -0.045em;
   line-height: 0.92;
+  position: relative;
+  isolation: isolate;
+}
+/* The light of the season on the name: a dither of two cells on the lower right. The letters
+   stay solid, so they are first. The empty text after "/" keeps the copy silent. */
+h1[data-name]::before {
+  content: attr(data-name) / "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-conic-gradient(var(--ray) 0 25%, transparent 0 50%) 0 0 / calc(2 * var(--c)) calc(2 * var(--c));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  pointer-events: none;
+  translate: calc(2 * var(--c)) calc(2 * var(--c));
 }
 .line {
   max-width: calc(108 * var(--c));
@@ -458,6 +486,8 @@ h1 {
   min-height: calc(23 * var(--c));
   padding: 0 calc(8 * var(--c));
   border: 2px solid color-mix(in srgb, var(--accent) 43%, var(--surface));
+  border-right-color: var(--ray);
+  border-bottom-color: var(--ray);
   border-radius: var(--r-control);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--content);
@@ -466,7 +496,8 @@ h1 {
   cursor: pointer;
 }
 .feed-btn:hover {
-  border-color: var(--accent);
+  border-top-color: var(--accent);
+  border-left-color: var(--accent);
 }
 .feed-fruit {
   width: calc(9 * var(--c));

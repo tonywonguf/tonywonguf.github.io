@@ -9,7 +9,8 @@
       "signal": "#af5362",
       "raised": "#e6f0f4",
       "line": "#cdd7db",
-      "onAccent": "#eef8fc"
+      "onAccent": "#eef8fc",
+      "ray": "#dc3a0c"
     },
     "dark": {
       "surface": "#0d1417",
@@ -19,7 +20,8 @@
       "signal": "#f3afb6",
       "raised": "#181f22",
       "line": "#313a3d",
-      "onAccent": "#0d1417"
+      "onAccent": "#0d1417",
+      "ray": "#ff4a1c"
     }
   },
   "spring": {
@@ -31,7 +33,8 @@
       "signal": "#045071",
       "raised": "#f4d2ab",
       "line": "#dbc1a1",
-      "onAccent": "#000000"
+      "onAccent": "#000000",
+      "ray": "#a303f0"
     },
     "dark": {
       "surface": "#01151a",
@@ -41,7 +44,8 @@
       "signal": "#a6edd0",
       "raised": "#102125",
       "line": "#2e393b",
-      "onAccent": "#01151a"
+      "onAccent": "#01151a",
+      "ray": "#b83cff"
     }
   },
   "summer": {
@@ -53,7 +57,8 @@
       "signal": "#4d887b",
       "raised": "#f0d5af",
       "line": "#d8c0a2",
-      "onAccent": "#ffffff"
+      "onAccent": "#ffffff",
+      "ray": "#4c9f00"
     },
     "dark": {
       "surface": "#0a121f",
@@ -63,7 +68,8 @@
       "signal": "#86d7d1",
       "raised": "#181f2a",
       "line": "#353a40",
-      "onAccent": "#0a121f"
+      "onAccent": "#0a121f",
+      "ray": "#b0f902"
     }
   },
   "autumn": {
@@ -75,7 +81,8 @@
       "signal": "#aa7a22",
       "raised": "#f6ddb6",
       "line": "#dbc3a2",
-      "onAccent": "#ffe6bd"
+      "onAccent": "#ffe6bd",
+      "ray": "#033ffe"
     },
     "dark": {
       "surface": "#0f1214",
@@ -85,7 +92,8 @@
       "signal": "#c5bc8e",
       "raised": "#1c1f1f",
       "line": "#363834",
-      "onAccent": "#0f1214"
+      "onAccent": "#0f1214",
+      "ray": "#2f7bff"
     }
   }
 }

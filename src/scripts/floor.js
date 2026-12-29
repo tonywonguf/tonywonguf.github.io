@@ -28,12 +28,16 @@ function readColors() {
     const n = parseInt(cs.getPropertyValue(name).trim().slice(1), 16);
     return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
   };
-  const lut = new Uint32Array(F.SHINE + F.PALE + 1);
+  const lut = new Uint32Array(F.SHADE + 1);
   F.STRENGTH.forEach((a, code) => code && (lut[code] = abgr("--accent", a)));
   for (const [code, name] of [[F.ACCENT, "--accent"], [F.SIGNAL, "--food"], [F.INK, "--ink"], [F.SHINE, "--shine"]]) {
     lut[code] = abgr(name);
     lut[code + F.PALE] = abgr(name, 170);
   }
+  lut[F.RAY] = abgr("--ray");
+  const light = root.dataset.mode === "light";
+  lut[F.RIM] = lut[light ? F.LIPS : F.RAY];
+  lut[F.SHADE] = lut[light ? F.RAY : F.SLAB];
   return lut;
 }
 
@@ -147,7 +151,8 @@ export async function start(floor, { reduced, note, button, place }) {
     const n = snake.body.length;
     const now = new Int16Array(look.order.length).fill(-1);
     snake.body.forEach((l, i) => (now[tileOf(l)] = i));
-    for (let k = 0; k < now.length; k++) if (now[k] >= 0 || look.order[k] >= 0) dirty.add(k);
+    // The light of the season lies on the tiles beside the snake too.
+    for (let k = 0; k < now.length; k++) if (now[k] >= 0 || look.order[k] >= 0) for (const v of [k, ...V.tiles[k].adj]) dirty.add(v);
     look.order = now;
     look.length = n;
     const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
@@ -180,12 +185,13 @@ export async function start(floor, { reduced, note, button, place }) {
       const [x, y] = heart(l);
       return { tile: tileOf(l), x, y, dx: (bx - ax) / d, dy: (by - ay) / d, to: R * (2 * moved - 1) };
     };
+    const beside = (k) => V.tiles[k].adj.forEach((v) => dirty.add(v));
     look.head = moved < 1 ? line(snake.head, heart(snake.body[1]), heart(snake.head)) : null;
-    if (look.head) dirty.add(look.head.tile);
+    if (look.head) dirty.add(look.head.tile), beside(look.head.tile);
     const old = look.tail?.tile;
-    if (old !== undefined) dirty.add(old);
+    if (old !== undefined) dirty.add(old), beside(old);
     look.tail = moved < 1 && gone >= 0 ? line(gone, heart(gone), heart(snake.tail)) : null;
-    if (look.tail) dirty.add(look.tail.tile);
+    if (look.tail) dirty.add(look.tail.tile), beside(look.tail.tile);
   }
 
   // The time for one tile, so that a long way to the food does not take long.

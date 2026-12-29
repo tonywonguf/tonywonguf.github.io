@@ -1,6 +1,6 @@
 // The last place: the animals of the page on a small bank at a still lake, at the bottom of the
 // world, with a mailbox in the middle. State and picture only; src/scripts/motion.js moves it.
-import { grid, limb, line, outline, put, rect, rng, sprite, stamp, T } from "../animals/pixel.js";
+import { grid, limb, line, outline, shine, put, rect, rng, sprite, stamp, T } from "../animals/pixel.js";
 import { MARMOT, MARMOT_TAIL, SAOLA_SIDE, EAR_BACK, EAR_OUT, SPIDER_ABDOMEN, SPIDER_HEAD } from "../animals/sprites.js";
 import { BEAVER, KINGFISHER } from "../river/sprites.js";
 import { paintOtter, POSES } from "../animals/otter.js";
@@ -102,7 +102,7 @@ function show(g, s, key, x, draw, ox = 40, oy = 80) {
   if (u <= 0) return;
   S.a.fill(0);
   draw(S, ox, oy);
-  outline(S);
+  outline(shine(S));
   const e = 1 - (1 - u) ** 3;
   // It goes a little too high, then it stands.
   const y = Math.round((1 - e) * 46 - Math.sin(u * Math.PI) * 5);
@@ -222,7 +222,7 @@ function bird(g, s) {
   if (!fly) {
     S.a.fill(0);
     stamp(S, KINGFISHER, 40, 40 + (Math.floor(s.t * 0.7) % 4 === 3 ? 1 : 0));
-    outline(S);
+    outline(shine(S));
     return stamp(g, S, x0 - 52, y0 - 63, { flip: false });
   }
   // Away with the letter, up and to the side, then back to its place.
@@ -237,7 +237,7 @@ function bird(g, s) {
   limb(S, c + d * 11, c - 3, 1.2, c + d * 18, c - 2, 0.6, [T.g4, T.g5]);
   rect(S, c + d * 8, c - 6, 2, 2, T.ink);
   limb(S, c, c - 3, 3, c - d * 6, c - 4 - w * 12, 1.4, [T.shade, T.body, T.light], 0.5);
-  outline(S);
+  outline(shine(S));
   if (out) stamp(S, LETTER, c - 5, c + 7);
   stamp(g, S, x - c, y - c);
 }
@@ -258,12 +258,12 @@ function spider(g, s) {
     }
   stamp(S, SPIDER_ABDOMEN, c - 10, c - 13);
   stamp(S, SPIDER_HEAD, c - 9, c + 1);
-  outline(S);
+  outline(shine(S));
   stamp(g, S, x - c, y - c);
 }
 
 const DARK = [];
-for (const [a, b] of [["light", "g5"], ["paper", "g5"], ["body", "shade"], ["snow", "g4"], ["shade", "deep"], ["deep", "g3"], ["g5", "g3"], ["g4", "g3"], ["g3", "g2"], ["mark", "mark"], ["ink", "g1"], ["bloom", "g3"], ["g2", "g2"], ["g1", "g1"]]) DARK[T[a]] = T[b];
+for (const [a, b] of [["light", "g5"], ["paper", "g5"], ["body", "shade"], ["snow", "g4"], ["shade", "deep"], ["deep", "g3"], ["g5", "g3"], ["g4", "g3"], ["g3", "g2"], ["mark", "mark"], ["ray", "deep"], ["ink", "g1"], ["bloom", "g3"], ["g2", "g2"], ["g1", "g1"]]) DARK[T[a]] = T[b];
 
 export function paintEnd(s, g) {
   const { L } = s;

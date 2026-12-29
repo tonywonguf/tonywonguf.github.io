@@ -1,5 +1,5 @@
 // The big frog on the stones of the koi pond: its picture and its throat. No DOM.
-import { T, grid, limb, line, outline, put, rect, stamp } from "./pixel.js";
+import { T, grid, limb, line, outline, shine, put, rect, stamp } from "./pixel.js";
 
 const { ink, deep, shade, body, light, paper } = T;
 
@@ -75,5 +75,5 @@ export function paintFrog(s = REST, g = grid(FROG.w, FROG.h)) {
   limb(g, cx - WIDE + HEAD, neck, HEAD, cx + WIDE - HEAD, neck, HEAD, SKIN);
   for (const d of [-1, 1]) eye(g, cx + d * GAP, neck - HEAD - EYE * 0.35, s);
   face(g, s, cx, neck);
-  return outline(g);
+  return outline(shine(g));
 }

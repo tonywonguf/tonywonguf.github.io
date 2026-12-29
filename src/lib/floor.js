@@ -13,7 +13,7 @@ import { buildGraph, largestComponent, tileCenter } from "./graph.js";
 import { threshold } from "./dither.js";
 import { particles, pixelsOf } from "./fx.js";
 
-export const LIP = 28; // the bottom rows that change with the height of the screen (one tile)
+export const LIP = 36; // the bottom rows that change with the height of the screen (one tile and its light)
 
 // unit: the cells for each edge unit of a tile. part: the place in the tiling (edge units) that
 // is the point (0, 0), then the half width and the depth to take.
@@ -119,7 +119,7 @@ export function lay(layout, tiles, rows) {
 /** The tile of each cell of a window: x from left, cols wide, y from 0, rows high. -1 = none. */
 export function raster(tiles, left, cols, rows) {
   const ids = new Int16Array(cols * rows).fill(-1);
-  const cuts = Array.from({ length: LIP + 4 }, () => []);
+  const cuts = Array.from({ length: 32 }, () => []);
   tiles.forEach(({ poly }, k) => {
     let x0 = Infinity;
     let x1 = -Infinity;
@@ -197,11 +197,17 @@ export function playground(tiles, keep) {
 }
 
 // The codes of a cell: 0 nothing, 1 to 4 the floor (strong to faint), then four solid colours
-// (accent, food, ink, white), then the same four in a pale form.
+// (accent, food, ink, white), then the same four in a pale form, then the light of the season.
 export const [LIPS, SLAB, SPECK, LIT, ACCENT, SIGNAL, INK, SHINE] = [1, 2, 3, 4, 5, 6, 7, 8];
 export const PALE = 4; // from a solid colour to its pale form
 /** How much of the accent the floor codes 0 to 4 have, 0 to 255. */
 export const STRENGTH = [0, 110, 30, 78, 78];
+/**
+ * The light of the season. RAY shows in both modes. RIM is the solid edge of the floor: only on a
+ * dark page, and LIPS on a light one. SHADE makes the dither wider on a light page, and it is
+ * SLAB on a dark one.
+ */
+export const [RAY, RIM, SHADE] = [1, 2, 3].map((n) => SHINE + PALE + n);
 
 /**
  * The food for each season, 9 x 9 cells: strawberry, watermelon, persimmon, apple.
@@ -298,6 +304,33 @@ function link(look, k, X, y) {
   return look.order[k];
 }
 
+// The light of the season is low and comes from the lower right. So it lies on the lower right
+// side of each thing: one solid cell at the edge, then a dither that ends after some cells.
+export const DEPTH = { edge: 6, shine: 9 };
+export const FULL = { edge: 0.5, shine: 0.6 };
+
+/** The steps from (x, y) along (s, s) to the first cell where hit(x, y) is true, or 0: none in n steps. */
+function steps(x, y, s, n, hit) {
+  for (let d = 1; d <= n; d++) if (hit(x + s * d, y + s * d)) return d;
+  return 0;
+}
+
+/** The light on a bare tile, 0 to 1: from the edge of the floor, and beside the snake. */
+function lightAt(view, look, x, y) {
+  const { ids, cols, rows, left, down, tiles } = view;
+  const { edge, shine } = DEPTH;
+  const { adj } = tiles[ids[y * cols + x]];
+  // A window ends, but the floor goes on there, so the end of a window gives no light.
+  const d = steps(x, y, 1, edge, (a, b) => a < cols && b < rows && !(down[ids[b * cols + a]] === 1));
+  const near = d ? FULL.edge * (1 - d / (edge + 1)) : 0;
+  let order = -1;
+  let from = -1;
+  const e = steps(x, y, -1, shine, (a, b) => a >= 0 && b >= 0 && (order = link(look, (from = ids[b * cols + a]), a + left, b)) >= 0);
+  // Strong beside the head, and gone at the tail: the shine goes with the snake.
+  // Only from a neighbor: the live floor draws a tile again when it or a neighbor changes.
+  return e && adj.includes(from) ? Math.max(near, FULL.shine * (1 - e / (shine + 1)) * (1 - order / look.length)) : near;
+}
+
 /**
  * The code of the cell (x, y) of a window.
  * view = { ids, cols, rows, left, down, tiles }, look = see newLook().
@@ -317,6 +350,7 @@ export function cell(view, look, x, y) {
     const n = link(look, k, X, y);
     const nr = r === k ? n : link(look, r, X, y);
     const nb = b === k ? n : link(look, b, X, y);
+    if (n >= 0 && (nr < 0 || nb < 0)) return RAY;
     if (n >= 0 || nr >= 0 || nb >= 0) {
       // Two links that follow each other hold together with a dithered seam.
       const next = (n >= 0 && nr >= 0 && Math.abs(n - nr) === 1) || (n >= 0 && nb >= 0 && Math.abs(n - nb) === 1);
@@ -324,7 +358,7 @@ export function cell(view, look, x, y) {
     }
     if ((on && look.food[k]) || (onR && look.food[r]) || (onB && look.food[b])) return SIGNAL;
     if (look.hot >= 0 && (k === look.hot || r === look.hot || b === look.hot)) return ACCENT;
-    return on && onR && onB ? 0 : LIPS;
+    return !on ? LIPS : onR && onB ? 0 : RIM;
   }
   if (!on) return 0;
   const { heart } = view.tiles[k];
@@ -343,9 +377,11 @@ export function cell(view, look, x, y) {
     return FRUIT_CODE[FRUITS[look.season][dy + 4][dx + 4]];
   }
   if (look.route[k] && far < 3) return ACCENT;
+  const light = lightAt(view, look, x, y);
+  if (t < light) return RAY;
   if (look.lit[k]) return LIT;
   if (look.warm[k]) return t < (0.7 * look.warm[k]) / GLOW ? ACCENT + PALE : LIT;
-  return t < grain(k) ? SPECK : SLAB;
+  return t < 1.8 * light ? SHADE : t < grain(k) ? SPECK : SLAB;
 }
 
 /** True where the eyes can be: on the first two tiles of the snake. */

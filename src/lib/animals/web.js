@@ -1,6 +1,6 @@
 // The web of Kumodesu: 156 bundles (one skill each) on the threads, and the spider that gets
 // the ones that fit. State and picture only; the caller gives the scores.
-import { cap, grid, put, line, curve, limb, rect, stamp, outline, dither, rng, T } from "./pixel.js";
+import { cap, grid, put, line, curve, limb, rect, stamp, outline, shine, dither, rng, T } from "./pixel.js";
 import { SPIDER_ABDOMEN, SPIDER_HEAD, COCOON } from "./sprites.js";
 import { bark, leaves } from "./land.js";
 
@@ -47,7 +47,7 @@ function wood(kind, L) {
   }
   bark(g, 5);
   cap(g, 2, T.snow, 60);
-  outline(g);
+  outline(shine(g));
   leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [404, 147, 7]] : [[14, 18, 9], [46, 15, 7], [168, 15, 7], [200, 19, 10]], 7);
   // On a phone the trees go out before the next scene. On a desktop the tree goes on into it.
   if (kind === "narrow") dither(g, 0, L.h - 24, L.w, 24, 0, (x, y) => (y - L.h + 24) / 22);
@@ -278,7 +278,7 @@ export function paintSpider(g, s, t) {
     rect(layer, e + 1 + (lx > 0 ? 1 : lx < 0 ? 0 : 0), hy + 4 + (ly > 0 ? 1 : 0), 2, 2, T.light);
   }
   put(layer, hx + 8, hy + 2, T.ink); put(layer, hx + 10, hy + 2, T.ink);
-  outline(layer);
+  outline(shine(layer));
   stamp(g, layer, ox, oy);
 }
 

@@ -1,6 +1,6 @@
 // An otter that grades papers: it sits at a stump with a rubber stamp, and it lies back on its
 // books when a script does the work. Picture only; papers.js holds the state.
-import { grid, limb, outline, put, rect, sprite, stamp, T } from "./pixel.js";
+import { grid, limb, outline, shine, put, rect, sprite, stamp, T } from "./pixel.js";
 
 const HEAD = sprite(`
   ......sssssss.......
@@ -117,6 +117,6 @@ export function paintOtter(g, x, y, p, o) {
     stamp(S, STAMP, wx - 4, wy - 4);
     limb(S, wx - 2, wy + 1, 2.4, wx + 3, wy + 1, 1.8, [T.deep, T.shade, T.body]);
   }
-  outline(S);
+  outline(shine(S));
   stamp(g, S, x - OX, y - OY);
 }
