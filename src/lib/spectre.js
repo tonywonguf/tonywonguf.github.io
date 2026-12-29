@@ -87,7 +87,7 @@ export const RULES = {
 };
 
 // Level 0: every type is one Spectre, except Gamma, the Mystic of two Spectres.
-function base() {
+export function base() {
   const sys = {};
   for (const l of LABELS) sys[l] = { quad: QUAD, kids: null, label: l };
   sys.Gamma = {
@@ -105,7 +105,7 @@ function base() {
 }
 
 // One substitution step: build the next level from the current one.
-function up(sys) {
+export function up(sys) {
   const quad = sys.Delta.quad;
   const R = [-1, 0, 0, 0, 1, 0];
   const steps = [

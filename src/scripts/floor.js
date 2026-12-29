@@ -530,6 +530,7 @@ export async function start(floor, { reduced, button, place, pulse: load }) {
   floor.append(canvas);
   floor.classList.add("live");
   waitUntil = performance.now() + 500;
+  floor.live = () => [V, codes, lut]; // for src/scripts/daybreak.js
 
   addEventListener("palette", () => {
     lut = readColors();

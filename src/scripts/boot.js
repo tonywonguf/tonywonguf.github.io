@@ -11,36 +11,45 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 // One screen pixel, for art that must be sharp. The head script set it; a zoom changes it.
 addEventListener("resize", () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`));
 
-// Light and dark. The head script set the start mode.
+// Light and dark. The head script set the start mode. goal is the mode that the visitor wants: the
+// page gets it in the middle of the change (src/scripts/daybreak.js).
+let goal = root.dataset.mode;
 const modeBtn = document.querySelector(".mode");
-const label = () => {
-  if (modeBtn) modeBtn.setAttribute("aria-label", root.dataset.mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
-};
-const setMode = (m, store) => {
+const label = () => modeBtn?.setAttribute("aria-label", `Switch to ${goal === "dark" ? "light" : "dark"} mode`);
+const setMode = (m) => {
   root.dataset.mode = m;
-  if (store) {
-    try {
-      localStorage.setItem("mode", m);
-    } catch {}
-  }
-  label();
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", getComputedStyle(root).getPropertyValue("--surface").trim());
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--surface").trim());
   dispatchEvent(new Event("palette"));
 };
 label();
 // With the first frame: a read of a style before it does the first layout inside this script.
 requestAnimationFrame(() => {
-  setMode(root.dataset.mode, false);
+  setMode(goal);
   keepRows();
 });
-modeBtn?.addEventListener("click", () => setMode(root.dataset.mode === "dark" ? "light" : "dark", true));
+// The change loads when a visitor comes near the button. If it is late or absent, the mode changes at once.
+let day;
+const dawn = () => (day ??= import("./daybreak.js"));
+for (const ev of ["pointerenter", "pointerdown", "focus"]) modeBtn?.addEventListener(ev, () => dawn().then((m) => m.ready(), () => {}));
+const turn = (m, calm) => {
+  goal = m;
+  label();
+  Promise.race([dawn(), new Promise((r) => setTimeout(r, 400))])
+    .catch(() => {})
+    .then((d) => (d ? d.turn(m, setMode, { calm, reduced: reduced.matches }) : setMode(m)));
+};
+modeBtn?.addEventListener("click", () => {
+  turn(goal === "dark" ? "light" : "dark");
+  try {
+    localStorage.setItem("mode", goal);
+  } catch {}
+});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   let stored = null;
   try {
     stored = localStorage.getItem("mode");
   } catch {}
-  if (!stored) setMode(e.matches ? "dark" : "light", false);
+  if (!stored) turn(e.matches ? "dark" : "light", true);
 });
 
 // The temporary season switcher (only when site.json has "seasonSwitcher": true). The head
@@ -74,7 +83,7 @@ if (pick) {
     }
     root.dataset.season = seasonOf(choice, new Date());
     show(choice);
-    setMode(root.dataset.mode, false); // new palette: theme colour, floor, cards
+    setMode(root.dataset.mode); // new palette: theme colour, floor, cards
     dispatchEvent(new Event("season")); // the koi pond
   });
 }
