@@ -4,7 +4,8 @@
 // first live frame are the same.
 //
 // All lengths are in cells. One cell is one pixel of the pixel world (--c in the CSS: 2, 3, 4
-// or 5 CSS px). The point (0, 0) is the middle of the lower edge of the top bar, so a wider
+// or 5 CSS px). The point (0, 0) is in the middle of the screen, EAVES cells above the lower edge of the
+// top bar: the floor ends there in whole tiles, and the signs of the bar hang over its rim. A wider
 // screen shows more tiles and never other tiles.
 
 import { patch } from "./spectre.js";
@@ -13,49 +14,50 @@ import { buildGraph, largestComponent, tileCenter } from "./graph.js";
 import { threshold } from "./dither.js";
 import { particles, pixelsOf } from "./fx.js";
 
+export const EAVES = 16; // the cells of the floor behind the top bar (.floor and .hero in site.css have it too)
 export const LIP = 36; // the bottom rows that change with the height of the screen (one tile and its light)
 
 // unit: the cells for each edge unit of a tile. part: the place in the tiling (edge units) that
 // is the point (0, 0), then the half width and the depth to take.
-// boxes: the boxes that hold words, [x0, y0, x1, y1]. They mirror the hero rows in site.css.
+// boxes: the boxes that hold words, [x0, y0, x1, y1]. They mirror the hero rows in site.css, EAVES cells lower.
 // width: the width of the still picture. narrow and usual: the width of the narrowest and of
 // the usual screen, for the start of the snake. ends: the heights of the floor. pond: the
 // middle and the half size of the clearing.
 export const LAYOUTS = {
   tall: {
     unit: 5,
-    part: [23, -20, 54, 74],
+    part: [23 + EAVES / 5, -20, 54, 74],
     width: 368,
     narrow: 160,
     usual: 195,
-    ends: [326],
+    ends: [342],
     margin: 4,
-    pond: [0, 159, 78, 115],
-    start: { at: [22, 24], length: 7, food: [68, 44] },
+    pond: [0, 175, 78, 115],
+    start: { at: [22, 40], length: 7, food: [68, 60] },
     boxes: [
-      [-54, 74, 54, 148],
-      [-54, 152, 54, 180],
-      [-28, 183, 28, 194],
-      [-62, 194, 62, 206],
-      [-62, 210, 62, 233],
-      [-64, 235, 64, 257], // the links and the fruit: wider, and the floor of a phone splits
+      [-54, 90, 54, 164],
+      [-54, 168, 54, 196],
+      [-28, 199, 28, 210],
+      [-62, 210, 62, 222],
+      [-62, 226, 62, 249],
+      [-64, 251, 64, 273], // the links and the fruit: wider, and the floor of a phone splits
     ],
   },
   wide: {
     unit: 6,
-    part: [10, -23, 74, 52],
+    part: [10 + EAVES / 6, -23, 74, 52],
     width: 560,
     narrow: 340,
     usual: 427,
-    ends: [218, 244, 272],
+    ends: [234, 260, 288],
     margin: 7,
-    pond: [0, 112, 170, 80],
-    start: { at: [150, 40], length: 9, food: [160, 100] },
+    pond: [0, 128, 170, 80],
+    start: { at: [150, 56], length: 9, food: [160, 116] },
     boxes: [
-      [-137, 60, 137, 114],
-      [-102, 113, 102, 126],
-      [-76, 130, 76, 140],
-      [-88, 147, 88, 163],
+      [-137, 76, 137, 130],
+      [-102, 129, 102, 142],
+      [-76, 146, 76, 156],
+      [-88, 163, 88, 179],
     ],
   },
 };
@@ -64,17 +66,17 @@ export const LAYOUTS = {
 // rem value on the page, so a larger root font makes the full first screen larger). The floor
 // ends above the lower edge of the screen, so that the heading of the work shows.
 export const SCREENS = [
-  { c: 2, floor: "tall", rows: 326 },
-  { media: "(min-width: 600px) and (min-height: 900px)", c: 3, rows: 326 },
-  { media: "(min-width: 1020px)", c: 3, floor: "wide", rows: 218 },
-  { media: "(min-width: 1020px) and (min-height: 876px)", rows: 244 },
-  { media: "(min-width: 1020px) and (min-height: 960px)", rows: 272 },
-  { media: "(min-width: 1500px) and (min-height: 860px)", c: 4, rows: 218 },
-  { media: "(min-width: 1500px) and (min-height: 1120px)", rows: 244 },
-  { media: "(min-width: 1500px) and (min-height: 1232px)", rows: 272 },
-  { media: "(min-width: 2200px) and (min-height: 1180px)", c: 5, rows: 218 },
-  { media: "(min-width: 2200px) and (min-height: 1364px)", rows: 244 },
-  { media: "(min-width: 2200px) and (min-height: 1504px)", rows: 272 },
+  { c: 2, floor: "tall", rows: 342 },
+  { media: "(min-width: 600px) and (min-height: 900px)", c: 3, rows: 342 },
+  { media: "(min-width: 1020px)", c: 3, floor: "wide", rows: 234 },
+  { media: "(min-width: 1020px) and (min-height: 876px)", rows: 260 },
+  { media: "(min-width: 1020px) and (min-height: 960px)", rows: 288 },
+  { media: "(min-width: 1500px) and (min-height: 860px)", c: 4, rows: 234 },
+  { media: "(min-width: 1500px) and (min-height: 1120px)", rows: 260 },
+  { media: "(min-width: 1500px) and (min-height: 1232px)", rows: 288 },
+  { media: "(min-width: 2200px) and (min-height: 1180px)", c: 5, rows: 234 },
+  { media: "(min-width: 2200px) and (min-height: 1364px)", rows: 260 },
+  { media: "(min-width: 2200px) and (min-height: 1504px)", rows: 288 },
 ];
 export const WIDE = "(min-width: 1020px)";
 
@@ -103,12 +105,12 @@ export function allTiles(layout, raw = cutOut(layout)) {
   });
 }
 
-/** The floor for a height: which tiles are down. A tile near a word, or past the end, is not. */
+/** The floor for a height: which tiles are down. A tile near a word, or past an end, is not. */
 export function lay(layout, tiles, rows) {
   const { boxes, margin, unit } = layout;
   const free = tiles.map(({ poly, mid }) => {
     const near = boxes.filter((b) => gapTo(b, mid[0], mid[1]) < margin + 4 * unit);
-    return poly.every(([x, y]) => y < rows && near.every((b) => gapTo(b, x, y) > margin));
+    return poly.every(([x, y]) => y > 1 && y < rows && near.every((b) => gapTo(b, x, y) > margin));
   });
   // A tile that lost nearly all its neighbours is a crumb in the clearing, not floor.
   const { nodes } = largestComponent(tiles.map((t) => t.adj), (i) => free[i]);
@@ -276,7 +278,7 @@ const FRUIT_CODE = { ".": 0, f: SIGNAL, l: ACCENT, k: INK, s: SHINE };
 const grain = (k) => [0, 0, 8 / 64, 0, 16 / 64][(k * 73 + 41) % 5];
 
 /** True for a tile that a screen shows well enough to play on. half: half the width of the screen. */
-export const inside = ({ mid }, half) => Math.abs(mid[0]) < half - 1 && mid[1] > 4;
+export const inside = ({ mid }, half) => Math.abs(mid[0]) < half - 1 && mid[1] > EAVES + 4;
 
 export const GLOW = 6; // the steps in which a warm tile goes out
 export const GLOW_MS = 1500;

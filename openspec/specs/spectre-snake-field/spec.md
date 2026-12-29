@@ -31,45 +31,66 @@ The field SHALL render with an 8x8 Bayer threshold, strongest on the right of th
 - **WHEN** the tab is hidden
 - **THEN** the loop stops until the tab is visible again
 
-### Requirement: A fruit makes waves on one shared water
-Food that a visitor puts down, with a tap on a tile or with the key, SHALL push on one height field that follows the wave equation with damping. Two waves SHALL add up and cancel. The waves SHALL not enter the clearing of the words, and the floor SHALL draw no cell there.
+### Requirement: A pulse goes from tile to tile
+Food that a visitor puts down, with a tap on a tile or with the key, SHALL send a pulse over the tiles. The time at which a tile answers SHALL come from the way along its neighbors. The heights of two pulses SHALL add up or cancel on each tile that they share.
 
 #### Scenario: Two fruits
-- **WHEN** a visitor puts down a second fruit while the waves of the first one run
-- **THEN** the height at each point is the sum of the heights that the two fruits make alone
+- **WHEN** the crests of two pulses meet on a tile
+- **THEN** the tile rises two steps, and with one pulse it rises one step
 
-### Requirement: A ring is a calm, whole curve
-The water SHALL use only fixed tones of the accent of the floor, and never the light of the season. A wave SHALL cover the lines between the tiles. A cell SHALL not change its tone and go back in less than 4 steps.
+### Requirement: The pulse has no hard end
+The pulse SHALL go on through the clearing of the words and come out on its other side. It SHALL become lower before the top bar and before the lower end of the floor. At the sides it SHALL go out of the screen.
 
-#### Scenario: A ring runs over the stones
-- **WHEN** a ring crosses the line between two tiles
-- **THEN** the ring shows on the line in the same tone as on the tiles
+#### Scenario: A tap on the left of the words
+- **WHEN** a visitor taps a tile on the left of the words
+- **THEN** the pulse goes below the words, and tiles on the right side of the page rise too
 
-#### Scenario: Three waves cross
-- **WHEN** three fruits land one after the other and their waves cross
-- **THEN** no cell of the water shows a tone for one frame only
+### Requirement: The words over a pulse can be read
+A tile below the words SHALL only get lighter and SHALL not rise. The words SHALL have a contrast of 4.5 to 1 or more on it, in all 8 season sets. Before the first pulse, no tile SHALL show below a word.
 
-### Requirement: The water loads when a visitor needs it
-The page SHALL not load the file of the water before a touch, a pointer move or the focus of the button. A fruit that comes before the file is there SHALL get its ring when the file comes.
+#### Scenario: A pulse below the quiet words
+- **WHEN** a high tile is below the words "yapper and engineer."
+- **THEN** their contrast with this tile is 4.5 to 1 or more
+
+### Requirement: A tile moves as one piece
+A tile SHALL have only whole steps, from low to high, each in one fixed tone of the accent. It SHALL keep a step for 75 ms or more. The tiles below the snake SHALL stay in their place.
+
+#### Scenario: Three pulses cross
+- **WHEN** three fruits land one after the other and their pulses cross
+- **THEN** no tile changes its step and goes back in less than 4 frames
+
+### Requirement: The pulse loads when a visitor needs it
+The page SHALL not load the file of the pulse before a touch, a pointer move or the focus of the button. A fruit that comes before the file is there SHALL get its pulse when the file comes.
 
 #### Scenario: The first tap on a slow line
-- **WHEN** a visitor taps the floor and the file of the water is not there
-- **THEN** the snake runs to the fruit at once, and the ring starts when the file comes
+- **WHEN** a visitor taps the floor and the file of the pulse is not there
+- **THEN** the snake runs to the fruit at once, and the pulse starts when the file comes
 
 #### Scenario: The load fails
-- **WHEN** the file of the water does not come
-- **THEN** the snake gets its fruit, no ring runs, and the page has no error
+- **WHEN** the file of the pulse does not come
+- **THEN** the snake gets its fruit, no tile moves, and the page has no error
 
-### Requirement: The water stops
-Without a new push the water SHALL be still in 6 seconds or less, and still water SHALL cost no step and no drawing.
+### Requirement: The pulse stops
+Without a new fruit all tiles SHALL be in their place in 6 seconds or less, and a still floor SHALL cost no step and no drawing.
 
-#### Scenario: One fruit
-- **WHEN** a visitor puts down one fruit and the snake has eaten it
-- **THEN** the floor shows the same cells as before the waves, except for the snake and its things
+#### Scenario: Five fruits
+- **WHEN** a visitor puts down five fruits and waits
+- **THEN** each tile of the floor is in its place again, and only the lines of the tiles below the words stay
 
-### Requirement: Reduced motion has a light and no wave
-With reduced motion, a fruit SHALL give its tile and the tiles beside it one soft light that goes out, and no wave.
+### Requirement: Reduced motion has a light and no pulse
+With reduced motion, a fruit SHALL give its tile and the tiles beside it one soft light that goes out, and no pulse.
 
 #### Scenario: A tap
 - **WHEN** the visitor prefers reduced motion and feeds the snake
 - **THEN** the light shows at once, it goes out, and no other thing moves
+
+### Requirement: The name has its own letters and stays text
+The name SHALL be text in round letters of even weight that are drawn for this site. One pixel of a letter SHALL be one cell of the floor. The name SHALL be in the first paint, no word SHALL move when its letters come, and it SHALL fit at 320 px and up.
+
+#### Scenario: A screen reader
+- **WHEN** a screen reader reads the heading
+- **THEN** it says "Tony Wong" one time
+
+#### Scenario: A small phone
+- **WHEN** a visitor opens the page at 320 px
+- **THEN** the name stands on two lines, and each letter is complete

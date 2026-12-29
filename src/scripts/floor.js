@@ -529,7 +529,8 @@ export async function start(floor, { reduced, button, place, pulse: load }) {
   show(starts[V.name].route);
   floor.append(canvas);
   floor.classList.add("live");
-  waitUntil = performance.now() + 500;
+  waitUntil = performance.now() + (root.classList.contains("dusk") ? 1100 : 500); // the first light comes before the snake
+  floor.live = () => [V, codes, lut]; // for src/scripts/daybreak.js
 
   addEventListener("palette", () => {
     lut = readColors();

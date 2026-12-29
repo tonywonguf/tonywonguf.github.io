@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the tiling below it > has the place, the turn and the mirror of each tile of a patch 1`] = `
+[
+  559,
+  "2fa771341ac25223",
+]
+`;
+
+exports[`the tiling below it > has the place, the turn and the mirror of each tile of a patch 2`] = `
+[
+  1.47,
+  1.05,
+]
+`;
+
+exports[`the times > the picture of the times (a change of a setting changes this) 1`] = `
+[
+  "c9729cbea2ebffaf",
+  "59447ec91f902787",
+]
+`;

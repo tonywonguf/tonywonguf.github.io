@@ -282,7 +282,7 @@ test.describe("the cursor", () => {
     await page.goto("/");
     await floorIsLive(page);
     // The left edge of the floor: the snake does not come here in the first seconds.
-    const light = () => page.locator(".floor canvas").evaluate((c) => {
+    const light = () => page.locator(".floor canvas").first().evaluate((c) => {
       const d = c.getContext("2d").getImageData(0, 0, 40, c.height).data;
       let n = 0;
       for (let i = 3; i < d.length; i += 4) n += d[i] === 170;

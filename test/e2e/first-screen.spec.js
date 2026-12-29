@@ -378,7 +378,7 @@ test.describe("feed the snake", () => {
     });
     const dark = await color();
     await page.locator(".mode").click();
-    expect(await color()).not.toBe(dark);
+    await expect.poll(color).not.toBe(dark);
     for (const width of [1500, 800, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => page.evaluate(() => {
