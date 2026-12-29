@@ -450,8 +450,17 @@ describe("the slow shrink", () => {
     expect(of({}).shrinkTo).toBe(6);
     expect(of({ maxLen: 15 }).shrinkTo).toBe(8);
     expect(of({ shrinkTo: 1 }).shrinkTo).toBe(6);
+    expect(of({ maxLen: 15, shrinkTo: 0 }).shrinkTo).toBe(6);
     expect(of({ shrinkTo: 99 }).shrinkTo).toBe(9);
     expect(of({ shrinkEvery: 0 }).shrinkEvery).toBe(1);
+  });
+  it("starts after growAt meals at the full length, and loses nothing when the lower length is the full one", () => {
+    const s = new Snake(ring, { seed: 6, startLen: 4, maxLen: 8, growAt: 2, shrinkTo: 8, shrinkEvery: 1 });
+    let full = 0;
+    while (!s.shrinking) if (s.step().ate && s.body.length === 8) full++;
+    expect(full).toBe(2);
+    s.step();
+    expect([s.shrinking, s.body.length]).toEqual([false, 8]);
   });
   it("never loses a tile in the move in which it eats, and loses it soon after", () => {
     let late = 0;

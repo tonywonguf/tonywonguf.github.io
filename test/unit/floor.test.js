@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // The floor of the first screen: the layouts, the tiles, the drawing and the marks.
 import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
@@ -420,6 +421,20 @@ describe("the light of the season", () => {
         expect(LIGHT, `${x},${y}`).toContain(bare[y * view.cols + x]);
       }
     expect(n).toBeGreaterThan(20);
+  });
+});
+
+describe("the still picture", () => {
+  // Chrome counts the largest picture or text for the speed of the page. On a phone of 412 px the
+  // floor shows 206 cells, and the name has 36,676 px: no picture of the floor may be near that.
+  it("each picture of the phone floor is smaller than the name", () => {
+    const css = readFileSync("public/floor/tall.css", "utf8");
+    const sizes = [...css.matchAll(/base64,([^)]+)\)/g)].map(([, b]) => {
+      const png = Buffer.from(b, "base64");
+      return Math.min(png.readUInt32BE(16), 206) * png.readUInt32BE(20);
+    });
+    expect(sizes.length).toBeGreaterThan(14);
+    expect(Math.max(...sizes)).toBeLessThan(33000);
   });
 });
 
