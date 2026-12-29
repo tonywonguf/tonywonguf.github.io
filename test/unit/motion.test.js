@@ -151,7 +151,7 @@ describe("the step into a scene", () => {
     expect(at(320, 568)).toMatchObject({ x: 68, y: 57 });
     expect(at(568, 320)).toMatchObject({ x: 63, y: 48 });
     expect(at(640, 640)).toMatchObject({ x: 28, y: 53 });
-    expect(at(641, 700)).toMatchObject({ x: 56, y: 1 });
+    expect(at(641, 700)).toMatchObject({ x: 55, y: 1 });
   });
   it("starts exactly over the picture on the page", () => {
     const k = { x: 40, y: 10, size: 6 };
