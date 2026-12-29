@@ -126,7 +126,8 @@ test.describe("the picture", () => {
   });
   test("a small phone (375 x 667) shows all links and the button", async ({ browser }) => {
     const { ctx, page } = await open(browser, { viewport: { width: 375, height: 667 }, hasTouch: true });
-    await expect(page.locator(".hero .btn")).toBeInViewport({ ratio: 1 });
+    // The site can have no resume. Then the hero has no Resume button.
+    if (await page.locator(".hero .btn").count()) await expect(page.locator(".hero .btn")).toBeInViewport({ ratio: 1 });
     for (const name of ["GitHub", "LinkedIn", "Email"]) await expect(page.locator(".hero .actions").getByRole("link", { name })).toBeInViewport({ ratio: 1 });
     await expect(button(page)).toBeInViewport({ ratio: 1 });
     for (const box of await page.locator(".hero .btn, .hero .act, .hero .feed-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
