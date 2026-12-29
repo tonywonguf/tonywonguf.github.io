@@ -1,5 +1,6 @@
 // The flag: a cloth that waves, and words that are a part of it.
 import { readFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
 import { describe, it, expect } from "vitest";
 import { T, TONES, at, grid } from "../../src/lib/animals/pixel.js";
 import { WORDS, cloth, glow, lift, paintFlag } from "../../src/lib/animals/flag.js";
@@ -104,5 +105,31 @@ describe("the flag in the picture", () => {
     const all = PHASES.map((p) => [...cloth(FLAGS[1], p, false).g.a].join(""));
     expect(new Set(all).size).toBe(all.length);
     expect([...cloth(FLAGS[1], 1 + 2 * Math.PI, false).g.a].join("")).toBe([...cloth(FLAGS[1], 1, false).g.a].join(""));
+  });
+  it("the side of a fold that looks up has light, the other side has shade, and the free end has a notch", () => {
+    for (const f of FLAGS) for (const p of PHASES.slice(0, 6)) {
+      const { g, pad } = cloth(f, p, false), part = (from, to, tone) => {
+        let n = 0, all = 0;
+        for (let i = 16; i < f[2] - 8; i++) if (glow(i, p) >= from && glow(i, p) <= to)
+          for (const j of [2, 3, f[3] - 4, f[3] - 3]) { all++; n += at(g, pad + i, pad + j + lift(i, p)) === tone; }
+        return all ? n / all : NaN; // no such column in this phase
+      };
+      expect(part(0.85, 1, T.light) <= 0.1).toBe(false);
+      expect(part(-1, -0.85, T.shade) <= 0.35).toBe(false);
+      expect(part(-1, 0.4, T.light)).toBe(0);
+      expect(part(0, 1, T.shade)).toBe(0);
+      const end = (j) => { let i = f[2] + 3; while (!at(g, pad + i, pad + j)) i--; return i; };
+      expect(Math.abs(end(3) - end(f[3] >> 1) - 7)).toBeLessThanOrEqual(1);
+    }
+  });
+  // After a wanted change: look at the page first, then run this file with -u.
+  it("the pictures of one full wave", () => {
+    const sum = (g) => crc32(g.a).toString(16).padStart(8, "0");
+    const out = FLAGS.flatMap((f) => [false, true].map((light) => PHASES.map((p) => { const g = grid(240, 40); paintFlag(g, f, p, light); return sum(g); }).join(" ")));
+    expect(out).toMatchSnapshot();
+    const a = grid(240, 40), b = grid(240, 40);
+    paintFlag(a, FLAGS[0], 1);
+    paintFlag(b, FLAGS[0], 1, false);
+    expect(sum(a)).toBe(sum(b));
   });
 });
