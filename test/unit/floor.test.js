@@ -275,13 +275,161 @@ describe("startFace", () => {
 });
 
 // One number for each picture. A change to the look must be a deliberate update here.
+describe("the light of the season", () => {
+  const view = viewOf(made.tall);
+  const { body, food, route } = starts.tall;
+  const lookOf = (snake) => {
+    const look = F.newLook(view.tiles.length, "winter");
+    snake.forEach((k, i) => (look.order[k] = i));
+    look.length = Math.max(1, snake.length);
+    return look;
+  };
+  const codes = (look) => { const out = new Uint8Array(view.cols * view.rows); for (let i = 0; i < out.length; i++) out[i] = F.cell(view, look, i % view.cols, Math.floor(i / view.cols)); return out; };
+  const LIGHT = [F.RAY, F.RIM, F.SHADE];
+  const id = (x, y) => (x < 0 || y < 0 || x >= view.cols || y >= view.rows ? -1 : view.ids[y * view.cols + x]);
+  const down = (x, y) => { const k = id(x, y); return k >= 0 && view.down[k] === 1; };
+  const each = (c, want, f) => c.forEach((v, i) => want.includes(v) && f(i % view.cols, Math.floor(i / view.cols), v));
+  const bare = codes(lookOf([]));
+
+  it("is never in the clearing: each lit cell is on a tile, so none is behind a word", () => {
+    each(codes(lookOf(body)), LIGHT, (x, y) => expect(down(x, y), `${x},${y}`).toBe(true));
+  });
+  it("the rim is each edge of the floor on the right or the lower side", () => {
+    let n = 0;
+    for (let y = 0; y < view.rows - 1; y++)
+      for (let x = 0; x < view.cols - 1; x++) {
+        const edge = down(x, y) && (!down(x + 1, y) || !down(x, y + 1));
+        if (edge) n++;
+        expect(bare[y * view.cols + x] === F.RIM, `${x},${y}`).toBe(edge);
+      }
+    expect(n).toBeGreaterThan(400);
+  });
+  it("the fade ends DEPTH.edge steps from the open side, and it is thinner with each step", () => {
+    const seen = Array(F.DEPTH.edge + 1).fill(0);
+    const all = Array(F.DEPTH.edge + 1).fill(0);
+    const far = (x, y) => { for (let d = 1; d <= 12; d++) if (x + d < view.cols && y + d < view.rows && !down(x + d, y + d)) return d; return 99; };
+    for (let y = 0; y < view.rows; y++)
+      for (let x = 0; x < view.cols; x++) {
+        const c = bare[y * view.cols + x], d = far(x, y);
+        if (!down(x, y) || c === F.RIM || c === 0) continue;
+        if (d > F.DEPTH.edge) expect([F.RAY, F.SHADE], `${x},${y}`).not.toContain(c);
+        else { all[d]++; seen[d] += c === F.RAY ? 1 : 0; }
+      }
+    const share = seen.map((n, d) => n / all[d]).slice(1);
+    expect(share[0]).toBeGreaterThan(0.3);
+    expect(share[0]).toBeLessThan(0.55);
+    for (let d = 1; d < share.length; d++) expect(share[d]).toBeLessThan(share[d - 1] + 0.03);
+    expect(share.at(-1)).toBeLessThan(0.12);
+  });
+  it("a light page has more shade than a dark page has fade, so it needs no rim", () => {
+    const n = (code) => bare.reduce((s, v) => s + (v === code ? 1 : 0), 0);
+    expect(n(F.SHADE) / n(F.RAY)).toBeGreaterThan(0.6);
+    expect(n(F.SHADE) / n(F.RAY)).toBeLessThan(1.4);
+  });
+  it("the snake has a rim, and more than DEPTH.shine steps from it the floor is as before", () => {
+    const look = lookOf(body);
+    const lit = codes(look);
+    const snake = (x, y) => { const k = id(x, y); return k >= 0 ? look.order[k] : -1; };
+    let rim = 0;
+    for (let y = 0; y < view.rows - 1; y++)
+      for (let x = 0; x < view.cols - 1; x++) {
+        const c = lit[y * view.cols + x];
+        if (snake(x, y) >= 0) {
+          const edge = snake(x + 1, y) < 0 || snake(x, y + 1) < 0;
+          expect(c === F.RAY, `${x},${y}`).toBe(edge);
+          if (edge) rim++;
+          continue;
+        }
+        // The gap on the upper left side of the snake is a line of the snake, not floor.
+        if (snake(x + 1, y) >= 0 || snake(x, y + 1) >= 0) { expect(c).toBe(0); continue; }
+        let d = 1;
+        while (d <= F.DEPTH.shine && snake(x - d, y - d) < 0) d++;
+        if (d > F.DEPTH.shine) { expect(c, `${x},${y}`).toBe(bare[y * view.cols + x]); continue; }
+      }
+    expect(rim).toBeGreaterThan(100);
+  });
+  it("the shine beside the head is strong, and beside the same tile as the tail it is weak", () => {
+    const extra = (snake) => codes(lookOf(snake)).reduce((n, c, i) => {
+      const [x, y] = [i % view.cols, Math.floor(i / view.cols)];
+      if (c !== F.RAY || bare[i] === F.RAY || id(x, y) === body[0]) return n;
+      // Only the cells that lie beside this one tile.
+      let d = 1;
+      while (d <= F.DEPTH.shine && !snake.includes(id(x - d, y - d))) d++;
+      return n + (d <= F.DEPTH.shine && !snake.includes(id(x, y)) && id(x - d, y - d) === body[0] ? 1 : 0);
+    }, 0);
+    const [head, tail] = [extra(body), extra([...body].reverse())];
+    expect(head).toBeGreaterThan(15);
+    expect(tail).toBeLessThan(head / 3);
+  });
+  it("the shine moves with the snake", () => {
+    const one = codes(lookOf(body)), two = codes(lookOf([route[0], ...body.slice(0, -1)]));
+    const at = (c) => new Set([...c.keys()].filter((i) => c[i] === F.RAY && bare[i] !== F.RAY));
+    const [a, b] = [at(one), at(two)];
+    expect([...b].filter((i) => !a.has(i)).length).toBeGreaterThan(20);
+    expect([...a].filter((i) => !b.has(i)).length).toBeGreaterThan(20);
+  });
+  it("a cell changes only with its own tile or a neighbor of it, so the live floor leaves no old light", () => {
+    for (const { tiles, layout } of Object.values(made)) {
+      const v = { ...viewOf({ tiles, layout }, 300) };
+      const draw = (snake) => {
+        const look = F.newLook(tiles.length, "winter");
+        snake.forEach((k, i) => (look.order[k] = i));
+        look.length = 2;
+        return Array.from({ length: v.ids.length }, (_, i) => F.cell(v, look, i % v.cols, Math.floor(i / v.cols)));
+      };
+      const none = draw([]);
+      let lit = 0;
+      for (const k of new Set(v.ids)) {
+        if (k < 0 || !v.down[k] || k % 7) continue;
+        const near = new Set([k, ...tiles[k].adj]);
+        draw([k]).forEach((c, i) => {
+          if (c === none[i]) return;
+          if (c === F.RAY) lit++;
+          const by = [i, i + 1, i + v.cols].map((n) => v.ids[n]);
+          expect(by.some((n) => near.has(n)), `${k}: ${i}`).toBe(true);
+        });
+      }
+      expect(lit).toBeGreaterThan(100);
+    }
+  });
+  it("the shine does not go around the side of a window", () => {
+    const small = { ...view, cols: 60, rows: 200, ids: F.raster(view.tiles, -100, 60, 200) };
+    const draw = (snake) => Array.from({ length: 60 * 200 }, (_, i) => F.cell(small, lookOf(snake), i % 60, Math.floor(i / 60)));
+    const none = draw([]);
+    const side = new Set(Array.from({ length: 200 }, (_, y) => small.ids[y * 60 + 59]).filter((k) => k >= 0 && small.down[k]));
+    expect(side.size).toBeGreaterThan(1);
+    for (const k of side) draw([k]).forEach((c, i) => i % 60 < 20 && expect(c, `${k}: ${i}`).toBe(none[i]));
+  });
+  it("leaves the food and the route as they are", () => {
+    const look = lookOf(body);
+    look.food[food] = 1;
+    route.forEach((k) => (look.route[k] = 1));
+    const got = codesOf(view, look);
+    for (const c of got.get(food).keys()) expect([F.RAY, F.SHADE]).not.toContain(c);
+    expect(got.get(route[1]).get(F.ACCENT)).toBe(13);
+  });
+  it("the edge of a window is not an edge of the floor", () => {
+    expect(view.left).toBe(-100);
+    const small = { ...view, cols: 40, rows: 60, ids: F.raster(view.tiles, -100, 40, 60) };
+    let n = 0;
+    for (let y = 0; y < 60; y++)
+      for (let x = 0; x < 40; x++) {
+        const c = F.cell(small, lookOf([]), x, y);
+        if (!LIGHT.includes(c)) continue;
+        n++;
+        expect(LIGHT, `${x},${y}`).toContain(bare[y * view.cols + x]);
+      }
+    expect(n).toBeGreaterThan(20);
+  });
+});
+
 describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
   it("the layouts, the screens and the fruit", () => {
-    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("af45611de5e17565");
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("4fb9af52bfd4ae18");
   });
-  it.each([["tall", 195, "bf5e0b632e4fc54d"], ["wide", 427, "8ff9263c4aacc7c0"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "ffc913253c2ce51d"], ["wide", 427, "438a7fef7e98123e"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);

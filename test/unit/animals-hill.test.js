@@ -337,7 +337,8 @@ describe.each(KINDS)("paintHill (%s)", (kind) => {
   it("shows the one with the question on the grass, the worker in its lit room, the free one in its hole", () => {
     const { h, b } = states();
     const g = paint(h, b);
-    const coat = (m, y0, y1) => count(g, T.body, m.x - 14, y0, m.x + 14, y1);
+    // The light of the season lies on a part of the coat.
+    const coat = (m, y0, y1) => [T.body, T.ray].reduce((n, t) => n + count(g, t, m.x - 14, y0, m.x + 14, y1), 0);
     const [ask, work, free] = h.m;
     expect(coat(ask, ask.up - 28, ask.up)).toBeGreaterThan(120);
     expect(coat(work, work.up - 28, work.up)).toBe(0);

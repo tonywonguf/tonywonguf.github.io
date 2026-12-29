@@ -509,6 +509,26 @@ main + .foot {
 .key {
   transition: background-size 120ms steps(3);
 }
+/* A press sends a short shine over the button, in the light of the season: the band waits at
+   the left while the button is down, and it goes to the right in steps when it is up again. */
+:is(.key, .feed-btn)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - 1.5rem) 0 0);
+  background: repeating-conic-gradient(var(--ray) 0 25%, transparent 0 50%) 0 0 / 6px 6px;
+  translate: 100% 0;
+  transition: translate 420ms steps(16);
+  pointer-events: none;
+}
+:is(.key:is(:active, .down), .feed-btn:active)::after {
+  translate: -1.5rem 0;
+  transition: none;
+}
+:is(.key, .feed-btn) {
+  position: relative;
+  overflow: clip;
+}
 .btn,
 .mode,
 .feed-btn {
@@ -569,7 +589,16 @@ main + .foot {
     transition: none;
   }
 }
+/* No motion, no shine. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :is(.key, .feed-btn)::after {
+    display: none;
+  }
+}
 @media (forced-colors: active), (prefers-contrast: more) {
+  h1[data-name]::before {
+    display: none;
+  }
   .deep .piece:not([data-piece="end"]),
   .deep .shard,
   .near {

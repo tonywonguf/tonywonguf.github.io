@@ -1,5 +1,5 @@
 // The picture of the river: a cut through the water and the ground, one byte for each cell.
-import { at, cap, dither, grid, limb, line, outline, put, rect, rng, stamp, T } from "../animals/pixel.js";
+import { at, cap, dither, grid, limb, line, outline, shine, put, rect, rng, stamp, T } from "../animals/pixel.js";
 import { bark, grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
@@ -53,7 +53,7 @@ export function ground(L) {
   limb(b, px + 20, py + 13, 1.6, px + 36, py + 25, 0.8, ramp);
   bark(b, 4);
   cap(b, 2);
-  outline(b);
+  outline(shine(b));
   stamp(g, b, 0, 0);
   leaves(g, wide ? [[px + 50, py + 5, 7], [px + 36, py + 25, 5]] : [[px + 58, py + 6, 8]], 6);
   // The rack: a pole on two posts. A stick stands above it (better) or hangs below it (worse).
@@ -176,9 +176,9 @@ function paintBeaver(g, d) {
   limb(s, 14, (29 + ty) / 2 + 1, 3.4, 5, ty, 4, [T.deep, T.shade], 1.6);
   stamp(s, BEAVER, 15, 9 - hop);
   if (d.mode === "test" || d.mode === "float") rect(s, 41, 21, 3, 2, T.deep);
-  outline(s);
   // It looks up the river, at the log that comes.
   const flip = L.dir > 0;
+  outline(shine(s, flip ? -1 : 1));
   const crest = L.up - 5 - d.level * 3;
   stamp(g, s, L.dam - (flip ? 24 : 28), crest - 33 - jump, { flip });
 }
@@ -202,7 +202,7 @@ function paintBird(g, p) {
     const s = grid(30, 28);
     const bob = Math.floor(p.t * 0.7) % 4 === 3 ? 1 : 0;
     stamp(s, KINGFISHER, 2, 2 + bob);
-    outline(s);
+    outline(shine(s, -1));
     stamp(g, s, b.x - 16, b.y - 14, { flip: true });
     return;
   }
@@ -218,7 +218,7 @@ function paintBird(g, p) {
     rect(s, c + 1, c - 9, 3, 2, T.light);
     limb(s, c - 5, c - 7, 1.4, c - 10, c - 1, 0.6, [T.g4, T.g5]);
     limb(s, c + 2, c - 5, 3.2, c + 12, c - 5 - w * 11, 1.4, [T.shade, T.body, T.light], 0.6);
-    outline(s);
+    outline(shine(s));
     stamp(g, s, b.x - c + 9, b.y - c + 3);
     return;
   }
@@ -233,7 +233,7 @@ function paintBird(g, p) {
   L(1, 0, 4.4, 2, 0, 4.2, [T.shade, T.body, T.body]);
   L(6, 0, 1.6, 15, 0, 0.6, [T.g4, T.g5]);
   rect(s, ...P(3, -1), 2, 2, T.ink);
-  outline(s);
+  outline(shine(s));
   stamp(g, s, b.x - c - ux * 14, b.y - c - uy * 14);
 }
 

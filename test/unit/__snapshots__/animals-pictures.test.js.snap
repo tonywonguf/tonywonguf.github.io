@@ -5,113 +5,113 @@ exports[`the parts that all scenes use > leaves, bark and grass 1`] = `"98f78dcd
 exports[`the parts that all scenes use > the parts of a PNG file 1`] = `
 [
   "IHDR 4d0c1b47",
-  "PLTE 4fca278e",
+  "PLTE 487a3604",
   "tRNS d202ef8d",
   "IDAT 45c57a24",
   "IEND 00000000",
 ]
 `;
 
-exports[`the parts that all scenes use > the tones of each season and mode 1`] = `"d87fc249"`;
+exports[`the parts that all scenes use > the tones of each season and mode 1`] = `"b3ca1def"`;
 
 exports[`the pictures (narrow) > the desk: it waits, hears, and types 1`] = `
 [
-  "6f795766 e7a6a22b 41332a09 cbdfcd48 cbdfcd48 cbdfcd48 cbdfcd48 cbdfcd48",
-  "cbdfcd48 cbdfcd48 bc0be8d0 bc0be8d0 bc0be8d0 b8c7e065 b8c7e065 b8c7e065",
-  "b8c7e065 b8c7e065 b8c7e065 cf13c5fd e89bb953 caba8ec8 132a55b3 9055faaf",
-  "9edf9267 d3ee3ddb 23a967cc c3ea973c 53c770de ef9589c4 7137d6be bb84400d",
-  "02a73890 6ef9d156 bc0be8d0 bc0be8d0 bc0be8d0 c8d53cf9 2022cfbb a0f9c007",
-  "ad5ac166 183861af 94276243 6282be8c d8ef13fb 7839405f eb39e0b9 a06c95eb",
-  "52c39eba b8c7e065 b8ffe76b bc0be8d0 bc0be8d0 bc0be8d0 bc0be8d0 cbdfcd48",
-  "cbdfcd48 cbdfcd48 cbdfcd48 cbdfcd48 09bec118 09bec118 cbdfcd48 cf13c5fd",
-  "b8c7e065 b8c7e065 b8c7e065 b8c7e065 b8c7e065 b8c7e065 b8c7e065 b8c7e065",
-  "b8c7e065 cf13c5fd cf13c5fd cf13c5fd cbdfcd48 cbdfcd48 cbdfcd48 cbdfcd48",
-  "cbdfcd48",
+  "ac466ea1 07c1e184 9cb0a828 8bde97ff 8bde97ff 8bde97ff 8bde97ff 8bde97ff",
+  "8bde97ff 8bde97ff bdd2d8af bdd2d8af bdd2d8af b91ed01a b91ed01a b91ed01a",
+  "b91ed01a b91ed01a b91ed01a 8f129f4a a89ae3e4 005ef07b 3129ad5a 5ab1841c",
+  "bcdc6a8e 190a4368 01aa9f25 090ee98f 87054c76 3881b3aa a5f5ea16 6c907a63",
+  "d6650438 b9edeb38 bdd2d8af bdd2d8af bdd2d8af 2511fb2b e31df67c 5e22384e",
+  "5381392f db075868 6afc9a0a a1bd874b 2634ebb2 bb067998 29b84795 01d3bc8c",
+  "b31a43fe b91ed01a b926d714 bdd2d8af bdd2d8af bdd2d8af bdd2d8af 8bde97ff",
+  "8bde97ff 8bde97ff 8bde97ff 8bde97ff 26c6a56a 26c6a56a 8bde97ff 8f129f4a",
+  "b91ed01a b91ed01a b91ed01a b91ed01a b91ed01a b91ed01a b91ed01a b91ed01a",
+  "b91ed01a 8f129f4a 8f129f4a 8f129f4a 8bde97ff 8bde97ff 8bde97ff 8bde97ff",
+  "8bde97ff",
 ]
 `;
 
-exports[`the pictures (narrow) > the first picture of kumodesu 1`] = `"02c78aac"`;
+exports[`the pictures (narrow) > the first picture of kumodesu 1`] = `"a7933eb4"`;
 
-exports[`the pictures (narrow) > the first picture of murmel 1`] = `"48236aee"`;
+exports[`the pictures (narrow) > the first picture of murmel 1`] = `"f6c51219"`;
 
-exports[`the pictures (narrow) > the first picture of saola 1`] = `"6f795766"`;
+exports[`the pictures (narrow) > the first picture of saola 1`] = `"ac466ea1"`;
 
 exports[`the pictures (narrow) > the hill: a question, two tasks, a new task, and all of it accepted 1`] = `
 [
-  "48236aee f0f524dc fe21ce87 de94e11f d6f51bc5 95637b76 f0bf29b8 5cf21d8f",
-  "622e42fd 18e00100 69f98a16 7e308248 ceb2121f 9e02aa52 4948e95f 2d2e4d30",
-  "9a1a538f e515de7a 0507c1a4 76c0671f 0f2d73d7 2fe2e52f d79494e9 5fd8c544",
-  "4913affd 27154eb8 f2d23c6e 8cbbaf44 9052bc00 a81feaa7 f97663a2 d7c60d3c",
-  "9bcfd97d 8bd0bd05 aab082ce 25102cd7 802b1774 53a41a66 f773a60a 63f21ba7",
-  "df51ec86 e94332fc 5cc55a7d 35a7928b c62c414e 8d642c70 48161bbc 676b80e7",
-  "b28f6135 7e12d7a1 9522820a 9522820a a6770015 8b8db7ec b5ed7de1 7445ebb4",
-  "530567d3 7e242888 7abe46af fdae43e4 5eb8e0d4 89755273 cbf98aee 153631fd",
-  "2957d311 2308323b 07bd8971 16192c3c 56195cdf 56195cdf a6490931 2ced8ffe",
-  "3d691ab5 42815d3e 24a31efb d921afc7 f4676c14 16f20b9e 67119700 e4495d80",
-  "62d0cb5b d7389cc2 117177c0 4b0ace57 2791bb27 c151e21e f18e5d47 b9ce2e66",
-  "75846c84 bce71ecd b498bb8f 82b17b21 2e26317a cee2cf56 22d9e0d0 ebd10563",
-  "c3e60dfb e9c56940 375d4126 143a444d bf2d697a",
+  "f6c51219 94c8a6af 9fa5781e e78df996 908a1be0 d2e66a09 411fa723 9924a70d",
+  "3be840c8 5d748a5b b7628c4a 70a7d969 5e6cb440 120b7105 f053b6f9 20cfee50",
+  "304034dc e95c632f 54466933 868a6e86 93d685f8 64037b38 4bca4afc 33d0a24e",
+  "4ad1fda7 7a888041 95381cc7 a6ddd14b 9b68bd81 6d88266f 5a9cbbcb 5a97acc1",
+  "7ff8ca05 2c23df90 5109b3b5 3a501919 395bb67e f9a4f708 45c52e05 24348343",
+  "c0f1578d ff75597d 21ed1e8b 040866c1 ba46b073 f10edd4d e98728ed 7f0c9eee",
+  "365eb1bf 75e4a50c d8b2f669 d8b2f669 fd31f789 097d494a cb7ebff6 caa8c64e",
+  "70839687 5da2d9dc f6d03f56 b66602ef e7a11662 4c4d2419 98c893eb 460728f8",
+  "e76695b5 5c0b3b1e 75e15073 3e7a1477 cf7f8997 cf7f8997 e0594191 dad13853",
+  "1470a096 a7d196ac fc196144 b1b72f75 97aa5627 d21aa2ff 25c34536 4cc8d401",
+  "c202acd0 12a440a7 6c58d227 36236bb0 c2a401d3 2bebb29b 84283a40 cc684961",
+  "2e468972 e3f85f0f a48e9238 1c6ca228 456d524c 2ac206f0 cb5678a6 025e9d15",
+  "882e4cf0 762f9df4 fc1bdad1 6f5020b7 cf4bdf34",
 ]
 `;
 
 exports[`the pictures (narrow) > the web: three picks, a ripple, then nothing fits 1`] = `
 [
-  "1d53fb98 037f38e9 91271944 2075931b 43cb220c 38d9baf2 1ee22767 a0eb64e2",
-  "f563f082 76229682 92ef9c1a 7335001c 22671f3e d4afa7b2 cbb7cf17 8be90cd2",
-  "b2a8d7ce 8921d0fd 15142b3c 11b32e54 67f0c9d0 46325f31 e7e84574 6d5493c9",
-  "cafa6536 d10503e0 a5effbc7 d8d52496 2c78c5a7 8455d8f9 e3702ca7 1eba61d9",
-  "2fb4ea59 3b219919 eead1ff9 0d25f6b2 b5beda4e bef751fb f8552e50 28116ed6",
-  "4a8b266d 98c59844 4187cb32 64a8dc7a 19c9e796 6789d7c6 5ebf92a3",
+  "b8074f80 a62b8cf1 f6ddae6c 66497021 a1779761 0ad4e2b3 ea93973c ee1e6da4",
+  "15bab883 368cd9c6 96d68233 6309e8e2 93da4b21 5a45ccca a39e24e0 a5da826a",
+  "e84c43ea d3c544d9 4ff0bf18 b4e79a4c c2a47dc8 e366eb29 bd0cd150 37b007ed",
+  "54bd7dc6 8be197c4 00bb4fdf 7d81908e 892c71bf deb14cdd b994b883 445ef5fd",
+  "75507e7d ef88f093 54bec149 faf3891a bdd885da e413c5df a82d7047 8d45dace",
+  "efdf9275 3d912c5c 1b635f16 3e4c485e 432d73b2 c2dd63de fbeb26bb",
 ]
 `;
 
 exports[`the pictures (wide) > the desk: it waits, hears, and types 1`] = `
 [
-  "329ecc94 32c538ed f75e2c6c a320752a a320752a a320752a a320752a a320752a",
-  "a320752a a320752a 678b8720 678b8720 678b8720 dd932a75 dd932a75 dd932a75",
-  "dd932a75 dd932a75 dd932a75 1938d87f 8658a507 daea2225 0d30a251 60149a97",
-  "cea67ac3 9276beb9 224cdc79 891e5063 b17272c6 ede9bf19 77a18e62 feedf621",
-  "198d423c d12c37cf 678b8720 678b8720 678b8720 cbc109e8 78dbde39 2418eb67",
-  "0dc89aed 13cfcee3 7171f04a 7d2b2cb6 e2e64e7d 09112401 dd55c5b4 70bd079a",
-  "9d16391a dd932a75 ec3fc306 678b8720 678b8720 678b8720 678b8720 a320752a",
-  "a320752a a320752a a320752a a320752a 7902a3d0 7902a3d0 a320752a 1938d87f",
-  "dd932a75 dd932a75 dd932a75 dd932a75 dd932a75 dd932a75 dd932a75 dd932a75",
-  "dd932a75 1938d87f 1938d87f 1938d87f a320752a a320752a a320752a a320752a",
-  "a320752a",
+  "1da16eeb 4a7cb2ea 46617fab d299e5df d299e5df d299e5df d299e5df d299e5df",
+  "d299e5df d299e5df f112cc89 f112cc89 f112cc89 4b0a61dc 4b0a61dc 4b0a61dc",
+  "4b0a61dc 4b0a61dc 4b0a61dc 6881488a f7e135f2 945ecd89 4ae4d38e 2ea0753b",
+  "89720b1c dcc25115 6598ada6 c7aabfcf 7a46d85b 3a4ef8de bc9524ff 294ab1e6",
+  "d2b9e8a1 068b7008 f112cc89 f112cc89 f112cc89 22ab3042 57e47c46 c2a190d8",
+  "eb71e152 3cf06c9c 97c88bf5 52148ec9 045f35c2 262e867e d43a41e3 ef2456c1",
+  "c3ff9535 4b0a61dc 7aa688af f112cc89 f112cc89 f112cc89 f112cc89 d299e5df",
+  "d299e5df d299e5df d299e5df d299e5df 116f946e 116f946e d299e5df 6881488a",
+  "4b0a61dc 4b0a61dc 4b0a61dc 4b0a61dc 4b0a61dc 4b0a61dc 4b0a61dc 4b0a61dc",
+  "4b0a61dc 6881488a 6881488a 6881488a d299e5df d299e5df d299e5df d299e5df",
+  "d299e5df",
 ]
 `;
 
-exports[`the pictures (wide) > the first picture of kumodesu 1`] = `"45ecc650"`;
+exports[`the pictures (wide) > the first picture of kumodesu 1`] = `"77b4f3e2"`;
 
-exports[`the pictures (wide) > the first picture of murmel 1`] = `"caea1731"`;
+exports[`the pictures (wide) > the first picture of murmel 1`] = `"e99bde90"`;
 
-exports[`the pictures (wide) > the first picture of saola 1`] = `"329ecc94"`;
+exports[`the pictures (wide) > the first picture of saola 1`] = `"1da16eeb"`;
 
 exports[`the pictures (wide) > the hill: a question, two tasks, a new task, and all of it accepted 1`] = `
 [
-  "caea1731 d813c136 035bcb0f 91f3214d b53d72f4 7d7bfeb8 61cdf315 7952f9a2",
-  "da02dc69 63a4ae92 ff6e2876 67d5bde1 1db1ff42 22dac6c4 8461eb43 6c200ca4",
-  "e12c5f2e 74728e56 220d1327 6ba98e99 51a780a2 e1be0faf 44e1b295 f62267cb",
-  "ac95c15b 1bbe8937 e2930dee bb5b3b11 623e00a1 78d6a7f6 6b18d16d 347dedec",
-  "91bd2959 c71bd2eb b0da8417 d3f22d1c 93bddc13 586c05e7 2f061df4 088953e3",
-  "f8e10d8b 5e79061a 67a43ca8 ec617f6c 4918d881 9f00ad05 d3d294bc 2345a748",
-  "b6b7a19b 2692808b 3c9de2c4 3c9de2c4 761c5837 69054191 96eae786 05966f79",
-  "d4fb7607 d1805145 438379b9 385a0431 a7aace7d 85eef09d c71dd4d6 cd6e0152",
-  "4e6079d8 15186f6d 2da634ea dbd3b61c cce473d9 e9978879 493dc9df e1e25d9b",
-  "fa101fbf 8fb94498 ac44349a 479b775d 7988e7a8 1364d3a7 4132a7c8 8498269a",
-  "160c4f90 2c9c41e6 a7e0c0d1 a793782d f9b7ec06 0991c600 10379b26 4c3748d2",
-  "fecc0adc 1545f6c6 c5096c49 89c6fc4d 1b2bce6e 47d73627 1554b4d1 c387e4ce",
-  "79a8a503 165817c0 b20d4b58 9a240412 ea8c0733",
+  "e99bde90 114ed138 24b96170 a0491a8c ffcebcb6 9d832a6b d2162b15 7242317b",
+  "dc5e8e59 fa39e95c 53d4ded6 b5adfe48 dd38dcf6 ac9a73d1 48b6211b 5ff2f38d",
+  "9b3a7268 03e39ae8 ae179ee2 0ef3ecf1 acd14147 b88ac2c1 a2382ac1 185cb8df",
+  "c28ef274 f4fc17bb 0fa991c4 4c548e40 84e92392 7af3f7a3 57ea1458 b406c61a",
+  "be2eacbc 4b2659f7 bdf266a4 bd18201d fd400d70 7e9e87fb af10240c 86f30a02",
+  "cc3f3de4 269c9f96 66b0be32 fc316af6 260f4a68 f0173fec fe447f88 f9c5db49",
+  "bc84bb44 e61e44dd b29eb018 b29eb018 c38ccc80 b48e1292 16e9874a d001eec8",
+  "4c562378 492d043a 47e7b4bc a4d81dcf 07329d8f 6839e467 1ebdb111 14ce6495",
+  "e9b68883 6cba6faa 139d233e 5007a708 56c0bcd6 3938a553 3df1feb5 b95b3630",
+  "3bb1a5bf 31c17684 84a2617c 43087e7a 3e17859e aa3c527f dde3a13c 1c5605bb",
+  "fd14ab14 b49d443a 812938e9 815a8015 acfc556e 4e259d8b bf4b1cbe e34bcf4a",
+  "8c4bdf0b 14596fb7 d0b66445 6f1d4c97 20e1ffde 479cb7a3 aa9c5ad1 7c4f0ace",
+  "e52abcfd 7143fdf8 6ebc9f12 6ae08c99 396182da",
 ]
 `;
 
 exports[`the pictures (wide) > the web: three picks, a ripple, then nothing fits 1`] = `
 [
-  "39f0e889 8ec3a14a 04d9d6da 4b3cc0dd 79b139fa 509fc42c 0107db51 a899ad35",
-  "8d5ef0a0 bbc40d13 0089f44e d6493690 dcdc6c86 688cdf85 97bd457d 270e6dda",
-  "9e9fd499 414fc7cf c128b180 913aa541 d3e52a1e cf282168 a96d3833 d2fb6ab6",
-  "5c078b2e 50d9810b 3450a5f1 d182e329 b1565e68 6fe218f9 6941a110 46d60b5b",
-  "d2659559 d59e1819 d8b8690e 283c46f0 33bc8b68 2226e8cd 217f7efb 4fd820ef",
-  "7e50715c e69165cf 78c485ac b4a252cd 9ea68152 9f89af82 3066b5fe",
+  "0ba8dd3b bc9b94f8 111a8275 7b2f4b3a 8247c4fe d8da829d c7eed50a 896f0187",
+  "37e15486 0294e817 7700cf76 b3da7317 9a39f622 27bdca53 c02f02d3 e4d33601",
+  "0f8a349d d05a27cb 503d5184 52e7fe9a 103871c5 0cf57ab3 3878d837 43ee8ab2",
+  "aaf77d59 c1cc610f f78dfe2a 125fb8f2 728b05b3 fef7f8fd f8544114 d7c3eb5f",
+  "4370755d 47a36c3c b6c2a535 ebe11d2b a2a96b6c b33308c9 b06a9eff 8c057b34",
+  "bd8d2a87 254c3e14 e9d165a8 25b7b2c9 0fb36156 5c54f459 f3bbee25",
 ]
 `;

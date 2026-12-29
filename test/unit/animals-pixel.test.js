@@ -1,6 +1,6 @@
 // The small drawing tools of the animal scenes: src/lib/animals/pixel.js, land.js and sprites.js.
 import { describe, it, expect } from "vitest";
-import { T, TONES, at, cap, curve, dither, grid, limb, line, outline, put, rect, rng, sprite, stamp } from "../../src/lib/animals/pixel.js";
+import { T, TONES, at, cap, curve, dither, grid, limb, line, outline, put, rect, rng, shine, sprite, stamp } from "../../src/lib/animals/pixel.js";
 import { bark, grass, leaves } from "../../src/lib/animals/land.js";
 import * as sprites from "../../src/lib/animals/sprites.js";
 
@@ -47,6 +47,80 @@ describe("rect", () => {
     rect(g, -2, -2, 3, 3, 1);
     rect(g, 2, 2, 9, 9, 1);
     expect(rows(g)).toEqual(["#..", "...", "..#"]);
+  });
+});
+
+describe("shine", () => {
+  const lit = (g) => rows(g, T.ray);
+  it("lights the right and the lower edge, and fades toward the upper left", () => {
+    const g = grid(18, 18);
+    rect(g, 1, 1, 16, 16, T.body);
+    const before = g.a.slice();
+    expect(shine(g)).toBe(g);
+    // The rim is solid from the fourth cell on: before it, there is no room behind the edge.
+    for (let k = 4; k <= 16; k++) for (const [x, y] of [[16, k], [k, 16]]) expect(at(g, x, y), `${x},${y}`).toBe(T.ray);
+    for (let k = 1; k < 4; k++) for (const [x, y] of [[16, k], [k, 16]]) expect(at(g, x, y)).toBe(T.body);
+    // Each step in has fewer cells, and from the fifth step on there is none. Eight widths, because
+    // one column has only one part of the 8 by 8 dither.
+    const share = [0, 1, 2, 3, 4].map((d) => {
+      let n = 0;
+      for (let w = 40; w < 48; w++) {
+        const wide = shine(full(w, 40, T.body));
+        for (let y = 8; y < 32; y++) n += at(wide, w - 1 - d, y) === T.ray ? 1 : 0;
+      }
+      return n / (8 * 24);
+    });
+    expect(share[0]).toBe(1);
+    expect(share[1]).toBeCloseTo(0.55, 1);
+    expect(share[2]).toBeCloseTo(0.32, 1);
+    expect(share[3]).toBeCloseTo(0.14, 1);
+    expect(share[4]).toBe(0);
+    for (let y = 0; y <= 12; y++) for (let x = 0; x <= 12; x++) expect(at(g, x, y)).toBe(before[y * 18 + x]);
+  });
+  it("keeps the shape: no cell appears and none goes", () => {
+    const g = grid(20, 20);
+    limb(g, 9, 9, 7, 11, 10, 6, [T.shade, T.body]);
+    const before = g.a.slice();
+    shine(g);
+    expect(count(g, T.ray)).toBeGreaterThan(10);
+    g.a.forEach((v, i) => expect(v > 0).toBe(before[i] > 0));
+  });
+  it("a hole in the thing near the edge takes the light away behind it", () => {
+    for (const k of [1, 2, 3]) {
+      const g = full(12, 12, T.body);
+      put(g, 11 - k, 8 - k, 0);
+      expect(at(shine(g, 1, 1), 11, 8), `${k} steps in`).toBe(T.body);
+    }
+  });
+  it("side -1 is the mirror picture", () => {
+    const [a, b] = [grid(16, 9), grid(16, 9)];
+    for (const g of [a, b]) rect(g, 1, 0, 14, 8, T.body);
+    shine(a, 1, 1);
+    shine(b, -1, 1);
+    expect(lit(b)).toEqual(lit(a).map((r) => [...r].reverse().join("")));
+    expect(lit(a)[5]).toBe(".?????????????#.");
+  });
+  it("deep 1 gives only the rim", () => {
+    const g = grid(8, 8);
+    rect(g, 0, 0, 7, 7, T.g3);
+    shine(g, 1, 1);
+    expect(lit(g)).toEqual(["???????.", "???????.", "???????.", "??????#.", "??????#.", "??????#.", "???####.", "........"]);
+  });
+  it("leaves thin parts, eyes and white marks alone", () => {
+    const wire = grid(12, 12);
+    line(wire, 0, 0, 11, 11, T.g4);
+    rect(wire, 0, 9, 12, 3, T.g4);
+    shine(wire);
+    for (let x = 0; x < 11; x++) if (x !== 11) expect([T.g4, T.ray]).toContain(at(wire, x, 11));
+    const thin = grid(12, 3);
+    thin.a.fill(T.g4);
+    expect(count(shine(thin), T.ray)).toBe(0);
+    for (const t of [T.ink, T.light]) {
+      const g = full(9, 9, T.body);
+      rect(g, 6, 6, 3, 3, t);
+      shine(g);
+      expect(count(g, t)).toBe(9);
+    }
   });
 });
 

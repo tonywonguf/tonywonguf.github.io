@@ -1,6 +1,6 @@
 // The hill of Murmel: a cut through the ground with one shaft and one room for each marmot.
 // The board (src/lib/board.js) decides what each marmot does; this file only shows it.
-import { grid, put, rect, limb, line, stamp, outline, dither, rng, T } from "./pixel.js";
+import { grid, put, rect, limb, line, stamp, outline, shine, dither, rng, T } from "./pixel.js";
 import { MARMOT, MARMOT_WHISTLE, MARMOT_TAIL, SLIP, STUMP, FLOWER } from "./sprites.js";
 import { bark, grass } from "./land.js";
 import { columnOf } from "../board.js";
@@ -88,7 +88,7 @@ function earth({ L, ground, m }) {
     limb(t, 440, -30, 15, 440, ground(440) - 8, 17, ramp);
     limb(t, 432, ground(432) - 9, 7, 423, ground(423), 2.4, ramp);
     bark(t, 6);
-    outline(t);
+    outline(shine(t));
     for (let x = 0; x < L.w; x++) for (let y = ground(x) + 2; y < L.h; y++) t.a[y * L.w + x] = 0;
     stamp(g, t, 0, 0);
   }
@@ -256,7 +256,7 @@ function paintMarmot(g, h, m) {
     arm(-1, -4, 20); arm(1, 11, Math.floor(h.t * 7) % 2 ? 5 : 8);
   } else if (blow || cheer) { arm(-1, -9, 11); arm(1, 9, 11); }
   else { arm(-1, -4, 19 + breath); arm(1, 4, 19 + breath); }
-  outline(box);
+  outline(shine(box));
   const hop = cheer ? -Math.round(Math.sin(((h.t - m.cheer) / 0.5) * Math.PI) * 5) : 0;
   const y = Math.round(m.y) - PH - top + 1 + (walk ? Math.floor(h.t * 9) % 2 : 0) + hop;
   const work = m.mode === "work" && !m.moving;

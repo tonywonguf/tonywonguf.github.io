@@ -26,16 +26,29 @@ A new picture uses the same language: whole pixels, a 1 px outline, 2 or 3 solid
 
 ## Tokens
 
-The colors are in `src/content/palettes.json`: 8 sets, 4 seasons in light and dark. The CSS names are `--surface`, `--raised`, `--content`, `--muted`, `--line`, `--accent`, `--on-accent` and `--signal`. The card colors (`--card-*`) come from `src/lib/cardcolors.js`. Never write a color value in a component.
+The colors are in `src/content/palettes.json`: 8 sets, 4 seasons in light and dark. The CSS names are `--surface`, `--raised`, `--content`, `--muted`, `--line`, `--accent`, `--on-accent`, `--signal` and `--ray`. The card colors (`--card-*`) come from `src/lib/cardcolors.js`. Never write a color value in a component.
 
 | Token | Use |
 |---|---|
 | `--content`, `--muted` | Text. Only these two carry small text. |
 | `--accent` | The living thing, the primary action and the focus ring. |
 | `--signal` | The thing that wants attention: food, a question, a new mark. |
+| `--ray` | The light of the season on things. Never an area, never text, never a meaning. |
 | `--line`, `--raised` | Edges and quiet plates. |
 
 In some light sets, `--accent` and `--signal` have a contrast of about 3.1 to 1. Use them for marks and large shapes, never for small text.
+
+### The light of the season
+
+One low light comes from the lower right, in the strong color of the season: ember in winter, violet in spring, lime in summer, cobalt in autumn. It is the third color of the page, and it is strong because there is so little of it.
+
+- It lies on the lower right side of a thing that is there: a rim of one cell, then a Bayer dither that ends after some cells. It is never a filled area and never a glow.
+- On a dark page it is light. On a light page the floor has no rim, only a wider dither, so it is shade. The name has only the dither in both modes.
+- It has 2 to 3 percent of the first screen, and less on the other screens. If a change brings it to 5 percent, it is too much.
+- `shine()` in `src/lib/animals/pixel.js` puts it on a sprite, before the outline. A flat thing like a sign gets only the rim. Thin parts, eyes and white marks get nothing. For a sprite that is drawn from right to left, use `side = -1`.
+- `lightAt()` in `src/lib/floor.js` puts it on the floor.
+- The land, the leaves, the water, the pond and the cards do not have it.
+- It moves only with a cause: it goes with the snake, and a press sends it one time over a button.
 
 ## Type
 
@@ -57,7 +70,7 @@ The page goes to the edges of the glass. The areas of the notch and the home bar
 
 The first screen is complete at the first paint, without a script and without a GPU.
 
-The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The top bar is a plain strip above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
+The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The light of the season is on the edges of the floor and beside the snake. The top bar is a plain strip above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
 
 ## Motion
 

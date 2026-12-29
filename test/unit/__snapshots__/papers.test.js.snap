@@ -18,29 +18,29 @@ exports[`a sheet > draws each size, mark, wind and light set 1`] = `
 
 exports[`the hill (narrow) > the pictures of a full play 1`] = `
 [
-  "9756a695 d099744c 1b706217 2882469a a03dc602 4aee4b2a 976d822a 47a2e438",
-  "24bba274 a32e0d87 96584704 b8e94829 ea4d9fa4 900ba089 86dfba20 fee5544c",
-  "9ea6176d a9e4dd5b 69101316 4b620c82 79b8e6dd 06e64030 b27de02a 69495a15",
-  "af8e3faa 241e45f0 f5d6c8eb f5d6c8eb edbdedcf ad1ca3fc 9763c34d 08b07fba",
-  "1f1cf2bd 06a00b33 1eed54f5 7a32fe53 8ddc1463 85a905df c5172bc1 c5172bc1",
-  "4cf0de3c 4cf0de3c 4739e60e c78d40c5 4e6ab538 ed01fe84",
+  "5e9ccb10 195319c9 a3e5447e 901760f3 18a8e06b 303f0074 546a33c9 84a555db",
+  "ea21cd25 4152c6d8 d8dd8bf6 e534592b 2387f221 afdb022d b90f1884 c135f6e8",
+  "a176b5c9 92826f07 5276a14a 7004bede 9601c749 c5e1f1d3 fd50b83a 89c906b5",
+  "e346d2cc 9f978e05 ad82bb8e ad82bb8e b022f579 1dc3b706 27bcd7b7 b86f6b40",
+  "afc3e647 5ef47856 46b92790 22668d36 38c86b4a 30bd7af6 75c83f3b 75c83f3b",
+  "116fc68a 116fc68a 1aa6feb8 9fd933a0 fb7eca11 581581ad",
 ]
 `;
 
 exports[`the hill (wide) > the pictures of a full play 1`] = `
 [
-  "30d5abaa 03c998be dffd74fa 37de5949 089a92b4 12e5e412 b6941464 57dd7e38",
-  "f146bf5c 62450ca0 b0ddcdb4 44cee1e5 7e94a158 b38565e1 1c628440 f6b28980",
-  "68899d30 bdcc5e52 304570d6 7d074e7e 0bb47adf d5c7d2e4 99a70b2f ba69c308",
-  "5184350e b1c67d7c 600e44bb 1fe8006b d213729e 11f7eecd 79882bca 9271059e",
-  "f2609ba3 100a9e65 579ef88a 5f11367a 5c23b319 ecb834d6 9f86715b 9f86715b",
-  "cb4d80f4 cb4d80f4 402e254e b873c579 ecb834d6 38c6d29c",
+  "a9897e52 9a954d46 4c2987a1 a40aaa12 9b4e61ef bcfbbb98 acafad93 4de6c7cf",
+  "b2f1f0c8 8c5a10d6 5a98fd37 9e42f2a3 e7c874a0 65f9c54d ca1e24ec 20ce292c",
+  "bef53d9c c026e745 4dafc9c1 00edf769 64247e33 cffc6b13 dd0186ab cb99cd5d",
+  "226e07f5 a59ffb6e 1db1bb52 6257ff82 817e1ed1 a00d9a9b c8725f9c 238b71c8",
+  "ab8d946b 6db5618c 2a210763 22aec993 c30b54e9 7390d326 2e7c050d 2e7c050d",
+  "9820ecbb 9820ecbb 13434901 c5cc3a90 7390d326 a7ee356c",
 ]
 `;
 
 exports[`the otter > draws each pose with its breath, its eyes, its tail and the stamp 1`] = `
 [
-  "bf1f384c 0de224e7 a8d767e3 38dcb63b 7ac4b6e6 17537cc8 840ba699 226e2e96",
-  "af59ae8e a371661e",
+  "ce8177c3 efaae1e1 30db3a9c ef83a908 1c605ca4 79188c49 f5dada3d 1bb3db74",
+  "a051d761 6d45b4d5",
 ]
 `;

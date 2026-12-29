@@ -5,7 +5,7 @@ import { cardVars } from "./cardcolors.js";
 
 export const SEASONS = ["winter", "spring", "summer", "autumn"];
 export const MODES = ["light", "dark"];
-export const TOKEN_KEYS = ["surface", "raised", "content", "muted", "line", "accent", "onAccent", "signal"];
+export const TOKEN_KEYS = ["surface", "raised", "content", "muted", "line", "accent", "onAccent", "signal", "ray"];
 
 /**
  * Season for a date in the Northern Hemisphere (meteorological seasons):
@@ -44,12 +44,18 @@ export function checkTokens(t) {
   need("signal/surface", t.signal, t.surface, 3);
   if (distance(t.muted, t.content) < 0.04) fails.push("muted equals content");
   if (distance(t.signal, t.accent) < 0.1) fails.push("signal too close to accent");
+  // The light of the season carries no text. A new set from the dataset does not have it yet.
+  if (t.ray) {
+    need("ray/surface", t.ray, t.surface, luminance(t.surface) < 0.2 ? 4.5 : 2.5);
+    if (distance(t.ray, t.accent) < 0.2) fails.push("ray too close to accent");
+    if (oklch(t.ray)[1] < 0.18) fails.push("ray is pale");
+  }
   return fails;
 }
 
 /** CSS custom properties for one token set. */
 export function cssVars(t) {
-  return TOKEN_KEYS.map((k) => `--${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}:${t[k]}`).join(";");
+  return TOKEN_KEYS.filter((k) => t[k]).map((k) => `--${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}:${t[k]}`).join(";");
 }
 
 /** The colours of the pixel floor that are not tokens of their own: food, ink and shine. */

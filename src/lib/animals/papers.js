@@ -1,6 +1,6 @@
 // 600 sheets of paper on a hill, and an otter that grades them: one by hand, or all with a
 // script. State and picture; no DOM.
-import { dither, grid, line, outline, put, rect, rng, stamp, limb, T } from "./pixel.js";
+import { dither, grid, line, outline, shine, put, rect, rng, stamp, limb, T } from "./pixel.js";
 import { bark, grass } from "./land.js";
 import { between, paintOtter, POSES, STAMP } from "./otter.js";
 
@@ -103,7 +103,7 @@ function things(L, g) {
   rect(t, sx, sy, sw, sh, T.g4);
   rect(t, sx, sy, sw, 1, T.g5);
   rect(t, sx, sy + sh - 2, sw, 2, T.g3);
-  outline(t);
+  outline(shine(t, 1, 1));
   rect(t, bx + 3, by + 4, bw - 6, bh - 6, T.ink);
   rect(t, sx + 2, sy + 2, sw - 4, sh - 5, T.g1);
   stamp(g, t, 0, 0);
@@ -128,7 +128,7 @@ function things(L, g) {
   rect(wood, 0, 0, L.w, L.floor - uh, 0);
   bark(wood, 9);
   rect(wood, X, L.floor - uh, uw, 3, T.g5);
-  outline(wood);
+  outline(shine(wood));
   stamp(g, wood, 0, 0);
 }
 
