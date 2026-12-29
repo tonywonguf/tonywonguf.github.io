@@ -41,7 +41,9 @@ export function start(root, { reduced = false } = {}) {
   const mount = () => {
     const kind = layout();
     if (v?.kind === kind) return;
+    const call = v?.pool.call ?? true;
     v = createRiver(kind, v?.dam);
+    v.pool.call = call;
     aim = pending = null;
     setText(tag, text.next);
     verdict.replaceChildren();
@@ -99,6 +101,7 @@ export function start(root, { reduced = false } = {}) {
   pool.addEventListener("pointerleave", () => { over = false; });
   pool.addEventListener("click", (e) => {
     shows[0].used = true;
+    v.pool.call = false;
     if (e.detail) aim = inPool(v.L, ...cell(e));
     dive(...(aim ?? v.pool.aim ?? [v.L.pool.x1 / 2, v.L.pool.top + 50]));
     if (!e.detail) setText(say, `${CATCH} fish caught. ${found.textContent}`);

@@ -77,10 +77,13 @@
 }
 .fix {
   z-index: 1;
-  padding: var(--c) calc(3 * var(--c));
+  padding: 0.1rem 0.45rem;
   transform: translate(-50%, -100%);
   background: var(--content);
   color: var(--surface);
+  font-size: var(--step--1);
+  font-weight: 700;
+  line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -144,10 +147,8 @@
     font-size: var(--step-0);
   }
   .sends {
+    grid-template-columns: repeat(2, calc(66 * var(--c)));
     margin-top: var(--space-2);
-  }
-  .river .sends .key {
-    padding-inline: var(--space-2);
   }
   .pool {
     width: calc(var(--bw) * var(--c));

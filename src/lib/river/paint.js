@@ -4,7 +4,7 @@ import { bark, grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
 import { RIVER, STICKS, bedAt, poolFloor } from "./layout.js";
-import { createPool, drift, perched, plain, point, waved } from "./pool.js";
+import { calls, createPool, drift, perched, plain, point, waved } from "./pool.js";
 import { createDam, levelUp } from "./dam.js";
 
 /** All that never moves: ground, stones, reeds, the branch and the rack of sticks. */
@@ -271,6 +271,8 @@ function paintPool(g, p) {
       if (inWater(x, y)) line(g, x, y, x + (q.x - x) * p.lines, y + (q.y - y) * p.lines, T.g5);
     }
     if (p.halo) limb(g, ax, ay, R + 1, ax, ay, R + 1, [T.ink]);
+    // Dots, so that nobody takes them for the ring of the nearest fish.
+    for (const u of calls(p)) RING.forEach(([c, s], i) => { const r = O + 4 + u * 24; if (i % 5 < 2 && inWater(ax + c * r, ay + s * r)) put(g, ax + c * r, ay + s * r, u < 0.55 ? T.light : u < 0.85 ? T.g5 : T.g4); });
     ring(O + 1, T.ink);
     ring(O, T.light);
   }
