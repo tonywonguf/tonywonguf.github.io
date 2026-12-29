@@ -3,7 +3,7 @@
 import { grid, limb, line, outline, shine, put, rect, rng, sprite, stamp, T } from "../animals/pixel.js";
 import { MARMOT, MARMOT_TAIL, SAOLA_SIDE, EAR_BACK, EAR_OUT, SPIDER_ABDOMEN, SPIDER_HEAD } from "../animals/sprites.js";
 import { BEAVER, KINGFISHER } from "../river/sprites.js";
-import { paintOtter, POSES } from "../animals/otter.js";
+import { paintGator, POSES } from "../animals/gator.js";
 import { grass } from "../animals/land.js";
 import { threshold } from "../dither.js";
 
@@ -11,14 +11,14 @@ import { threshold } from "../dither.js";
 export const END = {
   wide: {
     w: 660, h: 262, off: 100, words: 186, lake: 186, bank: [138, 410], ground: 172, plain: 18, box: 282, fall: [424, 442],
-    at: { saola: 168, one: 244, two: 318, otter: 358, beaver: 396, spider: [218, 74] },
+    at: { saola: 168, one: 244, two: 318, gator: 358, beaver: 396, spider: [218, 74] },
   },
   narrow: {
     w: 420, h: 350, off: 102, words: 0, lake: 262, bank: [2, 214], ground: 250, plain: 40, box: 100, fall: [186, 204],
-    at: { saola: 18, one: 70, two: 130, otter: 164, beaver: null, spider: [172, 142] },
+    at: { saola: 18, one: 70, two: 128, gator: 149, beaver: null, spider: [172, 142] },
   },
 };
-const COME = ["saola", "one", "box", "snake", "two", "otter", "beaver", "bird", "spider"];
+const COME = ["saola", "one", "box", "snake", "two", "gator", "beaver", "bird", "spider"];
 const COATS = [T.deep, T.shade, T.shade];
 const LETTER = sprite(`
   kkkkkkkkkkk
@@ -272,12 +272,13 @@ export function paintEnd(s, g) {
   show(g, s, "one", L.at.one, marmot(s, "one", false));
   show(g, s, "snake", L.box, snake(s, false));
   show(g, s, "box", L.box, mailbox(s));
-  show(g, s, "two", L.at.two, marmot(s, "two", true));
-  if (s.up.otter > 0) {
-    const e = 1 - (1 - s.up.otter) ** 3, h = grid(g.w, L.ground + 2);
-    paintOtter(h, L.at.otter + L.off, L.ground + 1 + Math.round((1 - e) * 70), POSES.wait, { breath: Math.floor(s.t * 1.2) % 2, shut: s.blink < 0, wag: Math.floor(s.t * 1.6) % 2, held: false });
+  // The marmot stands in front of the tail of the gator.
+  if (s.up.gator > 0) {
+    const e = 1 - (1 - s.up.gator) ** 3, h = grid(g.w, L.ground + 2);
+    paintGator(h, L.at.gator + L.off, L.ground + 1 + Math.round((1 - e) * 70), POSES.wait, { breath: Math.floor(s.t * 1.2) % 2, shut: s.blink < 0, wag: Math.floor(s.t * 1.6) % 2, held: false });
     stamp(g, h, 0, 0);
   }
+  show(g, s, "two", L.at.two, marmot(s, "two", true));
   if (L.at.beaver) show(g, s, "beaver", L.at.beaver, (q, x, y) => {
     const up = s.t - s.wave.beaver < 0.6 && Math.floor(s.t * 9) % 2;
     limb(q, x + 8, y - 4, 3, x + 20, y - (up ? 13 : 2), 4, [T.deep, T.shade], 1.6);

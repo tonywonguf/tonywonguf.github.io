@@ -23,14 +23,12 @@ const [pw, pn] = [W.pool, N.pool];
       <div class="river-text at" style={at(20, 6, 10, 0)}>
         <h3><a href={urls.miltoast}>miltoast<Icon name="github" /></a></h3>
         <p class="what">{t.miltoast.what}</p>
-        <p>{t.miltoast.line}</p>
         <p class="found" id="found" data-found></p>
       </div>
       <button type="button" class="pool at" data-pool style={`${at(pw.x0, pw.top - 6, pn.x0, pn.top - 6)};--bw:${pw.x1};--bh:${pw.floor - pw.top};--bwn:${pn.x1};--bhn:${pn.floor - pn.top}`} aria-label="Dive into the water. The arrow keys move the ring." aria-describedby="found"></button>
       <div class="river-text at" style={at(262, 6, 10, 226)}>
         <h3><a href={urls["harness-loop"]}>harness-loop<Icon name="github" /></a></h3>
         <p class="what">{t["harness-loop"].what}</p>
-        <p>{t["harness-loop"].line}</p>
         <div class="sends">
           <button type="button" class="key" data-send="real">{t.send.real}</button>
           <button type="button" class="key" data-send="lucky">{t.send.lucky}</button>

@@ -293,7 +293,9 @@ test.describe("keyboard (G10)", () => {
         const a = document.activeElement;
         const cs = getComputedStyle(a);
         const after = getComputedStyle(a, "::after");
-        const ring = cs.outlineStyle !== "none" || after.outlineStyle !== "none";
+        // A sign of the top bar has the ring around its board.
+        const board = a.matches(".sign-hung") && getComputedStyle(a.firstElementChild).outlineStyle !== "none";
+        const ring = cs.outlineStyle !== "none" || after.outlineStyle !== "none" || board;
         return `${(a.getAttribute("aria-label") || a.textContent).trim()}|${ring}`;
       }));
     }
@@ -715,7 +717,7 @@ test.describe("page counts (GoatCounter)", () => {
     expect(urls.some((u) => /goatcounter|gc\.zgo|\/gc\/count\.js/.test(u))).toBe(false);
     await expect(page.locator("script[data-goatcounter]")).toHaveCount(0);
   });
-  test("on the public host it loads the self-hosted script after load and counts the variant path", async ({ browser }) => {
+  test("on the public host it loads the self-hosted script after load and counts the variant path", async ({ browser, baseURL }) => {
     const ctx = await browser.newContext();
     const hits = [];
     // Serve the site as the public host; catch the count request (nothing leaves the machine).
@@ -724,7 +726,7 @@ test.describe("page counts (GoatCounter)", () => {
       // Read the body before fulfilling: a response object can be disposed while the route
       // waits. A route that runs after the test ends is ignored.
       try {
-        const r = await ctx.request.get(`http://127.0.0.1:4321${u.pathname}`);
+        const r = await ctx.request.get(`${baseURL}${u.pathname}`);
         const body = await r.body();
         await route.fulfill({ status: r.status(), headers: r.headers(), body });
       } catch {}

@@ -17,7 +17,7 @@ The site is one pixel world. The same dither, the same cell and the same season 
 
 - The snake moves on Spectre tiles, an aperiodic tiling.
 - The koi grows from the GitHub activity of Tony.
-- About is a hill with 600 papers. An otter grades one by hand, and a script grades the rest. A frog at the pond speaks for Tony.
+- About is a hill with 600 papers. A gator grades one by hand, and a script grades the rest. A frog at the pond speaks for Tony.
 - The snake is on the first screen and at the end of the page, around the post of the mailbox.
 - The main projects are animals that do the work of the tool: a spider, marmots, a saola, a kingfisher and a beaver. The picture shows the rule of the tool. The words are page text beside it.
 - The season comes from the date of the visitor. Light and dark mode come from the system.
@@ -53,7 +53,14 @@ One low light comes from the lower right, in the strong color of the season: emb
 
 ## Type
 
-One family, Schibsted Grotesk, in weights 400 and 700. The sizes are `--step--1` to `--step-3` and `--step-name`. Pixel text is for things inside the pixel world, for example a label on a sign. Page text is never pixel text.
+One family, Schibsted Grotesk, in weights 400 and 700. The sizes are `--step--1` to `--step-3` and `--step-name`. Page text is never pixel text.
+
+The words on a thing of the pixel world have the pixel letters of this site: a key, a card, a book, the signs, the flag and the top bar. They come from one glyph table, `src/lib/letters.js`. `scripts/pixel-font.mjs` makes two small font files from it (`--pixel`, 400 and 700), so the words stay real text.
+
+- One pixel of a letter is one cell: set `font-size: calc(10 * var(--c))`, or a whole number of times that size. Then a capital is 7 cells high. Never use another size, a scale or a blur.
+- Keys, signs and books are bold. A sentence on a card is 400 on a phone, so it stays on two lines.
+- A word in the cloth of the flag is drawn with `write()`, because it moves with the folds. The same words are in the page for a screen reader.
+- A sentence of two lines or more, a field and a measured number keep Schibsted Grotesk.
 
 Headings use sentence case. There is no small label in capitals above a heading.
 
@@ -61,7 +68,7 @@ Headings use sentence case. There is no small label in capitals above a heading.
 
 Use the tokens `--space-1` to `--space-6`, `--wrap` and `--gutter`. Never write a raw spacing value in a layout rule. The left edge of the text is the same on the full page. The first screen is the only exception: its text stands in the middle of a clearing. A block that a finger uses is 44 px high or more.
 
-About is one piece of land. The hill, the words with their keys, the otter and the pond stand on the same ground. An answer comes at the place of the first words, and the keys do not move.
+About is one piece of land. The hill, the words with their keys, the gator and the pond stand on the same ground. An answer comes at the place of the first words, and the keys do not move.
 
 The page has different block shapes. Three equal cards in a row are not a shape that this site uses for new work.
 
@@ -69,9 +76,18 @@ Each window is a `.sheet`: one frame, one bar (`.sheet-bar`) and one part that s
 
 The page goes to the edges of the glass. The areas of the notch and the home bar are `--safe-t`, `--safe-r`, `--safe-b` and `--safe-l`. `--gutter` contains the two at the sides, so a block with a gutter is safe. No text is smaller than 12 px, and a text field has 16 px or more. When a visitor sets larger text in the browser, the words grow as far as their place in the pictures.
 
+### The top bar
+
+The bar is a branch of the place with a wood sign for each section, and one sign for the light mode (`src/lib/bar.js`, `src/components/Bar.astro`). It stays at the upper edge while the page goes by. The branch has the tones, the snow, the leaves and the light of the season.
+
+- The sign of the current section falls 3 cells, goes one cell too far, and then hangs still. It has the accent. Its link has `aria-current`. On the first screen no sign is lit.
+- The bar is as high as it was before (3.5 rem). The words are the largest thing in it. It has no plate and no blur behind the signs.
+- Each sign has a press area of 44 px or more, from the upper edge to its lower side.
+- Do not add a fourth word: on a phone of 320 px the row is full.
+
 The first screen is complete at the first paint, without a script and without a GPU.
 
-The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The last item in the row of the links is the feed button: only the small fruit of the season, with no box and no word, in the quiet color of the link icons. It has the colors of the season on hover, focus and press. Its press area is 44 px or more and touches no link, and its name is "Feed the snake" for a screen reader and a mouse. Each art pixel of its fruit is a whole number of screen pixels. A press makes the fruit hop up and brings a new one, in less than 400 ms. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The light of the season is on the edges of the floor and beside the snake. The top bar is a plain strip above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
+The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The last item in the row of the links is the feed button: only the small fruit of the season, with no box and no word, in the quiet color of the link icons. It has the colors of the season on hover, focus and press. Its press area is 44 px or more and touches no link, and its name is "Feed the snake" for a screen reader and a mouse. Each art pixel of its fruit is a whole number of screen pixels. A press makes the fruit hop up and brings a new one, in less than 400 ms. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The light of the season is on the edges of the floor and beside the snake. The top bar is above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
 
 ## Motion
 

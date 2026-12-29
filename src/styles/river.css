@@ -64,14 +64,16 @@
 .river-text .what {
   color: var(--content);
 }
+/* Two keys of the same size, with their words on two lines on a phone. */
 .sends {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-1);
-  width: max-content;
   margin-top: var(--space-1);
 }
 .river .sends .key {
-  padding-inline: var(--space-1);
+  min-height: calc(28 * var(--c));
+  padding-inline: calc(4 * var(--c));
 }
 .fix {
   z-index: 1;
@@ -103,7 +105,6 @@
 }
 /* The two buttons stay in one row on the smallest phones. */
 @media (max-width: 23rem) {
-  .river .sends .key,
   .verdict {
     font-size: var(--step--1);
   }
@@ -146,10 +147,8 @@
     font-size: var(--step-0);
   }
   .sends {
+    grid-template-columns: repeat(2, calc(66 * var(--c)));
     margin-top: var(--space-2);
-  }
-  .river .sends .key {
-    padding-inline: var(--space-2);
   }
   .pool {
     width: calc(var(--bw) * var(--c));

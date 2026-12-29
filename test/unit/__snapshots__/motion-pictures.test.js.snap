@@ -5,50 +5,50 @@ exports[`the last place (narrow) > a play: they come, the mail goes, rings, wave
   "214a2ede",
   "15035ed3",
   "b25dec8b",
-  "d91d8c93",
-  "43b4e30c",
-  "c9b1a34f",
-  "45ebb836",
-  "66f716a8",
-  "55d6bd0c",
-  "8b7d9926",
-  "5f3fcaae",
-  "6730e2ed",
-  "0c92cfd4",
-  "3c7539e8",
-  "ea586b18",
-  "07175f3c",
-  "e080d46e",
-  "b2ca4dd1",
+  "123cc7be",
+  "7e86d308",
+  "f69f1f4c",
+  "d115f574",
+  "d3290326",
+  "dbbc3174",
+  "631965fa",
+  "d6e0b8f2",
+  "d30e3070",
+  "30b1fba7",
+  "12ac7740",
+  "367d139c",
+  "431f7f69",
+  "3f6a87bf",
+  "9ccbf59b",
 ]
 `;
 
-exports[`the last place (narrow) > still: all are there 1`] = `"bca6ba3b"`;
+exports[`the last place (narrow) > still: all are there 1`] = `"16963f6d"`;
 
 exports[`the last place (wide) > a play: they come, the mail goes, rings, waves, and the cursor 1`] = `
 [
   "55e1eb9b",
   "5ea4ffce",
   "34bc1b03",
-  "cc48e14b",
-  "92fbe657",
-  "3830e65b",
-  "a2646122",
-  "07b4dbed",
-  "53d1731c",
-  "aceae621",
-  "dde5b35a",
-  "f09787ac",
-  "55fcd440",
-  "e8b1e7da",
-  "35a9e6f1",
-  "08911107",
-  "73fccf40",
-  "6ce8868f",
+  "bdd73fb6",
+  "94853aee",
+  "4e8db154",
+  "9bc44914",
+  "656fce7a",
+  "ecba6473",
+  "1db8623b",
+  "574160aa",
+  "65bf6960",
+  "2f50d04c",
+  "912dbb2b",
+  "65d2ec6b",
+  "8c0ed860",
+  "eefd6e8d",
+  "2b945e19",
 ]
 `;
 
-exports[`the last place (wide) > still: all are there 1`] = `"7ffd5f82"`;
+exports[`the last place (wide) > still: all are there 1`] = `"9287e16a"`;
 
 exports[`the place (narrow) > canopy 1`] = `"8cabb779"`;
 
@@ -60,7 +60,7 @@ exports[`the place (narrow) > drips 1`] = `"f7a36883"`;
 
 exports[`the place (narrow) > earth 1`] = `"6f347ba6"`;
 
-exports[`the place (narrow) > end 1`] = `"bca6ba3b"`;
+exports[`the place (narrow) > end 1`] = `"16963f6d"`;
 
 exports[`the place (narrow) > fall 1`] = `"4dcde8e5"`;
 
@@ -108,7 +108,7 @@ exports[`the place (wide) > drips 1`] = `"4c1d7463"`;
 
 exports[`the place (wide) > earth 1`] = `"96a4572c"`;
 
-exports[`the place (wide) > end 1`] = `"7ffd5f82"`;
+exports[`the place (wide) > end 1`] = `"9287e16a"`;
 
 exports[`the place (wide) > fall 1`] = `"4dcde8e5"`;
 

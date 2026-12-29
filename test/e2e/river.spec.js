@@ -118,7 +118,6 @@ test.describe("first look, with no script", () => {
       for (const name of ["miltoast", "harness-loop"]) {
         await expect(s.getByRole("link", { name })).toHaveAttribute("href", `https://github.com/tonywonguf/${name}`);
         await expect(s.getByText(text[name].what)).toBeVisible();
-        await expect(s.getByText(text[name].line)).toBeVisible();
       }
       await expect(s.getByText(text.cases)).toBeVisible();
       await middle(s.locator(".wild-scene > [data-still]"));

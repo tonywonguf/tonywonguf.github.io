@@ -1,4 +1,4 @@
-// The About section of the main page: 600 papers, an otter that grades them by hand or with a
+// The About section of the main page: 600 papers, a gator that grades them by hand or with a
 // script, and a frog at the koi pond. It works with a finger, a mouse and the keyboard.
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -89,9 +89,26 @@ for (const [size, viewport] of SIZES)
       });
     });
 
+test.describe("the flag", () => {
+  for (const [size, viewport] of SIZES)
+    test(`${size}: its words are in the cloth, and they wave; the same words are there for a screen reader`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await open(page);
+      await expect(key(page, data.things.flag.label)).toBeVisible();
+      const flag = () => about(page).evaluate((s) => {
+        const c = s.querySelector("[data-scene] canvas"), r = c.getBoundingClientRect(), f = s.querySelector(".flag").getBoundingClientRect(), k = c.width / r.width;
+        return [...c.getContext("2d").getImageData((f.left - r.left) * k, (f.top - r.top) * k, f.width * k, f.height * k).data].join();
+      });
+      const first = await flag();
+      await expect.poll(flag, SLOW).not.toBe(first);
+      // The text of the button lies over the cloth, but nobody sees it.
+      await expect(about(page).locator(".flag span")).toHaveCSS("opacity", "0");
+    });
+});
+
 test.describe("a touch on the hill", () => {
   test.use({ viewport: SIZES[0][1], hasTouch: true });
-  test("the paper under the finger is the one that the otter takes", async ({ page }) => {
+  test("the paper under the finger is the one that the gator takes", async ({ page }) => {
     await open(page);
     const hill = about(page).locator("[data-scene] canvas");
     await hill.tap({ position: { x: 300, y: 250 } });
@@ -287,7 +304,7 @@ test("the pond of the main page follows the light and the season", async ({ page
   await expect(fig).toHaveClass(/has-pond/, SLOW);
   await expect(fig.locator("figcaption")).toHaveText("This koi grows from my GitHub activity.");
   await expect(fig.locator(".koi-stage canvas")).toHaveAttribute("role", "img");
-  const skin = about(page).locator(".frog canvas"), tone = () => skin.evaluate((c) => c.getContext("2d").getImageData(29, 40, 1, 1).data.join());
+  const skin = about(page).locator(".frog canvas"), tone = () => skin.evaluate((c) => c.getContext("2d").getImageData(23, 20, 1, 1).data.join());
   const before = await tone();
   await page.locator(".mode").click();
   await expect.poll(tone).not.toBe(before);

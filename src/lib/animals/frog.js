@@ -5,8 +5,8 @@ const { ink, deep, shade, body, light, paper } = T;
 
 // w, h: the surface. foot: rows below the feet. head: rows from the feet to the top of the eyes.
 // reach: cells from its middle to the side of the part that a finger can touch.
-export const FROG = { w: 58, h: 56, foot: 5, head: 35, reach: 23 };
-const SAC = 10, HALF = 15, TALL = 13, WIDE = 17, EYE = 4, GAP = 10, HEAD = WIDE * 0.52;
+export const FROG = { w: 46, h: 44, foot: 5, head: 27, reach: 18 };
+const SAC = 8, HALF = 12, TALL = 10, WIDE = 13, EYE = 3, GAP = 8, HEAD = WIDE * 0.52;
 const SKIN = [shade, body, body];
 export const REST = { sac: 0, breath: 0, blink: false };
 
@@ -22,11 +22,11 @@ export function frogPose(t, touched) {
 }
 
 function eye(g, x, y, s) {
-  limb(g, x, y, EYE + 1.4, x, y, EYE + 1.4, SKIN);
+  limb(g, x, y, EYE + 1.3, x, y, EYE + 1.3, SKIN);
   if (s.blink) return line(g, x - EYE + 1, y + 1, x + EYE - 1, y + 1, ink);
   limb(g, x, y, EYE + 0.3, x, y, EYE + 0.3, [light]);
   const [px, py] = [Math.round(x), Math.round(y)];
-  rect(g, px - 2, py - 1, 5, 4, ink);
+  rect(g, px - 1, py - 1, 3, 3, ink);
   put(g, px - 1, py - 1, light);
 }
 
@@ -52,7 +52,7 @@ function face(g, s, cx, neck) {
   line(g, cx - m, my, cx + m, my, ink);
   for (const d of [-1, 1]) {
     put(g, cx + d * (m + 1), my - 1, ink);
-    put(g, cx + d, my - 3, ink);
+    put(g, cx + d, my - 2, ink);
   }
 }
 
@@ -69,8 +69,8 @@ export function paintFrog(s = REST, g = grid(FROG.w, FROG.h)) {
   limb(g, cx, y - HALF * 0.45, HALF * 0.55, cx, neck + 2, HALF * 0.6, [body, light, light]);
   for (const d of [-1, 1]) {
     const ax = cx + d * HALF * 0.62;
-    limb(g, ax + d, neck + HEAD * 0.9, 2.2, ax, y - 1, 1.8, SKIN);
-    rect(g, ax - 3, y, 6, 1, body);
+    limb(g, ax + d, neck + HEAD * 0.9, 1.9, ax, y - 1, 1.5, SKIN);
+    rect(g, ax - 2, y, 5, 1, body);
   }
   limb(g, cx - WIDE + HEAD, neck, HEAD, cx + WIDE - HEAD, neck, HEAD, SKIN);
   for (const d of [-1, 1]) eye(g, cx + d * GAP, neck - HEAD - EYE * 0.35, s);

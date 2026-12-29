@@ -65,12 +65,17 @@ To build the WebAssembly file again, start `scripts/miltoast-wasm/build.sh` with
 
 ## The 600 papers
 
-The About section of the main page is a hill with 600 papers (`src/components/Papers.astro`, `src/scripts/papers.js`, `src/styles/papers.css`). An otter grades one paper with a stamp. Then a script grades all of them, and the otter leans back. The flag, the books and the sign each say a fact. A frog on the stones of the koi pond says who Tony is, and it puffs its throat after a touch. The role pages keep their paragraph.
+The About section of the main page is a hill with 600 papers (`src/components/Papers.astro`, `src/scripts/papers.js`, `src/styles/papers.css`). A gator grades one paper with a stamp. Then a script grades all of them, and the gator leans back. The flag, the books and the sign each say a fact. A frog on the stones of the koi pond says who Tony is, and it puffs its throat after a touch. The role pages keep their paragraph.
 
-- `src/lib/animals/papers.js` has the hill, the sheets and the rules. `otter.js` and `frog.js` have the two animals.
+- `src/lib/animals/papers.js` has the hill, the sheets and the rules. `gator.js` and `frog.js` have the two animals, and `flag.js` has the cloth of the flag with its words.
 - `src/pages/about/[still].png.ts` draws the first pictures at build time.
 - The words are in `src/content/papers.json`. A screen reader, and a page with no script, have the full text.
-- On a desktop the section is one picture that fits in a window of 1280 by 800. The words, the otter and the pond stand on one ground line. On a phone the land goes on from the hill to the pond.
+- On a desktop the section is one picture that fits in a window of 1280 by 800. The words, the gator and the pond stand on one ground line. On a phone the land goes on from the hill to the pond.
+
+## Pixel letters and the top bar
+
+- `src/lib/letters.js` has the glyphs: 7 rows for a capital, 2 rows below the line. After a change of a glyph, start `node scripts/pixel-font.mjs`. It writes the two font files in `public/fonts` with plain Node, and a unit test compares them with the table.
+- `src/lib/bar.js` draws the branch of the top bar at build time. `src/components/Bar.astro` puts it in the page as one small picture with a mask for each tone, so CSS gives it the colors of the season with no script. `src/scripts/boot.js` marks the sign of the current section.
 
 ## One place behind the page
 

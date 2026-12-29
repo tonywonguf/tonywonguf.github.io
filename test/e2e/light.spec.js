@@ -46,13 +46,16 @@ test("the color is in the first paint: a page without a script has it", async ({
 for (const season of ["winter", "spring", "summer", "autumn"])
   for (const mode of ["dark", "light"])
     test(`${season} ${mode}: a small part of the first screen has the light, before and after the live floor starts`, async ({ browser }) => {
-      const { ctx, page, go } = await open(browser, { ...PHONE, colorScheme: mode, reducedMotion: "reduce" }, `/?season=${season}`);
+      const { ctx, page } = await open(browser, { ...PHONE, colorScheme: mode, reducedMotion: "reduce" });
       const { ray } = palettes[season][mode];
       // The still picture stays until the script of the floor comes.
       let release;
       const held = new Promise((r) => (release = r));
       await page.route(/\/floor\.[^/]*\.js/, async (route) => (await held, route.continue()));
-      await go();
+      // The load event waits for the floor script when boot.js asks for it before that event. The
+      // test holds this script, so it must not wait for the event.
+      await page.goto(`/?season=${season}`, { waitUntil: "domcontentloaded" });
+      await expect.poll(() => share(page, ray), { message: "the still picture is there" }).toBeGreaterThan(0.013);
       expect(await page.locator(".floor canvas").count()).toBe(0);
       const still = await share(page, ray);
       release();

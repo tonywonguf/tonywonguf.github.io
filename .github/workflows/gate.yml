@@ -39,11 +39,25 @@ jobs:
     name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/5
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    # The image has the browsers and their system libraries. Without it each job got 22 to 140 MB
+    # from an Ubuntu mirror that was sometimes so slow that a job did not end in time.
+    # The version is the version of Playwright in package-lock.json (test/unit/ci.test.js).
+    # User 1001 is the user of the runner: git refuses a folder of another user.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-resolute
+      options: --ipc=host --user 1001
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
         shard: [1, 2, 3, 4, 5]
+        # The share of the tests for each part, so that the parts take the same time. The tests
+        # with the 3D cards are late in the order and take 10 to 30 s each without a GPU.
+        include:
+          - browser: chromium
+            shares: "115:94:54:34:48"
+          - browser: webkit
+            shares: "82:81:80:46:42"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,12 +69,10 @@ jobs:
         with:
           name: dist
           path: dist
-      # The Ubuntu mirror stops in the middle of a download now and then. apt then waits for minutes.
-      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run e2e -- --shard=${{ matrix.shard }}/5
         env:
           BROWSER: ${{ matrix.browser }}
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.shares }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -107,6 +119,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     continue-on-error: true
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-resolute
+      options: --ipc=host --user 1001
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -118,8 +133,6 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
-      - run: npx playwright install --with-deps webkit
       - run: node scripts/look.mjs look
       - uses: actions/upload-artifact@v4
         if: always()
