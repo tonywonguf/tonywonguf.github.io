@@ -14,7 +14,8 @@ export const floorIsLive = (page) => page.waitForSelector(".floor.live canvas", 
 /**
  * The words of the first screen: for each line of text, the box of its ink (without the empty
  * space that a font has above and below), and for each button its full box. tiles is the
- * number of drawn floor cells in that box, read from the live canvas.
+ * number of drawn floor cells in that box, read from the live canvas. A word of the top bar is on a
+ * solid sign over the floor (bar.spec.js looks at that), so it has none.
  */
 export const wordsOnFloor = (page) =>
   page.evaluate(() => {
@@ -34,11 +35,12 @@ export const wordsOnFloor = (page) =>
         range.selectNode(walk.currentNode);
         const em = parseFloat(getComputedStyle(walk.currentNode.parentElement).fontSize);
         for (const { left, right, top, bottom } of range.getClientRects())
-          found.push({ text: walk.currentNode.data.trim(), left, right, top: top + 0.2 * em, bottom: bottom - 0.03 * em });
+          found.push({ solid: part.matches(".top nav"), text: walk.currentNode.data.trim(), left, right, top: top + 0.2 * em, bottom: bottom - 0.03 * em });
       }
     }
     for (const w of found) {
       w.tiles = 0;
+      if (w.solid) continue;
       for (let y = Math.max(0, Math.floor((w.top - box.top) / cell)); y < Math.min(canvas.height, (w.bottom - box.top) / cell); y++)
         for (let x = Math.max(0, Math.floor((w.left - box.left) / cell)); x < Math.min(canvas.width, (w.right - box.left) / cell); x++)
           if (px[(y * canvas.width + x) * 4 + 3]) w.tiles++;

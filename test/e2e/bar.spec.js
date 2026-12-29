@@ -78,6 +78,7 @@ for (const [size, viewport] of SIZES)
         const cell = viewport.width < 600 ? 2 : 3;
         await expect.poll(async () => (await look(name)).y - rest.y).toBe(3 * cell);
         expect((await look(name)).back).not.toBe(rest.back);
+        for (const { back } of [rest, await look(name)]) expect(back).toMatch(/^rgb\(/); // solid
         for (const [, other] of SECTIONS.filter((s) => s[1] !== name)) await expect.poll(() => look(other)).toEqual(rest);
       }
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
