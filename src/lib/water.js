@@ -4,6 +4,8 @@
 // step is the wave equation with damping. It is linear, so two waves add up and cancel by
 // themselves. A node is open water, a wall (the clearing of the words) or slow water (the
 // snake). A wave runs around a wall and comes back from it softly.
+//
+// The page loads this file with the first touch of the floor (src/scripts/floor.js).
 import { ACCENT, CREST, LIT, PALE, SLAB, SPECK, TROUGH, WAVE } from "./floor.js";
 
 /** Everything that gives the water its character. */
@@ -27,6 +29,8 @@ export const WATER = {
 export const STEP = 1 / 60;
 /** The square of the nodes in a step. The grid is stable below 0.5. */
 export const LIMIT = 0.45;
+const LATE_MS = 100; // the live water plays no more than this in one frame
+const BOB_STEPS = 8; // the steps in which a fruit does not move again
 const PAD = 10; // nodes around the window that take a wave in, so that it goes out of the picture
 const STILL = 0.01; // below this the water is still: no cell shows a height that is so small
 
@@ -249,4 +253,71 @@ export function paint(view, water, base, codes) {
       wet[i] = left;
     }
   return x1 ? [x0, y0, x1, y1] : null;
+}
+
+/** The water of a live floor: it joins the field, the clock of the page and the fruits. */
+export class Surface {
+  /** view: the window of the floor, with its tiles. mark(k): the fruit of tile k moved. */
+  constructor(view, mark) {
+    this.view = view;
+    this.mark = mark;
+    this.water = new Water(view);
+    this.played = 0; // the time up to which the water moved
+    this.turned = new Map(); // the step up to which the fruit of a tile stays where it is
+  }
+
+  get moving() {
+    return this.water.moving;
+  }
+
+  /** A fruit falls on tile k. All fruits go to the same field, so the waves affect each other. */
+  splash(k, look, now, part = 1) {
+    const { water, view, turned } = this;
+    if (!water.moving) this.played = now - 1000 * STEP;
+    const [x, y] = view.tiles[k].heart;
+    water.drop(x - view.left, y, part * WATER.strength);
+    turned.set(k, water.steps + BOB_STEPS); // a new fruit does not move at once
+    water.cover(look.order);
+    this.flow(look, now);
+  }
+
+  /** Plays the time that passed. It says if the water moved. */
+  flow(look, now) {
+    const { water } = this;
+    const from = water.steps;
+    if (now - this.played > LATE_MS) this.played = now - LATE_MS;
+    for (; water.moving && now - this.played >= 1000 * STEP - 1; this.played += 1000 * STEP) water.step();
+    if (water.steps > from) this.float(look);
+    return water.steps > from;
+  }
+
+  /** The fruits go up and down with the water, and each one stays up or down for some steps. */
+  float({ food, up }) {
+    const { water, view, turned } = this;
+    for (let k = 0; k < food.length; k++) {
+      if (!food[k]) up[k] = 0;
+      if (!food[k] || (water.moving && turned.get(k) > water.steps)) continue;
+      const [x, y] = view.tiles[k].heart;
+      const to = water.lift(x - view.left, y, up[k]);
+      if (to === up[k]) continue;
+      turned.set(k, water.steps + BOB_STEPS);
+      up[k] = to;
+      this.mark(k);
+    }
+  }
+
+  /** The snake moved. */
+  cover(order) {
+    this.water.cover(order);
+  }
+
+  /** No wave stays in the picture. */
+  rest(look) {
+    this.water.rest();
+    this.float(look);
+  }
+
+  paint(base, codes) {
+    return paint(this.view, this.water, base, codes);
+  }
 }

@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import * as F from "../../src/lib/floor.js";
-import { Water, WATER, STEP, LIMIT, level, paint } from "../../src/lib/water.js";
+import { Surface, Water, WATER, STEP, LIMIT, level, paint } from "../../src/lib/water.js";
 import starts from "../../src/content/floor.json";
 
 /** An open window with one tile, or with a wall where wall(x, y) is true. */
@@ -323,6 +323,93 @@ describe("the steps of a cell", () => {
     const f = WATER.float;
     expect([up(9, 0), up(-9, 0), up(0, 0), up(0, 1)]).toEqual([1, -1, 0, 0]);
     expect([up(f, 0), up(0.99 * f, 0), up(0.99 * f, 1), up(0.99 * f, -1), up(-0.99 * f, -1), up(0.99 * WATER.stay * f, 1)]).toEqual([1, 0, 1, 0, -1, 0]);
+  });
+});
+
+describe("the water on the live floor", () => {
+  const MS = 1000 * STEP;
+  const live = (n = 1) => {
+    const view = { ...pond(), left: -60 };
+    view.tiles = [{ heart: [0.5, 60.5] }, { heart: [0, 0] }];
+    const look = { order: Int16Array.of(-1, -1), food: Uint8Array.of(n, 0), up: new Int8Array(2) };
+    const marked = [];
+    return { view, look, marked, s: new Surface(view, (k) => marked.push(k)) };
+  };
+  it("still water plays no time", () => {
+    const { s, look } = live();
+    expect([s.moving, s.flow(look, 5000), s.water.steps]).toEqual([false, false, 0]);
+  });
+  it("a fruit falls on the heart of its tile, and its first step comes at once", () => {
+    const { s, look, view } = live();
+    s.splash(0, look, 9000);
+    expect([s.moving, s.water.steps]).toEqual([true, 1]);
+    const same = new Water(view);
+    same.drop(60.5, 60.5);
+    same.step();
+    expect(s.water.h).toEqual(same.h);
+  });
+  it("a part of a fruit makes a wave with that part of the height, and the snake slows it", () => {
+    const [whole, half] = [live(), live()];
+    whole.s.splash(0, whole.look, 0);
+    half.look.order[0] = 0;
+    half.s.splash(0, half.look, 0, 0.5);
+    const i = whole.s.water.at(60, 60);
+    expect(half.s.water.h[i]).toBeCloseTo(whole.s.water.h[i] / 2, 9);
+    expect(half.s.water.open[i]).toBe(WATER.snake);
+    half.s.cover(Int16Array.of(-1, -1)); // the snake went away
+    expect(half.s.water.open[i]).toBe(1);
+  });
+  it("it plays one step for each 1/60 s, and no more than 0.1 s after a long gap", () => {
+    const { s, look } = live();
+    s.splash(0, look, 1000);
+    expect(s.flow(look, 1000 + 0.5 * MS)).toBe(false);
+    expect(s.flow(look, 1000 + MS)).toBe(true);
+    expect(s.water.steps).toBe(2);
+    s.flow(look, 1000 + 4 * MS);
+    expect(s.water.steps).toBe(5);
+    s.flow(look, 60000);
+    expect(s.water.steps).toBe(11);
+    // A second fruit does not play the time again.
+    s.splash(0, look, 60000);
+    expect(s.water.steps).toBe(11);
+  });
+  it("the fruit goes up and down with the water, rests 8 steps first and after each move, and lies still at the end", () => {
+    const { s, look, marked } = live();
+    s.splash(0, look, 0);
+    const moves = [];
+    for (let f = 1, was = 0; s.moving; f++) {
+      s.flow(look, f * MS);
+      if (look.up[0] !== was) moves.push([s.water.steps, look.up[0]]);
+      was = look.up[0];
+    }
+    expect(moves.length).toBeGreaterThan(3);
+    expect(moves[0][0]).toBeGreaterThanOrEqual(8);
+    expect(new Set(moves.map(([, up]) => up))).toEqual(new Set([-1, 0, 1]));
+    moves.slice(1).forEach(([at], i) => expect(at - moves[i][0]).toBeGreaterThanOrEqual(8));
+    expect(marked).toEqual(moves.map(() => 0));
+    expect(look.up[0]).toBe(0);
+  });
+  it("a tile without a fruit has no lift", () => {
+    const { s, look, marked } = live(0);
+    look.up[0] = 1;
+    s.splash(0, look, 0);
+    expect([look.up[0], marked]).toEqual([0, []]);
+  });
+  it("when the visitor turns motion off, the water is still and the fruit is down at once", () => {
+    const { s, look, marked } = live();
+    s.splash(0, look, 0);
+    for (let f = 1; !look.up[0]; f++) s.flow(look, f * MS);
+    s.rest(look);
+    expect([s.moving, look.up[0], top(s.water.h), marked.length]).toEqual([false, 0, 0, 2]);
+  });
+  it("it paints its waves over the floor", () => {
+    const { s, look, view } = live();
+    s.splash(0, look, 0);
+    for (let f = 1; f < 20; f++) s.flow(look, f * MS);
+    const base = new Uint8Array(view.ids.length).fill(F.SLAB);
+    const codes = base.slice();
+    expect(s.paint(base, codes)).toHaveLength(4);
+    expect(codes.includes(F.CREST)).toBe(true);
   });
 });
 

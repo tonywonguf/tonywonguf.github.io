@@ -18,6 +18,17 @@ The water SHALL use only fixed tones of the accent of the floor, and never the l
 - **WHEN** three fruits land one after the other and their waves cross
 - **THEN** no cell of the water shows a tone for one frame only
 
+### Requirement: The water loads when a visitor needs it
+The page SHALL not load the file of the water before a touch, a pointer move or the focus of the button. A fruit that comes before the file is there SHALL get its ring when the file comes.
+
+#### Scenario: The first tap on a slow line
+- **WHEN** a visitor taps the floor and the file of the water is not there
+- **THEN** the snake runs to the fruit at once, and the ring starts when the file comes
+
+#### Scenario: The load fails
+- **WHEN** the file of the water does not come
+- **THEN** the snake gets its fruit, no ring runs, and the page has no error
+
 ### Requirement: The water stops
 Without a new push the water SHALL be still in 6 seconds or less, and still water SHALL cost no step and no drawing.
 

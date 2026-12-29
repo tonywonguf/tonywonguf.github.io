@@ -11,6 +11,8 @@ A tap on the floor lit up rings of tiles, one ring at a time. Two rings did not 
 - A cell needs less height to keep its tone than to get it, and it waits 4 steps before it turns back. So no cell goes on and off for one frame.
 - The fruit lies on its tile without a line around the tile. The still picture shows the same.
 - The crumbs of the route never show before the route starts. Before this change the full route could show for one frame.
+- The file of the water loads when a visitor comes near the floor or the button, not with the page. The first fruit can come before it: its ring starts when the file is there. When the load fails, the snake gets its fruit and no ring runs.
+- The build puts the parts of the live floor into one file, because they always load together. This makes the first load smaller.
 - The water stops by itself, and still water costs no work.
 - With reduced motion there is no wave: the tile of the fruit and the tiles beside it get one soft light that goes out.
 - The rings of tiles (`look.lit`) go away.

@@ -4,7 +4,7 @@
 // needs no GPU.
 import * as F from "../lib/floor.js";
 import { Snake, rng } from "../lib/snake.js";
-import { Water, WATER, STEP, paint as paintWater } from "../lib/water.js";
+import { later } from "../lib/later.js";
 import { count } from "../lib/fx.js";
 import starts from "../content/floor.json";
 
@@ -16,8 +16,6 @@ const FRAME_MS = 30;
 const LONG_MS = 600;
 const EAT_MS = 420;
 const LONGEST = 24;
-const BOB_STEPS = 8; // the steps of the water in which a fruit does not move again
-const LATE_MS = 100; // the water plays no more than this in one frame
 const WEATHER_MS = 48; // the weather moves at about 20 pictures a second
 
 const root = document.documentElement;
@@ -88,7 +86,9 @@ async function measure(floor, before) {
   return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
 }
 
-export async function start(floor, { reduced, button, place }) {
+/** water: loads src/lib/water.js. A visitor who feeds nothing does not need it. */
+export async function start(floor, { reduced, button, place, water: load }) {
+  const wet = later(load);
   let V = await measure(floor);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -124,10 +124,8 @@ export async function start(floor, { reduced, button, place }) {
   let routeAt = 0;
   let shown = 0;
   let meals = []; // how far each meal is in the snake
-  let flowed = 0; // the time up to which the water moved
   let wavy = false; // the canvas shows a wave
-  let water = null; // it starts with the first fruit, so that it costs nothing when the page starts
-  let turned = new Map(); // the step of the water up to which a fruit stays up or down
+  let water = null; // it starts with the first fruit: see splash()
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
   let eats = 0; // the meals of this visit
@@ -160,7 +158,6 @@ export async function start(floor, { reduced, button, place }) {
     codes = new Uint8Array(V.cols * V.rows);
     base = new Uint8Array(V.cols * V.rows);
     water = null;
-    turned = new Map();
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
 
@@ -311,9 +308,9 @@ export async function start(floor, { reduced, button, place }) {
       });
     // The water draws all its cells again after each step, and one more time when it is still.
     if (water && (water.moving || wavy)) {
-      const wet = paintWater(V, water, base, codes);
-      if (wet) {
-        const [l, t, r, b] = wet;
+      const area = water.paint(base, codes);
+      if (area) {
+        const [l, t, r, b] = area;
         for (let y = t; y < b; y++) for (let i = y * V.cols + l, end = y * V.cols + r; i < end; i++) px[i] = lut[codes[i]];
         boxes.push([l, t, r - l, b - t]);
       }
@@ -342,34 +339,15 @@ export async function start(floor, { reduced, button, place }) {
     ctx.putImageData(img, 0, 0);
   }
 
-  // A fruit falls on the water. Each fruit goes to the same field, so the waves affect each other.
-  function splash(k, now, strength) {
-    water ??= new Water(V);
-    if (!water.moving) flowed = now - 1000 * STEP;
-    const [x, y] = V.tiles[k].heart;
-    water.drop(x - V.left, y, strength);
-    turned.set(k, water.steps + BOB_STEPS); // a new fruit does not move at once
-    water.cover(look.order);
-    flow(now);
-  }
-  function flow(now) {
-    if (now - flowed > LATE_MS) flowed = now - LATE_MS;
-    if (!water) return false;
-    const from = water.steps;
-    for (; water.moving && now - flowed >= 1000 * STEP - 1; flowed += 1000 * STEP) water.step();
-    if (water.steps > from) float();
-    return water.steps > from;
-  }
-  // The fruits go up and down with the water, and each one stays up or down for some steps.
-  function float() {
-    for (let k = 0; k < look.food.length; k++) {
-      if (!look.food[k]) look.up[k] = 0;
-      if (!look.food[k] || (water.moving && turned.get(k) > water.steps)) continue;
-      const [x, y] = V.tiles[k].heart;
-      const up = water.lift(x - V.left, y, look.up[k]);
-      if (up !== look.up[k]) turned.set(k, water.steps + BOB_STEPS);
-      flag(look.up, k, up);
-    }
+  // A fruit falls on the water. The first one can come before the file of the water: its ring
+  // starts when the file is there. Without the file, the snake gets its fruit and no ring runs.
+  function splash(k, part) {
+    const on = V;
+    wet.run(({ Surface }) => {
+      if (on !== V || reduced()) return; // the floor has a new size, or the visitor turned motion off
+      water ??= new Surface(V, (t) => dirty.add(t));
+      water.splash(k, look, performance.now(), part);
+    });
   }
 
   // The tiles that the pointer goes over light up, their neighbours a little less.
@@ -414,14 +392,13 @@ export async function start(floor, { reduced, button, place }) {
     if (!raf && visible && !document.hidden && !reduced()) raf = requestAnimationFrame(frame);
     // The visitor turned motion off: no wave stays in the picture.
     if (reduced() && water?.moving) {
-      water.rest();
-      float();
+      water.rest(look);
       draw(performance.now());
     }
   };
   function frame(now) {
     raf = 0;
-    const flowing = flow(now);
+    const flowing = water?.flow(look, now);
     if (now - last < FRAME_MS - 4) {
       if (flowing) draw(now); // the water moves in each frame of the screen, the snake in each second one
       return wake();
@@ -457,7 +434,7 @@ export async function start(floor, { reduced, button, place }) {
       return;
     }
     tell();
-    splash(tileOf(l), now, put ? undefined : WATER.strength / 2);
+    splash(tileOf(l), put ? 1 : 0.5);
     waitUntil = 0;
     if (put) {
       if (!snake.wanted.length) stepMs = pace();
@@ -484,6 +461,10 @@ export async function start(floor, { reduced, button, place }) {
     });
     return best;
   }
+  // The water loads when a visitor comes near, so that the first ring is not late.
+  const near = () => reduced() || wet.ask();
+  place.addEventListener("pointerdown", near);
+  button.addEventListener("focus", near);
   place.addEventListener("click", (e) => {
     if (!e.target.closest("a, button") && getSelection().isCollapsed) feed(nearest(cellAt(e)));
   });
@@ -493,6 +474,7 @@ export async function start(floor, { reduced, button, place }) {
   });
   place.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
+    near();
     const from = pointer;
     pointer = cellAt(e);
     warm(from, pointer, performance.now());

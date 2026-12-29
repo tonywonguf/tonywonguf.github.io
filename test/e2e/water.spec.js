@@ -136,3 +136,61 @@ test("a window that changes its size gets still water, and the next fruit makes 
   expect(errs).toEqual([]);
   await ctx.close();
 });
+
+/** The file of the water, and the errors that the page itself makes. */
+const WATER_FILE = /\/water\.[^/]*\.js/;
+const openSlow = async (browser, options, answer) => {
+  const ctx = await browser.newContext({ colorScheme: "dark", ...options });
+  const page = await ctx.newPage();
+  const seen = { files: 0, errs: [] };
+  page.on("pageerror", (e) => seen.errs.push(String(e)));
+  await page.route(WATER_FILE, (route) => {
+    seen.files++;
+    return answer(route);
+  });
+  await page.goto("/?season=winter");
+  await floorIsLive(page);
+  await countCrests(page);
+  return { ctx, page, seen };
+};
+
+for (const [name, options, places] of VIEWS) {
+  test(`${name}: the file of the water comes with the first press, and the first fruit waits for it`, async ({ browser }) => {
+    let send;
+    const gate = new Promise((done) => (send = done));
+    const { ctx, page, seen } = await openSlow(browser, options, (route) => gate.then(() => route.continue()));
+    await page.waitForTimeout(800);
+    expect(seen.files).toBe(0);
+    await press(page, options, places[0]);
+    await expect(floor(page)).toHaveAttribute("data-fed", "1");
+    await expect.poll(() => seen.files).toBe(1);
+    await expect(floor(page)).not.toHaveAttribute("data-water");
+    send();
+    await expect(floor(page)).toHaveAttribute("data-water", "moving");
+    await expect.poll(() => mostCrests(page)).toBeGreaterThan(5);
+    await press(page, options, places[1]);
+    await expect(floor(page)).toHaveAttribute("data-fed", "2");
+    expect(seen).toEqual({ files: 1, errs: [] });
+    await ctx.close();
+  });
+  test(`${name}: without the file of the water the snake still gets its fruit, and there is no error`, async ({ browser }) => {
+    const { ctx, page, seen } = await openSlow(browser, options, (route) => route.abort());
+    await press(page, options, places[0]);
+    await expect.poll(() => seen.files).toBeGreaterThan(0);
+    await expect(floor(page)).toHaveAttribute("data-fed", "1");
+    await expect(floor(page)).toHaveAttribute("data-meals", /[1-9]/, { timeout: 15000 });
+    await expect(floor(page)).not.toHaveAttribute("data-water");
+    expect(await crests(page)).toBe(0);
+    expect(seen.errs).toEqual([]);
+    await ctx.close();
+  });
+}
+
+test("the keyboard: the file of the water comes when the button gets the focus", async ({ browser }) => {
+  const { ctx, page, seen } = await openSlow(browser, DESKTOP, (route) => route.continue());
+  await page.getByRole("button", { name: "Feed the snake" }).focus();
+  await expect.poll(() => seen.files).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect(floor(page)).toHaveAttribute("data-water", "moving");
+  await ctx.close();
+});
