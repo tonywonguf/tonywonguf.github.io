@@ -99,6 +99,7 @@ addEventListener("resize", () => {
   keepRows();
 });
 const floor = document.querySelector(".floor");
+const first = root.classList.contains("dusk") && dawn();
 if (floor && !matchMedia("(forced-colors: active)").matches)
   requestAnimationFrame(() =>
     import("./floor.js")
@@ -110,6 +111,7 @@ if (floor && !matchMedia("(forced-colors: active)").matches)
           pulse: () => import("../lib/pulse.js"),
         }),
       )
+      .then(() => first && first.then((m) => m.first(floor)))
       .catch(() => {}),
   );
 

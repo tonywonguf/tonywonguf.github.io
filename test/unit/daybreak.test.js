@@ -83,6 +83,15 @@ describe("the times", () => {
     expect(plans.dark.glow[near]).toBeGreaterThan(plans.dark.glow[far] + 250);
     expect(plans.light.glow[near]).toBe(plans.light.glow[far]);
   });
+  it("the entrance goes out from the name, and is over in 1.2 s", () => {
+    const { at, end } = D.plan(tiles, [0, 100], "first", BOX);
+    const away = tiles.map(({ mid: [x, y] }) => Math.hypot(x, y - 100));
+    const mean = (test) => at.filter((_, k) => test(away[k])).reduce((a, b, _, { length }) => a + b / length, 0);
+    expect(mean((d) => d < 40)).toBeLessThan(mean((d) => d > 100 && d < 140) - 80);
+    expect(Math.min(...at)).toBeLessThan(60);
+    expect(end).toBeGreaterThan(800);
+    expect(end).toBeLessThanOrEqual(1200);
+  });
   it("the picture of the times (a change of a setting changes this)", () => {
     expect(["light", "dark"].map((to) => sha([round(plans[to].at), round(plans[to].glow), round(plans[to].near), round([plans[to].end])]))).toMatchSnapshot();
   });

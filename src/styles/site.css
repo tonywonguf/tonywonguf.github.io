@@ -243,6 +243,13 @@ ul[role="list"] {
   overflow: hidden;
   image-rendering: pixelated;
 }
+/* The first page of a visit starts dim (src/lib/headscript.js). */
+.floor {
+  transition: opacity 400ms var(--ease-out);
+}
+.dusk .floor {
+  opacity: 0.3;
+}
 .floor > * {
   position: absolute;
   left: 50%;

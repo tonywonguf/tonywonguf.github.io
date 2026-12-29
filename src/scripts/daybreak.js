@@ -10,6 +10,7 @@ const root = document.documentElement;
 const CALM_MS = 600; // the system changed the mode, so nobody pressed the button
 const STILL_MS = 200; // reduced motion
 const HURRY = 6; // a visitor who goes on does not wait
+const DIM = 0.3; // the floor before the first light (.dusk in site.css)
 const SLOW_MS = 50; // a slower frame plays this much
 const PICTURE_MS = 160; // the longest wait for the pictures of the new mode
 
@@ -115,6 +116,13 @@ function place() {
   };
 }
 
+/** 1 for each cell of a line between two tiles. */
+function joints(ids, cols) {
+  const out = new Uint8Array(ids.length);
+  for (let i = 0; i < ids.length; i++) if (((i + 1) % cols && ids[i + 1] !== ids[i]) || (i + cols < ids.length && ids[i + cols] !== ids[i])) out[i] = 1;
+  return out;
+}
+
 let laid = null;
 /** The tiles of the window, with their cells and joints. One part for each frame, so that a slow phone does not stop. */
 function lay({ c, left, cols, rows, from, layout }) {
@@ -126,9 +134,7 @@ function lay({ c, left, cols, rows, from, layout }) {
     await frame();
     const ids = F.raster(tiles, left, cols, rows);
     await frame();
-    const joints = new Uint8Array(ids.length);
-    for (let i = 0; i < ids.length; i++) if (((i + 1) % cols && ids[i + 1] !== ids[i]) || (i + cols < ids.length && ids[i + cols] !== ids[i])) joints[i] = 1;
-    return { tiles, ids, joints };
+    return { tiles, ids, joints: joints(ids, cols) };
   }
 }
 
@@ -136,12 +142,12 @@ function lay({ c, left, cols, rows, from, layout }) {
 async function look() {
   for (;;) {
     const at = place();
-    const { tiles, ids, joints } = await lay(at);
+    const { tiles, ids, joints: lines } = await lay(at);
     const W = place();
     if (W.from !== at.from || W.cols !== at.cols) continue; // the page moved
     const { c, cols, rows, x, y } = W;
     const quiet = new Uint8Array(tiles.length);
-    const joint = joints.slice();
+    const joint = lines.slice();
     for (const w of words()) {
       const [l, r] = [w.left, w.right].map((v) => Math.floor((v - x) / c));
       const [t, b] = [w.top, w.bottom].map((v) => Math.floor((v - y) / c));
@@ -156,9 +162,49 @@ async function look() {
 }
 
 let run = null;
+let awake = null; // ends the entrance at once
+
+/** The entrance: the first light of a visit goes over the live floor, from the name outward. */
+export async function first(el) {
+  // Late: the page brought its floor to the full light already. Scrolled: nobody would see it.
+  if (!root.classList.contains("dusk")) return;
+  if (scrollY > 0) return root.classList.remove("dusk");
+  const live = el.live();
+  const [V, codes, lut] = live;
+  const { cols, rows, left, tiles, ids } = V;
+  const [x0, y0, x1, y1] = V.layout.boxes[0];
+  const plan = D.plan(tiles, [(x0 + x1) / 2, (y0 + y1) / 2], "first", [left, 0, left + cols, rows]);
+  const front = new D.Front(plan);
+  const fresh = colors(lut);
+  const old = { ...fresh, floor: fresh.floor.map((v) => D.over(fresh.ground, v, DIM)) };
+  const { canvas, paint } = easel({ cols, rows, left, tiles, ids, quiet: [], joint: joints(ids, cols), first: 0, floor: { V, codes }, page: false }, 0);
+  canvas.className = "dawn";
+  canvas.style.cssText = el.querySelector("canvas").style.cssText;
+  paint(front, old, fresh);
+  el.append(canvas);
+  // The dim floor of the page becomes the dim floor of the canvas in the same frame.
+  el.style.transition = "none";
+  root.classList.remove("dusk");
+  let pace = 1;
+  const away = () => (pace = HURRY);
+  const leave = ["scroll", "pointerdown", "keydown", "wheel"];
+  for (const e of leave) addEventListener(e, away, { passive: true });
+  awake = () => (pace = 1e6);
+  await play((ms) => {
+    front.move(ms * pace);
+    paint(front, old, fresh);
+    canvas.dataset.time = Math.round(front.time);
+    return front.done || el.live()[0] !== V;
+  });
+  awake = null;
+  for (const e of leave) removeEventListener(e, away);
+  canvas.remove();
+  el.style.transition = "";
+}
 
 /** The visitor (or the system: calm) wants this mode. put(mode) gives it to the page. */
 export function turn(to, put, { calm = false, reduced = false } = {}) {
+  awake?.();
   if (run) return run.want(to);
   if (root.dataset.mode === to) return;
   const set = (mode) => {
@@ -209,9 +255,9 @@ function veil(to, set) {
 
 /**
  * The canvas over the page. W: see look(). paint() draws the tones of this moment. old and fresh: the colors
- * of the closed and of the open tiles. more: other cells, [x, y, color].
+ * of the closed and of the open tiles. more: other cells, [x, y, color]. page: false draws only on the floor.
  */
-function easel({ cols, rows, left, tiles, ids, quiet, joint, first, floor }, bar) {
+function easel({ cols, rows, left, tiles, ids, quiet, joint, first, floor, page = true }, bar) {
   const canvas = document.createElement("canvas");
   canvas.width = cols;
   canvas.height = rows;
@@ -238,7 +284,7 @@ function easel({ cols, rows, left, tiles, ids, quiet, joint, first, floor }, bar
     const keeps = dye.map((d, k) => d === was[k]);
     for (let i = 0; i < ids.length; i++) {
       const k = ids[i];
-      if (keeps[k] && at[i] < 0) continue;
+      if (at[i] < 0 && (keeps[k] || !page)) continue;
       const d = dye[k];
       px[i] = !d ? 0 : d.joint && joint[i] ? d.joint : at[i] < 0 ? d.page : d.floor[floor.codes[at[i]]];
     }

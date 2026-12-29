@@ -20,6 +20,8 @@ import { rand } from "./fx.js";
 export const DAY = {
   light: { wait: 90, travel: 760, soft: 1.6, joint: 300, lead: 200, tail: 280, tint: 0.34, ember: 0, warm: 0 },
   dark: { wait: 0, travel: 740, soft: 1.6, joint: 240, lead: 200, tail: 260, tint: 0.34, ember: 380, warm: 0.5 },
+  // The entrance: the light comes out from below the name, over a floor that is dim.
+  first: { wait: 0, travel: 660, soft: 1.5, joint: 240, lead: 180, tail: 280, tint: 0.3, ember: 260, warm: 0.4 },
   lobe: 30, // how far the front leaves a circle, in lobes of this size and in single tiles
   lobes: 46,
   single: 12,
@@ -83,7 +85,7 @@ function lobes(x, y) {
 }
 
 /**
- * When each tile changes, and how long it glows after that. from: the button. to: "light" or "dark".
+ * When each tile changes, and how long it glows after that. from: the button. to: "light", "dark" or "first".
  * box: the window. A tile outside of it changes with the last one inside.
  */
 export function plan(tiles, from, to, [x0, y0, x1, y1]) {

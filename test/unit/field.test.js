@@ -169,6 +169,41 @@ describe("head script", () => {
     fn({ documentElement: el }, { search }, { getItem: () => stored }, () => ({ matches: dark }), URLSearchParams, FakeDate, 2.5);
     return el.dataset;
   };
+  describe("the first page of a visit", () => {
+    const visit = ({ hash = "", calm = false, store = {} } = {}) => {
+      const list = new Set();
+      const todo = { frames: [], timers: [] };
+      const el = { dataset: {}, style: { setProperty() {} }, classList: { add: (c) => list.add(c), remove: (c) => list.delete(c) } };
+      const names = ["document", "location", "localStorage", "sessionStorage", "matchMedia", "devicePixelRatio", "requestAnimationFrame", "setTimeout"];
+      new Function(...names, HEAD_SCRIPT)({ documentElement: el }, { search: "", hash }, { getItem: () => null }, store, (q) => ({ matches: q.includes("reduced") && calm }), 1, (f) => todo.frames.push(f), (f, ms) => todo.timers.push([f, ms]));
+      return { list, todo, store, el };
+    };
+    it("starts dim, and gets its light 900 ms after the first paint also with no other script", () => {
+      const { list, todo, store } = visit();
+      expect([...list]).toEqual(["dusk"]);
+      expect(store.seen).toBe(1);
+      // A hidden tab has no frame, so the time does not run.
+      expect(todo.timers).toEqual([]);
+      todo.frames[0]();
+      expect([...list]).toEqual(["dusk"]);
+      expect(todo.timers[0][1]).toBe(900);
+      todo.timers[0][0]();
+      expect([...list]).toEqual([]);
+    });
+    it("is not dim the second time, on a link to a section or with reduced motion", () => {
+      for (const options of [{ store: { seen: "1" } }, { hash: "#work" }, { calm: true }]) {
+        const { list, todo, store } = visit(options);
+        expect([...list, ...todo.frames]).toEqual([]);
+        expect(Number(store.seen)).toBe(1);
+      }
+    });
+    it("a browser that blocks the store still gets its mode and no dim floor", () => {
+      const store = new Proxy({}, { get: () => { throw new Error("blocked"); } });
+      const { list, el } = visit({ store });
+      expect([...list]).toEqual([]);
+      expect(el.dataset.mode).toBe("light");
+    });
+  });
   it("sets one screen pixel before the page has an element", () => expect(run(new Date(), "", null, true)["--dp"]).toBe("0.4px"));
   it("agrees with seasonFor for every month and with resolveMode", () => {
     for (let m = 0; m < 12; m++) {
