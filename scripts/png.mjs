@@ -10,6 +10,10 @@ const chunk = (type, data) => {
   return out;
 };
 
+/** Zlib finds the smallest file with other settings for each picture, so this tries them all. */
+const smallest = (plain) =>
+  [6, 7, 8, 9].flatMap((level) => [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((memLevel) => [0, 1, 2, 3].map((strategy) => deflateSync(plain, { level, memLevel, strategy })))).reduce((a, b) => (b.length < a.length ? b : a));
+
 /**
  * A mask: cells has the strength (0 to 255) of each pixel, row by row. The picture is black
  * with that strength as its alpha. It can have at most 4 different strengths.
@@ -35,7 +39,7 @@ export function maskPng(cols, rows, cells) {
     chunk("IHDR", head),
     chunk("PLTE", Buffer.alloc(kinds.length * 3)),
     chunk("tRNS", Buffer.from(kinds)),
-    chunk("IDAT", deflateSync(plain, { level: 9, memLevel: 9 })),
+    chunk("IDAT", smallest(plain)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

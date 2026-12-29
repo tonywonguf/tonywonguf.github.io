@@ -27,7 +27,7 @@ function readColors() {
     const n = parseInt(cs.getPropertyValue(name).trim().slice(1), 16);
     return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
   };
-  const lut = new Uint32Array(F.TROUGH + 1);
+  const lut = new Uint32Array(F.SEAM + 1);
   F.STRENGTH.forEach((a, code) => code && (lut[code] = abgr("--accent", a)));
   for (const [code, name] of [[F.ACCENT, "--accent"], [F.SIGNAL, "--food"], [F.INK, "--ink"], [F.SHINE, "--shine"]]) {
     lut[code] = abgr(name);
@@ -37,8 +37,8 @@ function readColors() {
   const light = root.dataset.mode === "light";
   lut[F.RIM] = lut[light ? F.LIPS : F.RAY];
   lut[F.SHADE] = lut[light ? F.RAY : F.SLAB];
-  // The water has only the color of the floor: a low place is fainter than a tile, a wave is stronger.
-  F.WATER_STRENGTH.forEach((a, n) => (lut[F.CREST + n] = abgr("--accent", a)));
+  // The pulse has only the color of the floor: a raised tile is stronger, a low one is fainter.
+  F.PULSE_STRENGTH.forEach((a, n) => (lut[F.HIGH + n] = abgr("--accent", a)));
   return lut;
 }
 
@@ -86,14 +86,14 @@ async function measure(floor, before) {
   return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
 }
 
-/** water: loads src/lib/water.js. A visitor who feeds nothing does not need it. */
-export async function start(floor, { reduced, button, place, water: load }) {
-  const wet = later(load);
+/** pulse: loads src/lib/pulse.js. A visitor who feeds nothing does not need it. */
+export async function start(floor, { reduced, button, place, pulse: load }) {
+  const wave = later(load);
   let V = await measure(floor);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   let lut = readColors();
-  let img, px, codes, base, look, snake; // base: the codes without the water and the marks
+  let img, px, codes, base, look, snake; // base: the codes without the pulses and the marks
   const chance = rng(20261224);
 
   // The snake lives in tile numbers of the whole tiling, so it stays when the size changes.
@@ -124,8 +124,7 @@ export async function start(floor, { reduced, button, place, water: load }) {
   let routeAt = 0;
   let shown = 0;
   let meals = []; // how far each meal is in the snake
-  let wavy = false; // the canvas shows a wave
-  let water = null; // it starts with the first fruit: see splash()
+  let pulses = null; // they start with the first fruit: see splash()
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
   let eats = 0; // the meals of this visit
@@ -157,7 +156,8 @@ export async function start(floor, { reduced, button, place, water: load }) {
     px = new Uint32Array(img.data.buffer);
     codes = new Uint8Array(V.cols * V.rows);
     base = new Uint8Array(V.cols * V.rows);
-    water = null;
+    if (pulses) floor.dataset.pulse = "still"; // a floor of a new size starts with each tile in its place
+    pulses = null;
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
 
@@ -171,7 +171,6 @@ export async function start(floor, { reduced, button, place, water: load }) {
     look.order = now;
     look.length = n;
     tell();
-    if (water?.moving) water.cover(now);
     const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
     const food = new Set(snake.wanted.map(tileOf));
     if (snake.food >= 0) food.add(tileOf(snake.food));
@@ -296,28 +295,30 @@ export async function start(floor, { reduced, button, place, water: load }) {
     );
     const over = top.map(([X, y]) => y * V.cols + X - V.left);
     const keep = new Set(over);
-    box(() => tops.forEach((i) => keep.has(i) || put(i, base[i])));
+    const moving = pulses?.moving ?? false;
+    const floorAt = (i) => (moving || pulses?.moved.length ? pulses.code(i, base) : base[i]);
+    box(() => tops.forEach((i) => keep.has(i) || put(i, floorAt(i))));
+    // The first pulse finds the tiles below the words: their lines stay from then on.
+    for (const k of pulses?.moved ?? []) if (V.under[k] === 1) (V.under[k] = F.FOUND), dirty.add(k);
     for (const k of dirty)
-      box(() => {
-        for (let n = V.at[k]; n < V.at[k + 1]; n++) {
-          const i = V.cells[n];
-          const x = i % V.cols;
-          base[i] = F.cell(V, look, x, (i - x) / V.cols);
-          if (!keep.has(i)) put(i, base[i]);
-        }
-      });
-    // The water draws all its cells again after each step, and one more time when it is still.
-    if (water && (water.moving || wavy)) {
-      const area = water.paint(base, codes);
-      if (area) {
-        const [l, t, r, b] = area;
-        for (let y = t; y < b; y++) for (let i = y * V.cols + l, end = y * V.cols + r; i < end; i++) px[i] = lut[codes[i]];
-        boxes.push([l, t, r - l, b - t]);
+      for (let n = V.at[k]; n < V.at[k + 1]; n++) {
+        const i = V.cells[n];
+        const x = i % V.cols;
+        base[i] = F.cell(V, look, x, (i - x) / V.cols);
       }
+    // A tile that rises covers the two rows above it. So a tile that changed draws these again too.
+    const again = (k, rows) =>
+      box(() => {
+        for (let n = V.at[k]; n < V.at[k + 1]; n++)
+          for (let i = V.cells[n], up = 0; up <= rows && i >= 0; up++, i -= V.cols) if (!keep.has(i)) put(i, floorAt(i));
+      });
+    for (const k of dirty) again(k, 0);
+    if (pulses) {
+      for (const k of pulses.moved) again(k, 2);
+      pulses.moved.length = 0;
+      const state = moving ? "moving" : "still";
+      if (floor.dataset.pulse !== state) floor.dataset.pulse = state;
     }
-    const moves = water?.moving ?? false;
-    if (wavy !== moves) floor.dataset.water = moves ? "moving" : "still";
-    wavy = moves;
     box(() => over.forEach((i, n) => put(i, top[n][2])));
     tops = over;
     dirty.clear();
@@ -339,14 +340,16 @@ export async function start(floor, { reduced, button, place, water: load }) {
     ctx.putImageData(img, 0, 0);
   }
 
-  // A fruit falls on the water. The first one can come before the file of the water: its ring
-  // starts when the file is there. Without the file, the snake gets its fruit and no ring runs.
+  // A fruit falls on a tile. The first one can come before the file of the pulse: its pulse starts
+  // when the file is there. Without the file, the snake gets its fruit and no tile moves.
   function splash(k, part) {
     const on = V;
-    wet.run(({ Surface }) => {
+    wave.run(({ Pulses, below }) => {
       if (on !== V || reduced()) return; // the floor has a new size, or the visitor turned motion off
-      water ??= new Surface(V, (t) => dirty.add(t));
-      water.splash(k, look, performance.now(), part);
+      V.under ??= below(V);
+      pulses ??= new Pulses(V);
+      pulses.splash(k, look, performance.now(), part);
+      wake();
     });
   }
 
@@ -368,7 +371,7 @@ export async function start(floor, { reduced, button, place, water: load }) {
     }
   }
 
-  // With reduced motion a fruit makes no wave: its tile and the tiles beside it get a light.
+  // With reduced motion a fruit makes no pulse: its tile and the tiles beside it get a light.
   let fading = false;
   function light(k, now) {
     for (const v of [k, ...V.tiles[k].adj]) if (V.down[v]) glow.set(v, now - (v === k ? 0.2 : 0.4) * F.GLOW_MS);
@@ -390,17 +393,17 @@ export async function start(floor, { reduced, button, place, water: load }) {
   let visible = true;
   const wake = () => {
     if (!raf && visible && !document.hidden && !reduced()) raf = requestAnimationFrame(frame);
-    // The visitor turned motion off: no wave stays in the picture.
-    if (reduced() && water?.moving) {
-      water.rest(look);
+    // The visitor turned motion off: no tile stays out of its place.
+    if (reduced() && pulses?.moving) {
+      pulses.rest();
       draw(performance.now());
     }
   };
   function frame(now) {
     raf = 0;
-    const flowing = water?.flow(look, now);
+    const flowing = pulses?.flow(look, now);
     if (now - last < FRAME_MS - 4) {
-      if (flowing) draw(now); // the water moves in each frame of the screen, the snake in each second one
+      if (flowing) draw(now); // the tiles can move in each frame of the screen, the snake in each second one
       return wake();
     }
     // A slow frame plays the time that passed. A very long gap plays as LONG_MS.
@@ -461,8 +464,8 @@ export async function start(floor, { reduced, button, place, water: load }) {
     });
     return best;
   }
-  // The water loads when a visitor comes near, so that the first ring is not late.
-  const near = () => reduced() || wet.ask();
+  // The pulse loads when a visitor comes near, so that the first one is not late.
+  const near = () => reduced() || wave.ask();
   place.addEventListener("pointerdown", near);
   button.addEventListener("focus", near);
   place.addEventListener("click", (e) => {

@@ -98,7 +98,7 @@ if (floor && !matchMedia("(forced-colors: active)").matches)
           reduced: () => reduced.matches,
           button: document.querySelector("[data-feed]"),
           place: document.querySelector(".hero"),
-          water: () => import("../lib/water.js"),
+          pulse: () => import("../lib/pulse.js"),
         }),
       )
       .catch(() => {}),

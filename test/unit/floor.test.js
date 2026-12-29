@@ -145,15 +145,6 @@ describe("cell", () => {
     expect(has(food, F.SIGNAL)).toBe(art.replace(/[^f]/g, "").length);
     for (const k of view.tiles[food].adj) expect(codes.get(k)).toEqual(plain.get(k));
   });
-  it("the water lifts the fruit by a cell, and the fruit stays complete", () => {
-    const row = (up) => {
-      const lifted = { ...look, up: new Int8Array(n).fill(up) };
-      const [fx, fy] = view.tiles[food].heart.map(Math.floor);
-      return Array.from({ length: 9 }, (_, y) => Array.from({ length: 5 }, (_, x) => F.cell(view, lifted, fx + x - 2 - view.left, fy + y - 4 - up)).join());
-    };
-    const solid = [3, 4, 5, 6];
-    for (const up of [-1, 1]) for (const y of solid) expect(row(up)[y]).toBe(row(0)[y]);
-  });
   it("a crumb of the route is a small diamond of 13 cells", () => {
     expect(has(route[1], F.ACCENT)).toBe(13);
   });
@@ -445,15 +436,15 @@ describe("the light of the season", () => {
 
 describe("the still picture", () => {
   // Chrome counts the largest picture or text for the speed of the page. On a phone of 412 px the
-  // floor shows 206 cells, and the name has 36,676 px: no picture of the floor may be near that.
+  // floor shows 206 cells, and the name has 31,616 px: no picture of the floor may be near that.
   it("each picture of the phone floor is smaller than the name", () => {
     const css = readFileSync("public/floor/tall.css", "utf8");
-    const sizes = [...css.matchAll(/base64,([^)]+)\)/g)].map(([, b]) => {
+    const sizes = [...css.matchAll(/image\/png;base64,([^)]+)\)/g)].map(([, b]) => {
       const png = Buffer.from(b, "base64");
       return Math.min(png.readUInt32BE(16), 206) * png.readUInt32BE(20);
     });
     expect(sizes.length).toBeGreaterThan(14);
-    expect(Math.max(...sizes)).toBeLessThan(33000);
+    expect(Math.max(...sizes)).toBeLessThan(31000);
   });
 });
 

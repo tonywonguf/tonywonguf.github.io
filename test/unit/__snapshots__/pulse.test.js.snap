@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the picture > tall: the pulse of the owner's choice (a change of a setting changes this) 1`] = `
+{
+  "tall": "df8eb82fdfda3414",
+}
+`;
+
+exports[`the picture > wide: the pulse of the owner's choice (a change of a setting changes this) 1`] = `
+{
+  "wide": "feea4fb1b2bac8c3",
+}
+`;

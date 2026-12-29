@@ -53,7 +53,9 @@ One low light comes from the lower right, in the strong color of the season: emb
 
 ## Type
 
-One family, Schibsted Grotesk, in weights 400 and 700. The sizes are `--step--1` to `--step-3` and `--step-name`. Page text is never pixel text.
+One family, Schibsted Grotesk, in weights 400 and 700. The sizes are `--step--1` to `--step-3`. Page text is never pixel text.
+
+The name on the first screen is the one exception. It has six round letters that are drawn for this site (`src/lib/name.js`): one line of even weight with round ends, set in whole cells. The T is the same on both sides, and the g has the tail of the y. The line is 6 cells on a phone and 8 on a large screen, and a capital is 30 or 39 cells high. Do not add a drawing to a letter. Do not use these letters for other words.
 
 The words on a thing of the pixel world have the pixel letters of this site: a key, a card, a book, the signs, the flag and the top bar. They come from one glyph table, `src/lib/letters.js`. `scripts/pixel-font.mjs` makes two small font files from it (`--pixel`, 400 and 700), so the words stay real text.
 
@@ -87,7 +89,7 @@ The bar is a branch of the place with a wood sign for each section, and one sign
 
 The first screen is complete at the first paint, without a script and without a GPU.
 
-The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The last item in the row of the links is the feed button: only the small fruit of the season, with no box and no word, in the quiet color of the link icons. It has the colors of the season on hover, focus and press. Its press area is 44 px or more and touches no link, and its name is "Feed the snake" for a screen reader and a mouse. Each art pixel of its fruit is a whole number of screen pixels. A press makes the fruit hop up and brings a new one, in less than 400 ms. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The light of the season is on the edges of the floor and beside the snake. The top bar is above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
+The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word before the first pulse (see Motion). All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The last item in the row of the links is the feed button: only the small fruit of the season, with no box and no word, in the quiet color of the link icons. It has the colors of the season on hover, focus and press. Its press area is 44 px or more and touches no link, and its name is "Feed the snake" for a screen reader and a mouse. Each art pixel of its fruit is a whole number of screen pixels. A press makes the fruit hop up and brings a new one, in less than 400 ms. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The light of the season is on the edges of the floor and beside the snake. The top bar is above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
 
 ## Motion
 
@@ -95,7 +97,8 @@ The first screen is one floor of Spectre tiles from edge to edge. The words stan
 - Motion shows a cause: a thing moves because the visitor or an animal did something. Text does not fade in on scroll.
 - Controls move for 120 to 280 ms with `--ease-out`. Sheets use cubic-bezier(0.32, 0.72, 0, 1).
 - An animal moves in steps, on whole pixels, at 8 to 12 frames each second for its body. Its path can be smooth.
-- The floor of the first screen is water for a fruit: one field of waves that cross and affect each other. It is the one part of the floor with no dither: a wave has three fixed tones of `--accent`, it covers the lines between the tiles, and it has no light of `--ray`. It never enters the clearing of the words. The fruit lies on its tile with no line around the tile.
+- A fruit sends a pulse over the tiles of the first screen. A tile moves as one piece and in whole steps: it rises, falls below its place and comes back. It is never a smooth ring. The pulse has only fixed tones of `--accent`, with no dither, and the light of `--ray` is only on the front side of a high tile. Two pulses add up or cancel where they meet. The fruit lies on its tile with no line around the tile.
+- The pulse has no hard end. It goes through the clearing, below the words, and it fades before the top bar and before the lower end of the floor. A tile below the words only gets a little lighter, and its lines stay after the first pulse. The words keep 4.5 to 1.
 - A demo that nobody uses can play by itself one time. Then it waits. It stops off screen and in a hidden tab.
 - With reduced motion, the page shows a complete still picture, and each action goes directly to its result.
 - An animation changes only `transform`, `opacity` or a canvas.

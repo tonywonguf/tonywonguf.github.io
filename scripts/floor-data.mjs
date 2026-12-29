@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import * as F from "../src/lib/floor.js";
 import { Snake } from "../src/lib/snake.js";
 import { maskPng } from "./png.mjs";
+import { nameFont } from "./pixel-font.mjs";
+import { SIZES } from "../src/lib/name.js";
 
 const uri = (cols, rows, cells) => `url(data:image/png;base64,${maskPng(cols, rows, cells).toString("base64")})`;
 
@@ -90,6 +92,8 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const two = (f) => `${part(0, half, f)},${part(half, rows - half, f)}`;
   const layers = { t: strength, a: only(F.ACCENT), s: only(F.SIGNAL), k: only(F.INK), w: only(F.SHINE), r: night, d: day };
   const css = [
+    // The name has the size of its floor. The font is here, so the first paint has the right letters.
+    `@font-face{font-family:"Place Name";font-weight:700;src:url(data:font/woff2;base64,${nameFont(SIZES[name]).toString("base64")}) format("woff2")}`,
     ...Object.entries(layers).map(([k, f]) => `.floor-${k}{mask-image:${two(f)}}`),
     `.floor>:is(${Object.keys(layers).map((k) => `.floor-${k}`)}){mask-position:0 0,0 calc(${half} * var(--c))}`,
     `.floor{--w:${cols};--h:${rows};--fx:${hx - 4};--fy:${hy - 4}}`,

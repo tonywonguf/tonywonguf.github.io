@@ -530,10 +530,11 @@ main,
   cursor: auto;
 }
 h1 {
-  max-width: 3em;
+  max-width: calc(120 * var(--c));
+  /* The letters of the name (src/lib/name.js). One pixel of a letter is one cell. */
+  font-family: "Place Name", var(--font);
   font-size: calc(40 * var(--c));
-  letter-spacing: -0.045em;
-  line-height: 0.92;
+  line-height: calc(36 * var(--c));
   position: relative;
   isolation: isolate;
 }
@@ -575,7 +576,8 @@ h1[data-name]::before {
   line-height: 1.45;
 }
 .role {
-  color: var(--muted);
+  /* A pulse goes below these words too, so they have the color of the quiet words of the place. */
+  color: var(--soft, color-mix(in oklab, var(--content) 40%, var(--muted)));
   white-space: nowrap;
 }
 .actions {
@@ -666,6 +668,7 @@ h1[data-name]::before {
   h1 {
     max-width: none;
     font-size: calc(54 * var(--c));
+    line-height: calc(50 * var(--c));
   }
   .line {
     max-width: none;

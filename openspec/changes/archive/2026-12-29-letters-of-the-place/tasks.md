@@ -7,4 +7,4 @@
 - [x] The gator in five poses, in About and at the lake
 - [x] The smaller frog
 - [x] The top bar: branch, signs, light, current section, scroll, notch, keyboard
-- [ ] Component tests, browser tests in Chromium and WebKit, mutation run, speed gate
+- [x] Component tests, browser tests in Chromium and WebKit, mutation run, speed gate
