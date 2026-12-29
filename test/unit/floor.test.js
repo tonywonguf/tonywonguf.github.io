@@ -427,9 +427,9 @@ describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
   it("the layouts, the screens and the fruit", () => {
-    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("4fb9af52bfd4ae18");
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("530d73b84ff4a409");
   });
-  it.each([["tall", 195, "ffc913253c2ce51d"], ["wide", 427, "438a7fef7e98123e"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "f6aa1c34b16b6838"], ["wide", 427, "48172b3e9e4ac651"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);

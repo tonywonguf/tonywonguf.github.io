@@ -381,12 +381,12 @@ main,
 }
 .hero-text {
   display: grid;
-  grid-template-rows: 74fr 54fr 47fr 23fr;
+  grid-template-rows: 74fr 54fr 47fr 26fr;
   row-gap: calc(4 * var(--c));
   justify-items: center;
   align-items: center;
   width: calc(124 * var(--c));
-  height: calc(210 * var(--c));
+  height: calc(213 * var(--c));
   margin-inline: auto;
   position: relative;
   top: calc(54 * var(--c));
@@ -471,37 +471,41 @@ h1[data-name]::before {
   min-height: calc(22 * var(--c));
 }
 .feed {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: calc(4 * var(--c));
-  font-size: calc(7 * var(--c));
-  color: var(--muted);
-  white-space: nowrap;
 }
-/* A quiet button in the colours of the floor. Resume stays the strong one. */
+/* A key with the fruit only, in the colours of the floor. Resume stays the strong one. */
 .feed-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  min-height: calc(23 * var(--c));
-  padding: 0 calc(8 * var(--c));
+  display: grid;
+  place-items: center;
+  width: max(44px, 28 * var(--c));
+  height: max(44px, 26 * var(--c));
+  padding: 0;
   border: 2px solid color-mix(in srgb, var(--accent) 43%, var(--surface));
   border-right-color: var(--ray);
   border-bottom-color: var(--ray);
   border-radius: var(--r-control);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--content);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 .feed-btn:hover {
   border-top-color: var(--accent);
   border-left-color: var(--accent);
 }
+/* One art pixel of the fruit is 4 CSS px, or a cell when that is more, in whole screen pixels
+   (--dp, from boot.js). */
 .feed-fruit {
-  width: calc(9 * var(--c));
-  height: calc(9 * var(--c));
+  width: calc(9 * max(4px, var(--c)));
+  height: calc(9 * max(4px, var(--c)));
+  width: calc(9 * round(max(4px, var(--c)), var(--dp, 1px)));
+  height: calc(9 * round(max(4px, var(--c)), var(--dp, 1px)));
+}
+.feed-fly {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  pointer-events: none;
 }
 .act:active,
 .feed-btn:active {
@@ -513,9 +517,9 @@ h1[data-name]::before {
     --bar: 4rem;
   }
   .hero-text {
-    grid-template-rows: 50fr 31fr 16fr 16fr;
+    grid-template-rows: 50fr 31fr 16fr 19fr;
     width: max-content;
-    height: calc(125 * var(--c));
+    height: calc(128 * var(--c));
     top: calc(48 * var(--c));
   }
   h1 {
@@ -556,13 +560,9 @@ h1[data-name]::before {
   .hero .act {
     min-height: calc(16 * var(--c));
   }
-  .feed {
-    gap: calc(6 * var(--c));
-    font-size: calc(5.4 * var(--c));
-  }
   .feed-btn {
-    min-height: calc(16 * var(--c));
-    padding-inline: calc(6 * var(--c));
+    width: max(44px, 20 * var(--c));
+    height: max(44px, 19 * var(--c));
   }
 }
 .btn {

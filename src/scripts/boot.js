@@ -72,6 +72,11 @@ if (pick) {
   });
 }
 
+// One screen pixel, for art that must be sharp. A zoom changes it.
+const screenPixel = () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`);
+screenPixel();
+addEventListener("resize", screenPixel);
+
 // The first screen. Its height comes from the height of the window. It stays the same when
 // the address bar of a phone goes away, so the page below does not jump.
 const keepRows = () => {
@@ -92,7 +97,6 @@ if (floor && !matchMedia("(forced-colors: active)").matches)
       .then((m) =>
         m.start(floor, {
           reduced: () => reduced.matches,
-          note: document.querySelector("[data-feed-note]"),
           button: document.querySelector("[data-feed]"),
           place: document.querySelector(".hero"),
         }),

@@ -30,16 +30,17 @@ const wordBoxes = ({ x, y }) => {
   return boxes.map((r) => [r.left - x - 3, r.top - y - 3, r.right - x + 3, r.bottom - y + 3]);
 };
 const button = (page) => page.getByRole("button", { name: "Feed the snake" });
-const note = (page) => page.locator("[data-feed-note]");
-/** Starts a clock that stops when the snake is longer: the note has its first length, then a new one. */
+/** The live floor tells the length of the snake, the meals and the foods from a visitor. */
+const floor = (page) => page.locator(".floor");
+/** Starts a clock at the press that stops at the next meal of the snake. */
 const clock = (page) =>
   page.evaluate(() => {
-    const el = document.querySelector("[data-feed-note]");
+    const el = document.querySelector(".floor");
     let from = null;
-    let texts = 0;
     window.__meal = new Promise((done) => {
-      document.querySelector(".hero").addEventListener("click", () => (from ??= performance.now()), { capture: true, once: true });
-      new MutationObserver(() => ++texts === 2 && done(performance.now() - from)).observe(el, { childList: true, characterData: true, subtree: true });
+      let before;
+      document.querySelector(".hero").addEventListener("click", () => ((from = performance.now()), (before = el.dataset.meals)), { capture: true, once: true });
+      new MutationObserver(() => from !== null && el.dataset.meals !== before && done(performance.now() - from)).observe(el, { attributeFilter: ["data-meals"] });
     });
   });
 const meal = (page) => page.evaluate(() => window.__meal);
@@ -163,11 +164,53 @@ test.describe("the picture", () => {
   });
 });
 
+test.describe("the feed key", () => {
+  for (const [name, options] of [["phone", PHONE], ["desktop", DESKTOP], ["a phone with 2.625 screen pixels", { ...PHONE, deviceScaleFactor: 2.625 }], ["a large desktop", { viewport: { width: 1600, height: 900 } }]])
+    test(`${name}: a key with a sharp fruit, no words, and its name for a screen reader and a mouse`, async ({ browser }) => {
+      for (const season of ["spring", "summer", "autumn", "winter"]) {
+        const { ctx, page } = await open(browser, options, `/?season=${season}`);
+        await floorIsLive(page);
+        await expect(button(page)).toHaveAttribute("title", "Feed the snake");
+        expect((await page.locator(".hero .feed").textContent()).trim()).toBe("");
+        const key = await button(page).boundingBox();
+        expect(Math.min(key.width, key.height)).toBeGreaterThanOrEqual(44);
+        expect(key.width / key.height).toBeLessThan(1.25);
+        const [art, dpr, shown] = await button(page).evaluate((b) => {
+          const svg = b.querySelector("svg");
+          return [svg.getBoundingClientRect().width / 9, devicePixelRatio, [...svg.querySelectorAll("g")].filter((g) => getComputedStyle(g).display !== "none").map((g) => g.dataset.fruit)];
+        });
+        expect(shown).toEqual([season]);
+        expect(art).toBeGreaterThan(3);
+        expect(Math.abs(art * dpr - Math.round(art * dpr))).toBeLessThan(0.05);
+        await ctx.close();
+      }
+    });
+  test("a press: the fruit hops out of the key and a new one comes, in less than 400 ms", async ({ browser }) => {
+    const { ctx, page } = await open(browser, PHONE);
+    await floorIsLive(page);
+    const moves = await button(page).evaluate((b) => {
+      b.click();
+      return b.parentElement.getAnimations({ subtree: true }).filter((a) => !a.transitionProperty && !a.animationName).map((a) => ({
+        ms: a.effect.getComputedTiming().endTime,
+        props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort(),
+      }));
+    });
+    expect(moves).toHaveLength(2);
+    for (const m of moves) {
+      expect(m.ms).toBeLessThan(400);
+      expect(m.props).toEqual(["opacity", "transform"]);
+    }
+    // At rest there is one fruit.
+    await expect.poll(() => page.locator(".hero .feed svg").evaluateAll((list) => list.map((s) => getComputedStyle(s).opacity))).toEqual(["1", "0"]);
+    await ctx.close();
+  });
+});
+
 test.describe("feed the snake", () => {
   test("a finger: a tap on a tile answers at once, and the snake eats there", async ({ browser }) => {
     const { ctx, page, errs } = await open(browser, PHONE);
     await floorIsLive(page);
-    await expect(note(page)).toHaveText("or tap a tile");
+    await expect(floor(page)).toHaveAttribute("data-fed", "0");
     await clock(page);
     const seen = page.evaluate(
       () =>
@@ -186,7 +229,7 @@ test.describe("feed the snake", () => {
     const answer = await seen;
     expect(answer.changed).toBe(true);
     expect(answer.ms).toBeLessThan(100);
-    await expect(note(page)).toHaveText(/^\d+ tiles long$/);
+    await expect(floor(page)).toHaveAttribute("data-fed", "1");
     // At most 4 s on a phone. A test machine without a GPU gets a little more.
     expect(await meal(page)).toBeLessThan(6000);
     expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -207,7 +250,7 @@ test.describe("feed the snake", () => {
       const ms = await meal(page);
       expect(ms).toBeGreaterThan(500);
       expect(ms).toBeLessThan(3500);
-      await expect(button(page)).toHaveText("Feed the snake");
+      await expect(floor(page)).toHaveAttribute("data-fed", "1");
       expect(await page.evaluate(() => scrollY)).toBe(0);
       expect(errs).toEqual([]);
       await ctx.close();
@@ -230,7 +273,7 @@ test.describe("feed the snake", () => {
     await page.mouse.move(640, 280); // the name
     expect(await tile()).toBe(before);
     await page.mouse.click(120, 400);
-    await expect(note(page)).toHaveText("10 tiles long");
+    await expect(floor(page)).toHaveAttribute("data-length", "10");
     await ctx.close();
   });
   test("reduced motion: the result comes at once, and nothing else moves", async ({ browser }) => {
@@ -240,8 +283,8 @@ test.describe("feed the snake", () => {
     const before = await picture();
     await page.waitForTimeout(700);
     expect(await picture()).toBe(before);
-    const said = await button(page).evaluate((b) => (b.click(), document.querySelector("[data-feed-note]").textContent));
-    expect(said).toBe("8 tiles long");
+    const said = await button(page).evaluate((b) => (b.click(), { ...document.querySelector(".floor").dataset, moving: b.parentElement.getAnimations({ subtree: true }).filter((a) => !a.transitionProperty).length }));
+    expect(said).toEqual({ length: "8", meals: "1", fed: "1", moving: 0 });
     const after = await picture();
     expect(after).not.toBe(before);
     await page.waitForTimeout(700);
@@ -269,14 +312,14 @@ test.describe("feed the snake", () => {
     await touch("touchEnd");
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(250);
     expect(await page.evaluate(() => window.__off)).toBeLessThan(0.5);
-    await expect(note(page)).toHaveText("or tap a tile");
+    await expect(floor(page)).toHaveAttribute("data-fed", "0");
     await ctx.close();
   });
   test("the floor takes a new mode and a new width, and the snake stays", async ({ browser }) => {
     const { ctx, page, errs } = await open(browser, { ...DESKTOP, reducedMotion: "reduce", colorScheme: "dark" });
     await floorIsLive(page);
     await button(page).click();
-    const long = await note(page).textContent();
+    const long = await floor(page).getAttribute("data-length");
     const color = () => page.evaluate(() => {
       const c = document.querySelector(".floor canvas");
       const d = c.getContext("2d").getImageData(0, 0, 60, 60).data;
@@ -292,8 +335,9 @@ test.describe("feed the snake", () => {
         return Math.round(c.getBoundingClientRect().width) >= innerWidth && c.getBoundingClientRect().width < innerWidth + 30;
       })).toBe(true);
       expect((await wordsOnFloor(page)).reduce((sum, w) => sum + w.tiles, 0), `${width} px`).toBe(0);
+      // The same floor keeps the snake. A narrow screen has the other floor, with its own start.
+      if (width === 1500) await expect(floor(page)).toHaveAttribute("data-length", long);
     }
-    expect(await note(page).textContent()).toBe(long);
     // WebKit on Linux reports a texture error of WebGL when the width changes. The floor draws
     // in 2D, so such an error does not come from it.
     expect(errs.filter((e) => !e.startsWith("WebGL:"))).toEqual([]);

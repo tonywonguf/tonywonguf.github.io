@@ -39,7 +39,7 @@ export const LAYOUTS = {
       [-62, 174, 62, 186],
       [-62, 190, 62, 213],
       [-62, 215, 62, 237],
-      [-62, 241, 62, 264],
+      [-14, 241, 14, 276], // the key with the fruit, and a little more: else a narrow screen plays only below it
     ],
   },
   wide: {
@@ -57,7 +57,7 @@ export const LAYOUTS = {
       [-102, 103, 102, 116],
       [-76, 120, 76, 130],
       [-78, 137, 78, 153],
-      [-66, 157, 66, 173],
+      [-10, 157, 10, 176], // the key with the fruit
     ],
   },
 };

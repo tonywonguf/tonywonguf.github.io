@@ -145,11 +145,12 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
           <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
           <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
         </div>
+        {/* The second fruit is the one that hops out of the key at a press. */}
         <div class="feed">
-          <button type="button" class="feed-btn" data-feed>
-            <Fruit class="feed-fruit" />Feed the snake
+          <button type="button" class="feed-btn" data-feed aria-label="Feed the snake" title="Feed the snake">
+            <Fruit class="feed-fruit" />
           </button>
-          <span data-feed-note role="status">or tap a tile</span>
+          <Fruit class="feed-fruit feed-fly" />
         </div>
       </div>
     </section>
