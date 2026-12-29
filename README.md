@@ -119,7 +119,9 @@ Only one variant has the `id` "main". It has no slug, and it is the page at `/`.
 
 After a new PDF, run `node scripts/resume-preview.mjs`. It reads the visible text of each PDF with pdf.js and stops if it finds a phone number or a local path. Then it writes one WebP picture of each page (`TonyWong_Resume-ID-p1.webp`) and adds `pages` and `preview` to the manifest. pdf.js runs only here. The site does not ship it.
 
-The main page uses the `ai-tooling` resume. Each role page uses its own. The resume window shows the PDF inline when the browser has a PDF viewer (`navigator.pdfViewerEnabled`). Otherwise it shows the page pictures. It has "Open in new tab" and "Download". The download file name is `TonyWong_Resume.pdf`.
+The main page uses the `ai-tooling` resume. Each role page uses its own. The resume window shows the PDF inline on a device with a mouse and a PDF viewer (`navigator.pdfViewerEnabled`). A phone or a tablet shows the page pictures, also when its browser says that it can show a PDF: the browser of an iPhone shows a PDF in a frame cut off, with no scroll and no zoom. A tap or two fingers make the pictures larger (`src/scripts/pages.js`, logic in `src/lib/pages.js`). The window has "Open in new tab" and "Download". The download file name is `TonyWong_Resume.pdf`.
+
+The browser tests open the resume window on a copy of the site with a made-up resume (`node scripts/resume-fixture.mjs`, files in `test/fixtures/resume/`). So they also run when the site has no resume, and the sample never gets into `dist/`.
 
 ## Seasons and light or dark mode
 

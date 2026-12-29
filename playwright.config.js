@@ -18,10 +18,20 @@ export default defineConfig({
     screenshot: "only-on-failure",
     launchOptions: browserName === "chromium" ? { args } : {},
   },
-  webServer: {
-    command: "npx astro preview --port 4321 --host 127.0.0.1",
-    url: "http://127.0.0.1:4321/",
-    reuseExistingServer: true,
-    timeout: 30000,
-  },
+  webServer: [
+    {
+      command: "npx astro preview --port 4321 --host 127.0.0.1",
+      url: "http://127.0.0.1:4321/",
+      reuseExistingServer: true,
+      timeout: 30000,
+    },
+    // The same site with a made-up resume, for the windows in fit.spec.js. It needs its own build.
+    {
+      command: "node scripts/resume-fixture.mjs --port 4322",
+      url: "http://127.0.0.1:4322/",
+      reuseExistingServer: true,
+      timeout: 120000,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 2000 },
+    },
+  ],
 });

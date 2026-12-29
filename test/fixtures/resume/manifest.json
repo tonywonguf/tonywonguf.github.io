@@ -1,0 +1,14 @@
+{
+  "versions": [
+    {
+      "id": "sample",
+      "role": "Sample",
+      "date": "2026-01-01",
+      "file": "TonyWong_Resume-sample.pdf",
+      "title": "Sample Resume",
+      "version": "2026-01-01-sample",
+      "pages": 1,
+      "preview": ["TonyWong_Resume-sample-p1.webp"]
+    }
+  ]
+}

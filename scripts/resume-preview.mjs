@@ -60,7 +60,8 @@ for (const v of manifest.versions) {
         lib.GlobalWorkerOptions.workerSrc = "/build/pdf.worker.min.mjs";
         const doc = await lib.getDocument(`/resume/${file}`).promise;
         const pg = await doc.getPage(p);
-        const vp = pg.getViewport({ scale: 2 });
+        // 3 px for each point: sharp on a phone also when the visitor makes the page larger.
+        const vp = pg.getViewport({ scale: 3 });
         const c = document.createElement("canvas");
         c.width = vp.width;
         c.height = vp.height;

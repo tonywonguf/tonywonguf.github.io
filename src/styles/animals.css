@@ -558,10 +558,6 @@ main {
   }
 }
 
-/* The case study of a project with a scene is a plain sheet, as tall as its text. */
-.sheet.case:not(.dive) {
-  height: fit-content;
-}
 .case-sum + .case-links {
   margin-top: var(--space-3);
 }

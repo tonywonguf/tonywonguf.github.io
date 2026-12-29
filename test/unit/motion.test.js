@@ -145,6 +145,14 @@ describe("the step into a scene", () => {
       expect(k).toMatchSnapshot(`${vw}`);
     }
   });
+  it("the animal is above the words on a phone that stands, and beside them on one that lies", () => {
+    const at = (vw, vh) => cropOf("kumodesu", "narrow", [216, 400], [vw, vh], 4);
+    // The spider is at 108, 88. Upright it is in the middle; else at 32 percent, clear of the words.
+    expect(at(320, 568)).toMatchObject({ x: 68, y: 57 });
+    expect(at(568, 320)).toMatchObject({ x: 63, y: 48 });
+    expect(at(640, 640)).toMatchObject({ x: 28, y: 53 });
+    expect(at(641, 700)).toMatchObject({ x: 56, y: 1 });
+  });
   it("starts exactly over the picture on the page", () => {
     const k = { x: 40, y: 10, size: 6 };
     expect(stepFrom({ left: -50, top: 120, width: 1380 }, 460, k)).toBe("translate(190px, 180px) scale(0.5)");

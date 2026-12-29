@@ -21,7 +21,12 @@
   --space-5: 4rem;
   --space-6: clamp(4.5rem, 3rem + 6vw, 8rem);
   --wrap: 76rem;
-  --gutter: clamp(1.25rem, 0.5rem + 4vw, 4rem);
+  /* The page goes to the edges of the glass. These are the areas of the notch and the home bar. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --gutter: max(clamp(1.25rem, 0.5rem + 4vw, 4rem), var(--safe-l), var(--safe-r));
   --r-plate: 14px;
   --r-control: 8px;
   --r-sheet: 14px;
@@ -858,8 +863,12 @@ h2 {
   font-size: var(--step--1);
   color: var(--muted);
 }
+/* A line of text is a small target. The space around it is a part of the link. */
+:is(.foot, .case-src) a {
+  padding-block: 0.8rem;
+}
 
-/* Sheets: the resume and the case studies */
+/* Windows: the resume and the case studies. One frame, one bar and one part that scrolls. */
 .sheet {
   width: min(64rem, 100% - 2rem);
   height: calc(100dvh - 3rem);
@@ -872,6 +881,7 @@ h2 {
   background: var(--surface);
   color: var(--content);
   overflow: hidden;
+  overscroll-behavior: contain;
   opacity: 0;
   transform: translateY(10px) scale(0.99);
   transition:
@@ -895,6 +905,8 @@ h2 {
 .sheet::backdrop {
   background: color-mix(in oklab, var(--surface) 78%, transparent);
   backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
   opacity: 0;
   transition:
     opacity 240ms var(--ease-out),
@@ -910,6 +922,7 @@ h2 {
   }
 }
 .sheet-bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -934,6 +947,10 @@ h2 {
 }
 .sheet-actions .act {
   font-size: var(--step--1);
+}
+.sheet-bar :is(.act, .x) {
+  flex: none;
+  min-width: 2.75rem;
 }
 .x {
   display: grid;
@@ -965,18 +982,37 @@ h2 {
 .pdf-fallback {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* One finger moves the page. pages.js answers to two. */
+  touch-action: pan-x pan-y;
   padding: var(--space-3);
   color: var(--muted);
   font-size: var(--step--1);
 }
-.pdf-fallback img {
-  width: min(100%, 52rem);
+.pages,
+.pages img {
+  /* pages.js measures the new size at once. With reduced motion, each thing has a transition of 1 ms. */
+  transition-property: none;
+}
+.pages {
+  display: grid;
+  gap: var(--space-2);
+  width: calc(min(100%, 52rem) * var(--zoom, 1));
+  margin-inline: auto;
+}
+.pdf-fallback p {
+  position: sticky;
+  left: 0;
+  margin-top: var(--space-2);
+  text-align: center;
+}
+.pages img {
+  display: block;
+  width: 100%;
   height: auto;
+  transform-origin: 0 0;
+  cursor: zoom-in;
   background: var(--paper);
   box-shadow:
     0 1px 0 var(--line),
@@ -985,9 +1021,10 @@ h2 {
 .pdf iframe ~ .pdf-fallback {
   display: none;
 }
+/* As tall as its text. */
 .sheet.case {
   width: min(44rem, 100% - 2rem);
-  height: auto;
+  height: fit-content;
   max-height: calc(100dvh - 3rem);
 }
 /* Pass 9: the dive. With scripts, a case study opens as a dive into the card's world: the
@@ -1034,9 +1071,10 @@ h2 {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(28rem, 100% - 2rem);
-  max-height: calc(100dvh - 2rem);
-  margin: 1rem;
+  --edge: 1rem;
+  width: min(28rem, 100% - 2 * var(--edge));
+  max-height: calc(100dvh - max(var(--edge), var(--safe-t)) - max(var(--edge), var(--safe-b)));
+  margin: max(var(--edge), var(--safe-t)) max(var(--edge), var(--safe-r)) max(var(--edge), var(--safe-b)) max(var(--edge), var(--safe-l));
   border: 1px solid var(--line);
   border-radius: var(--r-sheet);
   background: color-mix(in oklab, var(--surface) 92%, transparent);
@@ -1048,16 +1086,13 @@ h2 {
   /* A scroll inside the case study stays in the panel. */
   overscroll-behavior: contain;
 }
-/* The page under an open dive does not scroll. The gutter of the scrollbar stays, so the
+/* The page under an open window does not scroll. The gutter of the scrollbar stays, so the
    lock moves nothing (boot.js sets bar when the browser has a scrollbar with a width). A touch on the world does not pan the page. */
 html.bar {
   scrollbar-gutter: stable;
 }
-html.dive-open {
+html:is(.dive-open, :has(.sheet[open])) {
   overflow: hidden;
-}
-.sheet.case.dive {
-  overscroll-behavior: contain;
 }
 .dive .dive-world {
   touch-action: none;
@@ -1079,7 +1114,14 @@ html.dive-open {
     transform: translateY(8px);
   }
 }
+/* On a small phone the words are below the picture, and beside it when the phone lies. */
 @media (max-width: 640px) {
+  .dive .case-panel {
+    --edge: 0.5rem;
+    width: 62%;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
   .sheet.case.dive[open] {
     align-items: end;
     justify-items: stretch;
@@ -1087,7 +1129,6 @@ html.dive-open {
   .dive .case-panel {
     width: auto;
     max-height: 58dvh;
-    margin: 0.5rem;
   }
 }
 .case-links {
@@ -1098,6 +1139,9 @@ html.dive-open {
   margin-bottom: var(--space-3);
 }
 .case-more summary {
+  /* 44 px for a finger, in the same place as before. */
+  padding-block: 0.7rem;
+  margin-block: -0.7rem;
   cursor: pointer;
   font-weight: 600;
   text-underline-offset: 0.2em;
@@ -1159,6 +1203,14 @@ html.dive-open {
   padding-block: var(--space-4);
 }
 
+/* A visitor can set larger text in the browser. The pictures of the scenes keep their size, so
+   here the text grows only as far as its place: more than that would cut words and controls. */
+@media (max-width: 75.99rem) {
+  html {
+    font-size: min(100%, clamp(16px, 5vw, 22px));
+  }
+}
+
 /* Phones and small tablets */
 @media (max-width: 52rem) {
   .cards {
@@ -1180,20 +1232,49 @@ html.dive-open {
   }
 }
 @media (max-width: 30rem) {
-  .sheet-actions .act span {
-    display: none;
-  }
   .top nav {
     gap: var(--space-2);
   }
-  .sheet {
-    width: calc(100% - 1rem);
-    height: calc(100dvh - 1rem);
+}
+/* On a phone a window has the full screen. A case study with its picture has its own panel. */
+@media (max-width: 640px), (max-height: 500px) {
+  .sheet:not(.dive) {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
   }
-  .sheet.case {
-    width: calc(100% - 1rem);
-    height: auto;
-    max-height: calc(100dvh - 1rem);
+  .sheet:not(.dive) .sheet-bar {
+    padding-block-start: calc(var(--space-1) + var(--safe-t));
+    padding-inline: max(var(--gutter), var(--safe-l)) max(var(--space-1), var(--safe-r));
+  }
+  .sheet:not(.dive) .case-body {
+    padding-inline: var(--gutter);
+    padding-block-end: max(var(--space-4), var(--safe-b));
+  }
+  .pdf-fallback {
+    padding: 0 var(--safe-r) max(var(--space-3), var(--safe-b)) var(--safe-l);
+  }
+  .pdf-fallback p {
+    padding-inline: var(--gutter);
+  }
+}
+@media (max-width: 640px) {
+  .sheet-actions {
+    gap: 0;
+  }
+  .sheet-actions .act {
+    justify-content: center;
+    font-size: var(--step-0);
+  }
+  .sheet-actions .act span {
+    display: none;
+  }
+  .ver {
+    display: block;
+    margin: 0;
   }
 }
 

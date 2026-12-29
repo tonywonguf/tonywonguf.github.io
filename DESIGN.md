@@ -51,6 +51,10 @@ About is one piece of land. The hill, the words with their keys, the otter and t
 
 The page has different block shapes. Three equal cards in a row are not a shape that this site uses for new work.
 
+Each window is a `.sheet`: one frame, one bar (`.sheet-bar`) and one part that scrolls. On a phone it has the full screen, and a case study has a panel over its picture. Close is always visible, and the page behind does not scroll. On a small screen the bar shows icons with a name for a screen reader.
+
+The page goes to the edges of the glass. The areas of the notch and the home bar are `--safe-t`, `--safe-r`, `--safe-b` and `--safe-l`. `--gutter` contains the two at the sides, so a block with a gutter is safe. No text is smaller than 12 px, and a text field has 16 px or more. When a visitor sets larger text in the browser, the words grow as far as their place in the pictures.
+
 The first screen is complete at the first paint, without a script and without a GPU.
 
 The first screen is one floor of Spectre tiles from edge to edge. The words stand in a clearing: near a word, full tiles are gone, along their own edges. No tile is behind a word. All lengths there are in cells (`--c`, one pixel of the pixel world), so the words and the tiles grow together. The rows of the text in `site.css` must agree with the boxes in `src/lib/floor.js`. The floor uses the accent at 12 to 43 percent. Only the snake and its route have the full accent, and only the food has the signal colour. The top bar is a plain strip above the floor. The floor ends above the lower edge of a usual screen, so that the heading of the work shows.
