@@ -207,8 +207,10 @@ ul[role="list"] {
   font-weight: 400;
 }
 /* The file of the thin letters comes with the script of the scene, not with the first screen. */
-.js .wilds:not(.awake) :is(.bub, .job) {
-  font-weight: 700;
+@media (scripting: enabled) {
+  .wilds:not(.awake) :is(.bub, .job) {
+    font-weight: 700;
+  }
 }
 
 .skip {

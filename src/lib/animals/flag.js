@@ -32,7 +32,7 @@ export function cloth([, , w, h], phase, light) {
   const room = w - 7;
   WORDS.forEach((text, n) => {
     const x = Math.round((room - widthOf(text)) / 2) + 1, y = ((h - 17) >> 1) + n * 10;
-    write(text, x, y, (i, j) => put(g, pad + i, pad + j + lift(i, phase), glow(i, phase) > 0.93 ? c.wordLit : c.word));
+    write(text, x, y, (i, j) => put(g, pad + i, pad + j + lift(i, phase), glow(i, phase) > 0.975 ? c.wordLit : c.word));
   });
   return { g, pad };
 }
