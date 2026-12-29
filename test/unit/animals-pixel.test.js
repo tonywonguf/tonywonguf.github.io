@@ -120,6 +120,11 @@ describe("shine", () => {
     expect(count(g, T.ray)).toBeGreaterThan(18);
     for (let k = 0; k < 20; k++) for (const [x, y] of [[k, 14], [14, k], [k, 19], [19, k]]) expect(at(g, x, y), `${x},${y}`).toBe(T.g3);
   });
+  it("reaches the first and the last column and row of a sprite without a margin", () => {
+    const right = shine(full(12, 12, T.body), 1, 1), left = shine(full(12, 12, T.body), -1, 1);
+    for (let y = 3; y < 12; y++) { expect(at(right, 11, y)).toBe(T.ray); expect(at(left, 0, y)).toBe(T.ray); }
+    for (let x = 0; x < 9; x++) { expect(at(right, x + 3, 11)).toBe(T.ray); expect(at(left, x, 11)).toBe(T.ray); }
+  });
   it("shineOn: the edge of the picture is no edge of a thing that goes on there", () => {
     // A trunk that goes through the picture from the top to the bottom.
     const trunk = () => { const g = grid(30, 24); rect(g, 8, 0, 12, 24, T.g3); return g; };
@@ -135,6 +140,8 @@ describe("shine", () => {
     rect(right, 0, 8, 24, 12, T.g3);
     shineOn(right);
     for (let x = 0; x < 24; x++) { expect(at(right, x, 19)).toBe(T.ray); expect(at(right, x, 9)).toBe(T.g3); }
+    // The bar goes on to the right, so its last columns are not lit from the side.
+    for (let y = 8; y < 15; y++) for (let x = 0; x < 24; x++) expect(at(right, x, y), `${x},${y}`).toBe(T.g3);
   });
   it("leaves thin parts, eyes and white marks alone", () => {
     const wire = grid(12, 12);
