@@ -32,7 +32,6 @@
   --r-control: 8px;
   --r-sheet: 14px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur: 220ms;
   /* Fallbacks before the palette script runs (winter dark). */
   --surface: #0d1417;
   --raised: #181f22;
@@ -131,6 +130,9 @@ html {
   scroll-padding-top: var(--space-4);
 }
 body {
+  /* The quiet words on a thing of the place are a step stronger than on the plain page: 4.5 to 1 or
+     more on each ground, in each of the eight palettes. */
+  --soft: color-mix(in oklab, var(--content) 40%, var(--muted));
   margin: 0;
   font-size: var(--step-0);
   line-height: 1.55;
@@ -532,7 +534,7 @@ main,
 h1 {
   max-width: calc(120 * var(--c));
   /* The letters of the name (src/lib/name.js). One pixel of a letter is one cell. */
-  font-family: "Place Name", var(--font);
+  font-family: "Place Name", "Place Fallback", var(--font);
   font-size: calc(40 * var(--c));
   line-height: calc(36 * var(--c));
   position: relative;
@@ -577,7 +579,7 @@ h1[data-name]::before {
 }
 .role {
   /* A pulse goes below these words too, so they have the color of the quiet words of the place. */
-  color: var(--soft, color-mix(in oklab, var(--content) 40%, var(--muted)));
+  color: var(--soft);
   white-space: nowrap;
 }
 .actions {

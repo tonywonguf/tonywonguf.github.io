@@ -7,6 +7,6 @@
 - [x] The name at 320, 390 and 430 px and on a desktop, in dark and light
 - [x] Component tests for the way, the steps, the sum of two pulses, the snake, the end and the contrast of the words
 - [x] Browser tests in Chromium and WebKit, phone and desktop width
-- [ ] Mutation run of 80 percent or more on the changed files
+- [x] Mutation run: `pulse.js` 89 percent of 381 mutants, `name.js` 85 percent of 188, `floor.js` 86 percent of 80
 - [ ] The speed gate
 - [ ] A look at the video and the picture by the owner, before the merge

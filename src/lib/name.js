@@ -7,10 +7,10 @@
 
 // em: the font size. line: the thickness. cap and low: the height of a capital and of a small letter.
 // drop: how far y and g go below the line. bar, wide: the width of T and W. gap: between two stems.
-// space: the width of a space.
+// space: the width of a space. plain: the size, in percent, at which Arial gives the words the same width.
 export const SIZES = {
-  tall: { em: 40, line: 6, cap: 30, low: 21, drop: 9, bar: 26, wide: 37, gap: 3, space: 11 },
-  wide: { em: 54, line: 8, cap: 39, low: 27, drop: 12, bar: 34, wide: 47, gap: 4, space: 15 },
+  tall: { em: 40, line: 6, cap: 30, low: 21, drop: 9, bar: 26, wide: 37, gap: 3, space: 11, plain: 94.3 },
+  wide: { em: 54, line: 8, cap: 39, low: 27, drop: 12, bar: 34, wide: 47, gap: 4, space: 15, plain: 91.7 },
 };
 export const LETTERS = "TonyWg";
 

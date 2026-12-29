@@ -93,7 +93,9 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const layers = { t: strength, a: only(F.ACCENT), s: only(F.SIGNAL), k: only(F.INK), w: only(F.SHINE), r: night, d: day };
   const css = [
     // The name has the size of its floor. The font is here, so the first paint has the right letters.
-    `@font-face{font-family:"Place Name";font-weight:700;src:url(data:font/woff2;base64,${nameFont(SIZES[name]).toString("base64")}) format("woff2")}`,
+    // A browser can need one frame to read it. In that frame Arial stands in with the same widths, so no word moves.
+    `@font-face{font-family:Place Name;font-weight:700;font-display:swap;src:url(data:font/woff2;base64,${nameFont(SIZES[name]).toString("base64")})}`,
+    `@font-face{font-family:Place Fallback;font-weight:700;src:local(Arial Bold),local(Liberation Sans Bold);size-adjust:${SIZES[name].plain}%}`,
     ...Object.entries(layers).map(([k, f]) => `.floor-${k}{mask-image:${two(f)}}`),
     `.floor>:is(${Object.keys(layers).map((k) => `.floor-${k}`)}){mask-position:0 0,0 calc(${half} * var(--c))}`,
     `.floor{--w:${cols};--h:${rows};--fx:${hx - 4};--fy:${hy - 4}}`,

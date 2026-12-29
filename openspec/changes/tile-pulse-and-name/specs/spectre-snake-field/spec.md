@@ -76,7 +76,7 @@ With reduced motion, a fruit SHALL give its tile and the tiles beside it one sof
 - **THEN** the light shows at once, it goes out, and no other thing moves
 
 ### Requirement: The name has its own letters and stays text
-The name SHALL be text in round letters of even weight that are drawn for this site. One pixel of a letter SHALL be one cell of the floor. The letters SHALL be there at the first paint, and the name SHALL fit at 320 px and up.
+The name SHALL be text in round letters of even weight that are drawn for this site. One pixel of a letter SHALL be one cell of the floor. The name SHALL be in the first paint, no word SHALL move when its letters come, and it SHALL fit at 320 px and up.
 
 #### Scenario: A screen reader
 - **WHEN** a screen reader reads the heading

@@ -125,7 +125,7 @@ export function nameFont(size) {
   const cut = Object.fromEntries([...LETTERS].map((c) => [c, letter(c, size)]));
   const glyphs = [[], ...chars.map((c) => cut[c]?.rows ?? [])].map((rows) => glyph(rows, { cell, cap: size.cap }));
   const wide = [size.space, ...chars.map((c) => cut[c]?.step ?? size.space)].map((n) => n * cell);
-  return woff2(pack({ chars, glyphs, wide, em: size.em * cell, ascent: size.cap * cell, descent: (size.em - size.cap) * cell, cell, cap: size.cap, family: "Place Name", weight: 700 }));
+  return woff2(pack({ chars, glyphs, wide, em: size.em * cell, ascent: size.cap * cell, descent: (size.em - size.cap) * cell, cell, cap: size.cap, family: "Name", weight: 700 }));
 }
 
 const KNOWN = ["cmap", "head", "hhea", "hmtx", "maxp", "name", "OS/2", "post", "cvt ", "fpgm", "glyf", "loca"];

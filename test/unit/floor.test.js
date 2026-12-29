@@ -436,7 +436,7 @@ describe("the light of the season", () => {
 
 describe("the still picture", () => {
   // Chrome counts the largest picture or text for the speed of the page. On a phone of 412 px the
-  // floor shows 206 cells, and the name has 31,616 px: no picture of the floor may be near that.
+  // floor shows 206 cells, and the name has 32,448 px: no picture of the floor may be near that.
   it("each picture of the phone floor is smaller than the name", () => {
     const css = readFileSync("public/floor/tall.css", "utf8");
     const sizes = [...css.matchAll(/image\/png;base64,([^)]+)\)/g)].map(([, b]) => {

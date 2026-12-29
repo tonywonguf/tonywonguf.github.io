@@ -10,6 +10,9 @@ const chunk = (type, data) => {
   return out;
 };
 
+/** All orders of a short list. */
+const orders = (list) => (list.length < 2 ? [list] : list.flatMap((v, i) => orders(list.toSpliced(i, 1)).map((rest) => [v, ...rest])));
+
 /** Zlib finds the smallest file with other settings for each picture, so this tries them all. */
 const smallest = (plain) =>
   [6, 7, 8, 9].flatMap((level) => [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((memLevel) => [0, 1, 2, 3].map((strategy) => deflateSync(plain, { level, memLevel, strategy })))).reduce((a, b) => (b.length < a.length ? b : a));
@@ -24,12 +27,17 @@ export function maskPng(cols, rows, cells) {
   if (cells.length !== cols * rows) throw new Error("the size does not match the pixels");
   const bits = kinds.length > 2 ? 2 : 1;
   const wide = Math.ceil((cols * bits) / 8);
-  const plain = Buffer.alloc((wide + 1) * rows); // one byte for the filter, then the pixels
-  cells.forEach((a, i) => {
-    const x = i % cols;
-    const at = ((i - x) / cols) * (wide + 1) + 1 + ((x * bits) >> 3);
-    plain[at] |= kinds.indexOf(a) << (8 - bits - ((x * bits) & 7));
-  });
+  const pack = (order) => {
+    const plain = Buffer.alloc((wide + 1) * rows); // one byte for the filter, then the pixels
+    cells.forEach((a, i) => {
+      const x = i % cols;
+      const at = ((i - x) / cols) * (wide + 1) + 1 + ((x * bits) >> 3);
+      plain[at] |= order.indexOf(a) << (8 - bits - ((x * bits) & 7));
+    });
+    return { order, plain, size: deflateSync(plain, { level: 9 }).length };
+  };
+  // The number that a strength has in the file changes the size by about 1 percent, so this tries each order.
+  const { order, plain } = orders(kinds).map(pack).reduce((a, b) => (b.size < a.size ? b : a));
   const head = Buffer.alloc(13);
   head.writeUInt32BE(cols, 0);
   head.writeUInt32BE(rows, 4);
@@ -38,7 +46,7 @@ export function maskPng(cols, rows, cells) {
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", head),
     chunk("PLTE", Buffer.alloc(kinds.length * 3)),
-    chunk("tRNS", Buffer.from(kinds)),
+    chunk("tRNS", Buffer.from(order)),
     chunk("IDAT", smallest(plain)),
     chunk("IEND", Buffer.alloc(0)),
   ]);

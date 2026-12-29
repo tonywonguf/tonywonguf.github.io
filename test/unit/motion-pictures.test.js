@@ -143,7 +143,7 @@ describe.each(KINDS)("the last place (%s)", (kind) => {
 /** The quiet words are 40 percent of the way from --muted to --content (motion.css). */
 describe("the words on the dark layers", () => {
   const palettes = JSON.parse(readFileSync("src/content/palettes.json", "utf8"));
-  const css = readFileSync("src/styles/motion.css", "utf8");
+  const css = readFileSync("src/styles/site.css", "utf8");
   const part = Number(css.match(/--soft: color-mix\(in oklab, var\(--content\) (\d+)%, var\(--muted\)\)/)[1]) / 100;
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const line = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
