@@ -429,6 +429,8 @@ main + .foot {
   cursor: zoom-out;
 }
 .stage .dive-gl {
+  /* motion.js sets the size at each opening. With reduced motion, each thing has a transition of 1 ms. */
+  transition-property: none;
   position: absolute;
   max-width: none;
   transform-origin: 0 0;
