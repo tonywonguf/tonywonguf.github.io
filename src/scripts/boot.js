@@ -8,6 +8,9 @@ const root = document.documentElement;
 root.classList.add("js");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+// One screen pixel, for art that must be sharp. The head script set it; a zoom changes it.
+addEventListener("resize", () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`));
+
 // Light and dark. The head script set the start mode.
 const modeBtn = document.querySelector(".mode");
 const label = () => {
@@ -72,22 +75,15 @@ if (pick) {
   });
 }
 
-// One screen pixel, for art that must be sharp. A zoom changes it.
-const screenPixel = () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`);
-screenPixel();
-addEventListener("resize", screenPixel);
-
 // The first screen. Its height comes from the height of the window. It stays the same when
 // the address bar of a phone goes away, so the page below does not jump.
-const keepRows = () => {
-  root.style.removeProperty("--rows");
-  root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
-};
+const keepRows = () => root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
 keepRows();
 let wide = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === wide) return;
   wide = innerWidth;
+  root.style.removeProperty("--rows");
   keepRows();
 });
 const floor = document.querySelector(".floor");

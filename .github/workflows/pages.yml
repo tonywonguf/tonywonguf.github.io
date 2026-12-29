@@ -48,6 +48,10 @@ jobs:
     name: e2e ${{ matrix.shard }}/5
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # As in gate.yml: the image has the browser, and each part gets a share by its time.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-resolute
+      options: --ipc=host --user 1001
     strategy:
       matrix:
         shard: [1, 2, 3, 4, 5]
@@ -62,9 +66,9 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: echo 'Acquire::Retries "3"; Acquire::http::Timeout "15";' | sudo tee /etc/apt/apt.conf.d/99-stall
-      - run: npx playwright install --with-deps chromium
       - run: npm run e2e -- --shard=${{ matrix.shard }}/5
+        env:
+          PWTEST_SHARD_WEIGHTS: "115:94:54:34:48"
 
   deploy:
     needs: [build, e2e]

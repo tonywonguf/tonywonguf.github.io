@@ -85,11 +85,14 @@ const HEART = [1.08, 1.08];
 const gapTo = (box, x, y) =>
   Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
 
-/** Every tile near the first screen, in cells: outline, middle, heart and neighbours. */
-export function allTiles(layout) {
+/** The part of the tiling near the first screen. */
+export const cutOut = ({ part: [px, py, half, deep] }) => patch(4, [px - deep, py - half, px + 4, py + half]);
+
+/** Every tile near the first screen, in cells: outline, middle, heart and neighbours. The page
+    cuts the part out in a task before this one, because the two together block a slow phone. */
+export function allTiles(layout, raw = cutOut(layout)) {
   const { unit } = layout;
-  const [px, py, half, deep] = layout.part;
-  const raw = patch(4, [px - deep, py - half, px + 4, py + half]);
+  const [px, py] = layout.part;
   const { adj } = buildGraph(raw);
   const shape = outline();
   // The tiling lies on its side here: only that way it covers the widest floor with no hole.

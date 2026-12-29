@@ -10,3 +10,4 @@
 - 2026-12-27 lib and pages: the About section with 600 papers (`papers.js`, `otter.js`, `frog.js`, `about/[still].png.ts`)
 - 2026-12-27 lib and pages: the place behind the page and its motion (`src/lib/motion/`, `deep/[still].png.ts`), the lake at the end, the trail on the floor
 - 2026-12-29 lib, scripts and pages: the pixel letters (`letters.js`, `pixel-font.mjs`), the top bar as a branch with signs (`bar.js`), `gator.js` in the place of `otter.js`, the flag in the cloth (`flag.js`)
+- 2026-12-29 config and scripts: the browser jobs run in the image of Playwright and get shares by time

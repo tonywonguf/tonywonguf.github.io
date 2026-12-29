@@ -51,7 +51,12 @@ async function measure(floor, before) {
   const width = floor.clientWidth;
   const cols = 2 * Math.ceil(width / c / 2) + 2; // one more column at each side, for the lines
   const left = -cols / 2;
-  const tiles = before?.name === name ? before.tiles : F.allTiles(layout);
+  let tiles = before?.name === name ? before.tiles : null;
+  if (!tiles) {
+    const raw = F.cutOut(layout);
+    await frameDone();
+    tiles = F.allTiles(layout, raw);
+  }
   await frameDone();
   const down = F.lay(layout, tiles, rows);
   await frameDone();

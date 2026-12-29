@@ -633,7 +633,7 @@ h1[data-name]::before {
   fill: var(--surface);
 }
 /* The fruit is as large as a link icon (1.15em), in whole screen pixels for each art pixel
-   (--dp, from boot.js). */
+   (--dp, from the head script). */
 .feed-fruit {
   width: 1.15em;
   height: 1.15em;
