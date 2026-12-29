@@ -26,6 +26,8 @@ async function openWindow(page, [id, button]) {
   await page.locator(button).scrollIntoViewIfNeeded();
   await page.locator(button).click();
   await expect(page.locator(`#${id} .x`)).toBeInViewport({ ratio: 1, ...SLOW });
+  // The window grows a little while it opens.
+  await expect.poll(() => page.locator(`#${id}`).evaluate((d) => [getComputedStyle(d).transform, getComputedStyle(d).opacity].join()), SLOW).toBe("none,1");
 }
 const closeWindow = async (page, [id]) => {
   await page.locator(`#${id} .x`).click();

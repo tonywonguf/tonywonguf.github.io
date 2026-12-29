@@ -1207,7 +1207,7 @@ html:is(.dive-open, :has(.sheet[open])) {
    here the text grows only as far as its place: more than that would cut words and controls. */
 @media (max-width: 75.99rem) {
   html {
-    font-size: min(100%, clamp(16px, 5vw, 22px));
+    font-size: min(100%, clamp(16px, 5vw, 19px));
   }
 }
 
