@@ -166,6 +166,8 @@ let awake = null; // ends the entrance at once
 
 /** The entrance: the first light of a visit goes over the live floor, from the name outward. */
 export async function first(el) {
+  // The floor drew its first picture in this task. Each step here gets its own one, so none is long.
+  await frame();
   // Late: the page brought its floor to the full light already. Scrolled: nobody would see it.
   if (!root.classList.contains("dusk")) return;
   if (scrollY > 0) return root.classList.remove("dusk");
@@ -175,11 +177,14 @@ export async function first(el) {
   const [x0, y0, x1, y1] = V.layout.boxes[0];
   const plan = D.plan(tiles, [(x0 + x1) / 2, (y0 + y1) / 2], "first", [left, 0, left + cols, rows]);
   const front = new D.Front(plan);
+  await frame();
   const fresh = colors(lut);
   const old = { ...fresh, floor: fresh.floor.map((v) => D.over(fresh.ground, v, DIM)) };
   const { canvas, paint } = easel({ cols, rows, left, tiles, ids, quiet: [], joint: joints(ids, cols), first: 0, floor: { V, codes }, page: false }, 0);
   canvas.className = "dawn";
   canvas.style.cssText = el.querySelector("canvas").style.cssText;
+  await frame();
+  if (!root.classList.contains("dusk")) return;
   paint(front, old, fresh);
   el.append(canvas);
   // The dim floor of the page becomes the dim floor of the canvas in the same frame.

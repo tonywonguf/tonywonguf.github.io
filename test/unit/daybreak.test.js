@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as D from "../../src/lib/daybreak.js";
 import * as F from "../../src/lib/floor.js";
+import * as S from "../../src/lib/spectre.js";
 import { contrast } from "../../src/lib/color.js";
 
 const palettes = JSON.parse(readFileSync("src/content/palettes.json", "utf8"));
@@ -41,6 +42,17 @@ describe("the tiles of the window", () => {
       expect(y).toBeLessThan(BOX[3] + 60);
     }
     expect(new Set(tiles.map(({ mid }) => String(round(mid)))).size).toBe(tiles.length);
+  });
+});
+
+describe("the tiling below it", () => {
+  it("has the place, the turn and the mirror of each tile of a patch", () => {
+    // The sum of all numbers of a patch: a wrong walk, a wrong product or a wrong place changes it.
+    const list = S.tiles(3);
+    expect([list.length, sha(list.map(({ M, g1, g2 }) => [round(M), g1, g2]))]).toMatchSnapshot();
+    for (const { M } of list) expect(Math.abs(S.det(M))).toBeCloseTo(1, 9);
+    expect(S.det([2, 3, 0, 5, 7, 0])).toBe(-1);
+    expect(round(S.CENTER)).toMatchSnapshot();
   });
 });
 
