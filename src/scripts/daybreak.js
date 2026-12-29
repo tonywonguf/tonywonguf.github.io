@@ -359,6 +359,8 @@ async function daybreak(to, set) {
   let pace = 1;
   const scrolled = scrollY;
   const onButton = (e) => {
+    // A click of the keyboard or of a script has no place, but it has the button.
+    if (btn.contains(e.target)) return true;
     const { left, right, top, bottom } = btn.getBoundingClientRect();
     return e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
   };

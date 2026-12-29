@@ -71,8 +71,8 @@ for (const [name, size] of SIZES)
       for (let c = document.querySelector("canvas.daybreak"); c?.isConnected; ) out.push(Number(c.dataset.time)), await new Promise((r) => requestAnimationFrame(r));
       return out;
     });
-    // The clock goes down from where it was, 50 ms or less in a frame. The look can miss some; a jump is 350 ms.
-    for (let i = 1; i < times.length; i++) expect(times[i - 1] - times[i]).toBeLessThan(250);
+    // The clock goes down from where it was, 50 ms or less in a frame, and not 6 times as fast.
+    for (let i = 1; i < times.length; i++) expect(times[i - 1] - times[i]).toBeLessThanOrEqual(51);
     expect(times.at(-1)).toBe(0);
     await over(page);
     expect(await mode(page)).toBe("dark");
