@@ -23,7 +23,7 @@ export const wordsOnFloor = (page) =>
     const box = canvas.getBoundingClientRect();
     const cell = box.width / canvas.width;
     const px = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    const found = [...document.querySelectorAll(".hero .btn, .hero .feed-btn, .hero .actions .icon")].map((el) => {
+    const found = [...document.querySelectorAll(".hero .btn, .hero .feed-btn > svg, .hero .actions .icon")].map((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect();
       return { text: el.textContent.trim() || "icon", left, right, top, bottom };
     });

@@ -7,6 +7,7 @@
 // free and it touches the new tail. A move onto food that would break the invariant if the
 // snake grew is taken without growth. So the snake never gets stuck and never dies.
 // Removing tail segments (the shrink phase) also keeps the invariant.
+// The shrink is gradual: one tile each shrinkEvery moves, down to shrinkTo.
 
 /** Small seeded random generator (mulberry32). Returns numbers in [0, 1). */
 export function rng(seed) {
@@ -24,7 +25,9 @@ export class Snake {
   /**
    * @param {number[][]} adj neighbour lists (local indices)
    * @param {object} o options: seed, startLen (>= 3), maxLen, growAt (foods at max
-   *   length before the shrink phase), weight(i, head) (food spawn weight, default 1),
+   *   length before the shrink phase), shrinkEvery (moves for each tile that the shrink phase
+   *   takes off; default 34), shrinkTo (the length at which it stops; default half of maxLen,
+   *   never less than startLen), weight(i, head) (food spawn weight, default 1),
    *   far (the share of the reachable tiles, farthest from the head, that can get food;
    *   default 0.3; 1 means any reachable tile), body and food (a fixed start; the body must
    *   be a path, head first, from which the head reaches the tail)
@@ -37,6 +40,9 @@ export class Snake {
     this.startLen = Math.max(3, o.startLen ?? 4);
     this.maxLen = Math.max(this.startLen, Math.min(o.maxLen ?? 40, this.n - 2));
     this.growAt = o.growAt ?? 6;
+    this.shrinkEvery = Math.max(1, o.shrinkEvery ?? 34);
+    this.shrinkTo = Math.min(this.maxLen, Math.max(this.startLen, o.shrinkTo ?? Math.ceil(this.maxLen / 2)));
+    this.sinceDrop = 0; // moves since the shrink phase took a tile off
     this.weight = o.weight ?? (() => 1);
     this.far = Math.min(1, Math.max(0, o.far ?? 0.3));
     this.occ = new Uint8Array(this.n);
@@ -265,24 +271,26 @@ export class Snake {
     }
     this.body.unshift(best.to);
     this.occ[best.to] = 1;
-    if (this.shrinking && this.body.length > this.startLen) {
-      // Drop one more tail tile per move until the start length.
-      const extra = this.body.pop();
-      this.occ[extra] = 0;
-      if (dropped < 0) dropped = extra;
-      if (this.body.length <= this.startLen) this.shrinking = false;
-    } else if (this.shrinking) {
-      this.shrinking = false;
+    if (this.shrinking) {
+      // One tile at a time, and not in a move with a meal: that drop waits for the next move.
+      this.sinceDrop++;
+      if (this.sinceDrop >= this.shrinkEvery && !ate && this.body.length > this.shrinkTo) {
+        const extra = this.body.pop();
+        this.occ[extra] = 0;
+        this.sinceDrop = 0;
+      }
+      if (this.body.length <= this.shrinkTo) this.shrinking = false;
     }
     this.steps++;
     this.sinceEat++;
     if (ate) {
       this.eaten++;
-      if (this.body.length >= this.maxLen) {
+      if (!this.shrinking && this.body.length >= this.maxLen) {
         this.fullFoods++;
         if (this.fullFoods >= this.growAt) {
           this.shrinking = true;
           this.fullFoods = 0;
+          this.sinceDrop = 0;
         }
       }
       if (aside >= 0) this.wanted.splice(aside, 1);

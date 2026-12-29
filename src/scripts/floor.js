@@ -80,7 +80,7 @@ async function measure(floor, before) {
   return { name, layout, tiles, down, ids, cols, rows, left, c, width, half, ground, at, cells };
 }
 
-export async function start(floor, { reduced, note, button, place }) {
+export async function start(floor, { reduced, button, place }) {
   let V = await measure(floor);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -119,6 +119,10 @@ export async function start(floor, { reduced, note, button, place }) {
   let waves = [];
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
+  let eats = 0; // the meals of this visit
+  let fed = 0; // the foods that the visitor put down
+  // What the floor holds, for a test: the meals, the foods from the visitor and the length.
+  const tell = () => Object.assign(floor.dataset, { meals: eats, fed, length: snake.body.length });
   let turn = [1, 0];
   let tops = []; // the cells under the eyes, the tongue, the sparkle and the weather
   let air = []; // the weather
@@ -155,6 +159,7 @@ export async function start(floor, { reduced, note, button, place }) {
     for (let k = 0; k < now.length; k++) if (now[k] >= 0 || look.order[k] >= 0) for (const v of [k, ...V.tiles[k].adj]) dirty.add(v);
     look.order = now;
     look.length = n;
+    tell();
     const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
     const food = new Set(snake.wanted.map(tileOf));
     if (snake.food >= 0) food.add(tileOf(snake.food));
@@ -209,10 +214,10 @@ export async function start(floor, { reduced, note, button, place }) {
     gone = m.dropped;
     meals = meals.map((x) => x + 1);
     if (m.ate) {
+      eats++;
       meals.unshift(0);
       const [x, y] = heart(m.to);
       eaten = { at: now + stepMs / 2, x, y, tile: tileOf(m.to) };
-      if (used) say();
       if (!snake.given) waitUntil = now + stepMs + (wasGiven ? 500 : 250);
     }
     meals = meals.filter((x) => x < snake.body.length);
@@ -376,25 +381,19 @@ export async function start(floor, { reduced, note, button, place }) {
     wake();
   }
 
-  let used = false;
-  const say = () => (note.textContent = `${snake.body.length} tiles long`);
-
   function feed(l) {
     const now = performance.now();
-    if (!used) {
-      used = true;
-      say();
-    }
     const put = snake.feed(l);
+    if (put) fed++;
     if (reduced()) {
       // No motion: the meal is the result.
-      for (let n = 0; put && n < 900 && (snake.given || snake.wanted.length); n++) snake.step();
+      for (let n = 0; put && n < 900 && (snake.given || snake.wanted.length); n++) if (snake.step().ate) eats++;
       setLook();
       setRoute(false, now);
-      say();
       draw(now);
       return;
     }
+    tell();
     wave(tileOf(l), now - RING_MS);
     waitUntil = 0;
     if (put) {
@@ -447,8 +446,18 @@ export async function start(floor, { reduced, note, button, place }) {
     if (look.hot >= 0) dirty.add(look.hot);
     look.hot = -1;
   });
+  // The fruit hops up out of the key, and a new one comes in.
+  const [kept, fly] = button.parentElement.querySelectorAll("svg");
+  function hop() {
+    if (reduced()) return;
+    const low = { opacity: 0, transform: "translateY(25%)" };
+    fly.animate([{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-110%)" }], { duration: 240, easing: "ease-out" });
+    kept.animate([low, { ...low, offset: 0.4 }, { opacity: 1, transform: "translateY(0)" }], { duration: 360, easing: "ease-out" });
+  }
+
   // The button: food on a tile in view that the snake reaches soon, but not at once.
   button.addEventListener("click", () => {
+    hop();
     const top = -floor.getBoundingClientRect().top / V.c;
     const away = snake.distances();
     const want = SNACK_MS / RUN_MS[V.name];

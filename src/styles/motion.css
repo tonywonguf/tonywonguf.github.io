@@ -509,7 +509,7 @@ main + .foot {
 }
 /* A press sends a short shine over the button, in the light of the season: the band waits at
    the left while the button is down, and it goes to the right in steps when it is up again. */
-:is(.key, .feed-btn)::after {
+.key::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -519,11 +519,11 @@ main + .foot {
   transition: translate 420ms steps(16);
   pointer-events: none;
 }
-:is(.key:is(:active, .down), .feed-btn:active)::after {
+.key:is(:active, .down)::after {
   translate: -1.5rem 0;
   transition: none;
 }
-:is(.key, .feed-btn) {
+.key {
   position: relative;
   overflow: clip;
 }
@@ -552,8 +552,8 @@ main + .foot {
     background-size: 100% calc(100% - 2 * var(--p));
     background-color: var(--pw-light);
   }
-  .feed-btn:hover .feed-fruit {
-    animation: hop 360ms steps(4) 2;
+  .feed-btn:hover .feed-fruit:not(.feed-fly) {
+    translate: 0 -3px;
   }
 }
 :is(.act, .wild-gh):focus-visible {
@@ -561,11 +561,6 @@ main + .foot {
 }
 .end-keys .key.slow:focus-visible {
   outline-color: var(--content);
-}
-@keyframes hop {
-  50% {
-    transform: translateY(-6px);
-  }
 }
 
 @media (max-width: 640px) and (orientation: portrait) {
@@ -584,7 +579,7 @@ main + .foot {
 }
 /* No motion, no shine. */
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  :is(.key, .feed-btn)::after {
+  .key::after {
     display: none;
   }
 }

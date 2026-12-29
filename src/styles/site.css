@@ -513,15 +513,17 @@ main,
 }
 .hero-text {
   display: grid;
-  grid-template-rows: 74fr 54fr 47fr 23fr;
+  grid-template-rows: 74fr 54fr 47fr;
+  /* The row of links can be a little wider than this block. It must not move the other rows. */
+  grid-template-columns: 100%;
   row-gap: calc(4 * var(--c));
   justify-items: center;
   align-items: center;
   width: calc(124 * var(--c));
-  height: calc(210 * var(--c));
+  height: calc(183 * var(--c));
   margin-inline: auto;
   position: relative;
-  top: calc(54 * var(--c));
+  top: calc(74 * var(--c));
   text-align: center;
 }
 .hero-text > * {
@@ -588,10 +590,10 @@ h1[data-name]::before {
 /* A grid, so a link never goes to a new row while the web font loads. */
 .hero .actions {
   display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: space-between;
-  width: 100%;
-  gap: calc(2 * var(--c)) calc(4 * var(--c));
+  grid-template-columns: repeat(4, auto);
+  justify-content: center;
+  width: max-content;
+  gap: calc(2 * var(--c)) calc(5 * var(--c));
   font-size: calc(7.5 * var(--c));
 }
 .hero .btn {
@@ -601,39 +603,49 @@ h1[data-name]::before {
 }
 .hero .act {
   min-height: calc(22 * var(--c));
+  gap: calc(2 * var(--c));
 }
 .feed {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: calc(4 * var(--c));
-  font-size: calc(7 * var(--c));
-  color: var(--muted);
-  white-space: nowrap;
+  /* The press area is larger than the fruit, and only the fruit takes room in the row. It stays
+     2 px or more from the last link. */
+  margin-left: calc(-4 * var(--c));
+  margin-right: calc((1.15em - 44px) / 2);
 }
-/* A quiet button in the colours of the floor. Resume stays the strong one. */
+/* The fruit only, with no box. It is quiet as the icons of the links are, and it has the colours
+   of the season while a visitor is at it. The press area is larger than the fruit. */
 .feed-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  min-height: calc(23 * var(--c));
-  padding: 0 calc(8 * var(--c));
-  border: 2px solid color-mix(in srgb, var(--accent) 43%, var(--surface));
-  border-right-color: var(--ray);
-  border-bottom-color: var(--ray);
-  border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--content);
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
-.feed-btn:hover {
-  border-top-color: var(--accent);
-  border-left-color: var(--accent);
+.feed-btn:not(:hover, :focus-visible, :active) :is(.px-f, .px-l) {
+  fill: var(--muted);
 }
+.feed-btn:not(:hover, :focus-visible, :active) :is(.px-k, .px-s) {
+  fill: var(--surface);
+}
+/* The fruit is as large as a link icon (1.15em), in whole screen pixels for each art pixel
+   (--dp, from boot.js). */
 .feed-fruit {
-  width: calc(9 * var(--c));
-  height: calc(9 * var(--c));
+  width: 1.15em;
+  height: 1.15em;
+  width: calc(9 * round(1.15em / 9, var(--dp, 1px)));
+  height: calc(9 * round(1.15em / 9, var(--dp, 1px)));
+}
+.feed-fly {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  pointer-events: none;
 }
 .act:active,
 .feed-btn:active {
@@ -645,10 +657,11 @@ h1[data-name]::before {
     --bar: calc(4rem + var(--safe-t));
   }
   .hero-text {
-    grid-template-rows: 50fr 31fr 16fr 16fr;
+    grid-template-rows: 50fr 31fr 16fr;
+    grid-template-columns: auto;
     width: max-content;
-    height: calc(125 * var(--c));
-    top: calc(48 * var(--c));
+    height: calc(105 * var(--c));
+    top: calc(58 * var(--c));
   }
   h1 {
     max-width: none;
@@ -682,19 +695,14 @@ h1[data-name]::before {
     gap: var(--space-3);
     font-size: calc(6 * var(--c));
   }
+  .feed {
+    margin-inline: calc((1.15em - 44px) / 2);
+  }
   .hero .btn {
     min-height: calc(16 * var(--c));
   }
   .hero .act {
     min-height: calc(16 * var(--c));
-  }
-  .feed {
-    gap: calc(6 * var(--c));
-    font-size: calc(5.4 * var(--c));
-  }
-  .feed-btn {
-    min-height: calc(16 * var(--c));
-    padding-inline: calc(6 * var(--c));
   }
 }
 .btn {

@@ -137,7 +137,7 @@ test("reduced motion: the light stands still until a visitor feeds the snake", a
 
 test.describe("a press", () => {
   const band = (el) => { const s = getComputedStyle(el, "::after"); return { shown: s.display !== "none" && s.content !== "none", x: s.translate }; };
-  for (const [name, sel] of [["the main button", ".feed-btn"], ["a key", ".wild-kumodesu .key"]])
+  for (const [name, sel] of [["a key", ".wild-kumodesu .key"]])
     test(`${name}: the shine waits while it is down, and goes over it when it is up`, async ({ browser }) => {
       const { ctx, page, go } = await open(browser, { ...DESKTOP, colorScheme: "dark" }, "/?season=winter");
       await go();
@@ -161,7 +161,7 @@ test.describe("a press", () => {
   test("reduced motion: no shine goes over the button", async ({ browser }) => {
     const { ctx, page, go } = await open(browser, { ...PHONE, reducedMotion: "reduce" }, "/");
     await go();
-    for (const sel of [".feed-btn", ".wild-kumodesu .key"]) expect((await page.locator(sel).first().evaluate(band)).shown).toBe(false);
+    for (const sel of [".wild-kumodesu .key"]) expect((await page.locator(sel).first().evaluate(band)).shown).toBe(false);
     await ctx.close();
   });
 });
