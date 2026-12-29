@@ -1,7 +1,7 @@
 // The shoal and the kingfisher: which fish it gets, and what a visitor sees before it dives.
 import { describe, it, expect } from "vitest";
 import { CATCH, FISH, RIVER, poolFloor } from "../../src/lib/river/layout.js";
-import { bill, createPool, diving, drift, inPool, jump, lively, perched, plain, point, stepPool, strike, swim, waved } from "../../src/lib/river/pool.js";
+import { bill, calls, createPool, diving, drift, inPool, jump, lively, perched, plain, point, stepPool, strike, swim, waved } from "../../src/lib/river/pool.js";
 
 const DT = 1 / 60;
 const at = (L) => inPool(L, L.pool.x1 * 0.4, L.pool.top + 55);
@@ -117,5 +117,35 @@ describe.each(["wide", "narrow"])("the pool (%s)", (kind) => {
     steps(p, 0.4);
     expect(mean()).toBeGreaterThan(before + 8);
     swim(p, 0);
+  });
+});
+
+describe("the sign that the water can be tapped", () => {
+  it.each(Object.keys(RIVER))("%s: two rings go out from the ring in the water, again and again, half a turn apart", (kind) => {
+    const p = createPool(RIVER[kind]);
+    expect(calls(p)).toEqual([]); // no ring in the water yet
+    p.aim = [60, 90];
+    const all = [];
+    for (let i = 0; i < 120; i++) { stepPool(p, 1 / 30); all.push(calls(p)); }
+    for (const [a, b] of all) {
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(b).toBeLessThan(1);
+      expect(Math.abs(a - b)).toBeCloseTo(0.5);
+    }
+    const back = all.filter(([a], i) => i && a < all[i - 1][0]).length;
+    expect(back).toBe(2); // one ring in two seconds
+  });
+  it("is not there while the bird works or lets its fish go, and not after the first touch", () => {
+    const p = createPool(RIVER.wide);
+    p.aim = [60, 90];
+    p.bird.mode = "down";
+    expect(calls(p)).toEqual([]);
+    p.bird.mode = "sit";
+    p.load = [1];
+    expect(calls(p)).toEqual([]);
+    p.load = [];
+    expect(calls(p)).toHaveLength(2);
+    p.call = false;
+    expect(calls(p)).toEqual([]);
   });
 });

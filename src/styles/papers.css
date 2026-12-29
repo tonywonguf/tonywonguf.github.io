@@ -61,11 +61,6 @@ html:not(.js) .papers-do {
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  /* The flag and the books keep their size when the visitor sets larger text, so their words do too. */
-  font-size: calc(7 * var(--c));
-  font-weight: 700;
-  line-height: 1.15;
   text-align: center;
   touch-action: manipulation;
 }
@@ -84,18 +79,21 @@ button.thing:is(:hover, .on) span {
 button.thing:active span {
   translate: 0 1px;
 }
-.flag {
-  padding-right: calc(4 * var(--c));
-  color: color-mix(in oklab, var(--pw-ink) 50%, black);
+/* The words of the flag are cells of the picture. This text is for a screen reader. */
+.flag span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
 }
 .sign {
-  padding: 0 1rem calc(2 * var(--c));
+  padding: 0 0 var(--c);
   color: var(--content);
 }
 .books {
   align-content: start;
   justify-content: stretch;
-  grid-auto-rows: calc(10 * var(--c));
+  grid-auto-rows: calc(11 * var(--c));
   align-items: center;
   color: var(--pw-ink);
   line-height: 1;
@@ -106,14 +104,11 @@ button.thing:active span {
   justify-content: center;
   padding-top: calc(4 * var(--c));
   color: var(--pw-light);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 .count b {
-  font-size: 1.75rem;
-  line-height: 1.25;
-  letter-spacing: -0.03em;
+  font-size: calc(20 * var(--c));
+  line-height: 1;
 }
 
 .papers-do {
@@ -196,15 +191,12 @@ button.thing:active span {
 /* Paper with stepped corners and a tail that points at the frog. */
 .yap {
   position: absolute;
-  left: calc(var(--fx) + 27 * var(--c));
-  bottom: calc(100% - var(--fy) + 18 * var(--c));
+  left: calc(var(--fx) + 22 * var(--c));
+  bottom: calc(100% - var(--fy) + 12 * var(--c));
   width: max-content;
   padding: var(--space-1) 0.75rem;
   background: var(--pw-paper);
   color: var(--pw-ink);
-  font-size: var(--step-0);
-  font-weight: 700;
-  line-height: 1.3;
   box-shadow:
     0 calc(-2 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-paper),
     0 calc(2 * var(--c)) 0 calc(-1 * var(--c)) var(--pw-paper),
@@ -259,13 +251,6 @@ button.thing:active span {
   .papers-field {
     --c: 1.5px;
   }
-  .thing {
-    font-size: 0.75rem;
-    letter-spacing: -0.02em;
-  }
-  .count b {
-    font-size: 1.25rem;
-  }
   button.thing::after {
     content: "";
     position: absolute;
@@ -275,12 +260,6 @@ button.thing:active span {
 @media (min-width: 37.5rem) {
   .papers {
     --c: 3px;
-  }
-  .thing {
-    font-size: calc(20 / 3 * var(--c));
-  }
-  .count b {
-    font-size: 2.75rem;
   }
 }
 @media (max-width: 75.99rem) {
@@ -298,7 +277,7 @@ button.thing:active span {
   }
 }
 @media (min-width: 76rem) {
-  /* One picture: the words and the keys at the left on the ground line, the otter in the middle,
+  /* One picture: the words and the keys at the left on the ground line, the gator in the middle,
      the pond at the right. The section fits in a window of 1280 by 800. */
   .js .papers h2 {
     position: absolute;
@@ -310,13 +289,6 @@ button.thing:active span {
   .thing {
     --tw: var(--bw);
     --th: var(--bh);
-    font-size: var(--step-0);
-  }
-  .count {
-    font-size: var(--step-1);
-  }
-  .count b {
-    font-size: 3rem;
   }
   :is(.papers-do, .papers .koi)::before {
     content: none;
@@ -331,9 +303,11 @@ button.thing:active span {
     bottom: calc(62 * var(--c));
     width: 20rem;
   }
+  /* Two keys stand side by side here, so their words go on two lines. */
   .papers-do .key {
-    min-height: 3.25rem;
-    padding-inline: 0.8rem;
+    min-height: calc(25 * var(--c));
+    padding-inline: calc(3 * var(--c));
+    white-space: normal;
   }
   .papers .koi {
     right: var(--gutter);
@@ -347,13 +321,14 @@ button.thing:active span {
   }
   .yap {
     left: auto;
-    right: calc(100% - var(--fx) + 27 * var(--c));
-    bottom: calc(100% - var(--fy) + 5 * var(--c));
+    right: calc(100% - var(--fx) + 22 * var(--c));
+    bottom: calc(100% - var(--fy) - 6 * var(--c));
   }
   .yap::before,
   .yap::after {
     right: auto;
     left: 100%;
+    translate: 0 calc(-6 * var(--c));
     scale: -1 1;
   }
 }

@@ -24,7 +24,8 @@ See [lib](lib.md) and [pages](pages.md) for the code under test.
 
 - The end-to-end tests need `npm run build` first, because they use the preview server.
 - `.github/workflows/gate.yml` runs all checks on each pull request: unit tests, browser tests in Chromium and WebKit, the speed gate and the mutation run. Its job `look` saves pictures and a video of the page on a WebKit iPhone (artifact `look`). It tests nothing.
-- The browser tests use one worker, because some of them measure time. `fullyParallel` is on only so that `--shard` can divide the one test file.
+- The browser tests use one worker, because some of them measure time. `fullyParallel` is on only so that `--shard` can divide a test file. The workflows give each part a share of the tests (`PWTEST_SHARD_WEIGHTS`), so that the parts take the same time. If one part gets much slower than the others, measure the tests again and change the shares.
+- The browser jobs run in the image of Playwright (`mcr.microsoft.com/playwright`). It has the browsers and their system libraries, so no job waits for a package mirror. When Playwright gets a new version, change the version of the image too; `test/unit/ci.test.js` checks it.
 - Merging to `main` deploys the site (workflow `pages.yml`). The browser tests run there again in five parallel parts, and a failure stops the deploy.
 
 Back to the [index](index.md).

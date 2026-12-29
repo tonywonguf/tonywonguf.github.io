@@ -14,6 +14,7 @@ export function GET({ props }: any) {
   if (props.kind === "frog") paintFrog(REST, g);
   else {
     const s = createPapers(props.kind.slice(7));
+    s.light = props.mode === "light";
     g = grid(s.L.w, s.L.h);
     paintPapers(s, g);
   }

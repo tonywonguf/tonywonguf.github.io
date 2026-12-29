@@ -10,7 +10,7 @@ export function createPool(L, n = FISH) {
     const lobe = i % 9 < 5 ? 0 : i % 9 < 8 ? 1 : 2;
     return { lobe, a: r() * TAU, d: Math.sqrt(0.05 + 0.95 * r()), w: 0.75 + r() * 0.5, p: r() * TAU, tone: r(), x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, dir: 1, held: false, drop: false };
   });
-  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch }, aim: null, hits: [], reach: 0, grow: 1, load: [], lines: 0, halo: 0, wave: null };
+  const p = { L, f, t: 3, s: 3, drops: [], rings: [], bird: { x: L.perch[0], y: L.perch[1], mode: "sit", u: 0, from: L.perch, to: L.perch }, aim: null, hits: [], reach: 0, grow: 1, load: [], lines: 0, halo: 0, wave: null, call: true };
   swim(p, 0);
   return p;
 }
@@ -55,6 +55,9 @@ export function point(p, x, y, hits) {
 export const inPool = ({ pool }, x, y) => [Math.max(pool.x0 + 14, Math.min(pool.x1 - 22, x)), Math.max(pool.top + 12, Math.min(pool.floor - 18, y))];
 /** Where the ring is when nobody points at the water. */
 export const drift = ({ L, t }) => inPool(L, L.pool.x1 * (0.45 + 0.26 * Math.sin(t * 0.37)), L.pool.top + 56 + 22 * Math.sin(t * 0.53));
+/** The sign that the water can be tapped: two rings that go out from the ring, each from 0 to 1. They
+    show until somebody taps (call = false), and not while the bird works. */
+export const calls = (p) => (p.call && p.aim && p.bird.mode === "sit" && !p.load.length ? [0, 0.5].map((late) => (p.t * 0.5 + late) % 1) : []);
 export const diving = (p) => ["look", "down", "grab"].includes(p.bird.mode);
 /** The bird is on its branch: it can also look at the water from there. */
 export const perched = ({ bird: b, L }) => b.mode === "sit" || (b.mode === "look" && b.x === L.perch[0] && b.y === L.perch[1]);

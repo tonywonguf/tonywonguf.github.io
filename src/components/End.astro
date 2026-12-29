@@ -1,7 +1,7 @@
 ---
 // Contact is the last place of the page: the animals wait at a still lake with a mailbox. The
 // words are page text; src/scripts/motion.js moves the picture.
-import Icon from "./Icon.astro";
+import PixelIcon from "./PixelIcon.astro";
 import Deep from "./Deep.astro";
 import site from "../content/site.json";
 import { INTO } from "../lib/motion/deep.js";
@@ -17,11 +17,11 @@ const pour = (k: "wide" | "narrow") => ({ y: `calc(${INTO[k] - 15} * var(--c))`,
   <Deep show={[["cave", "far"], ["end", "set"], ...(earth ? [["teeth", "close"] as ["teeth", "close"]] : [])]} falls={!earth ? [] : [{ wide: { x: END.wide.fall[0], ...pour("wide"), w: 18 }, narrow: { x: END.narrow.fall[0] + 1, ...pour("narrow"), w: 16 } }]} />
   <div class="end-text wrap">
     <h2 id="contact-h">Contact</h2>
-    <p>Email is the fastest way to reach me. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
+    <p>Please email. <span class="noscript-hint">Turn on JavaScript to see the address, or write to me on LinkedIn.</span></p>
     <div class="end-keys">
-      <a class="key" href="#contact" data-u={email.u} data-d={email.d} data-mail><Icon name="mail" />Email</a>
-      <a class="key slow" href={site.links.linkedin} data-hello="one"><Icon name="linkedin" />LinkedIn</a>
-      <a class="key slow" href={site.links.github} data-hello="two"><Icon name="github" />GitHub</a>
+      <a class="key" href="#contact" data-u={email.u} data-d={email.d} data-mail><PixelIcon name="mail" />Email</a>
+      <a class="key slow" href={site.links.linkedin} data-hello="one"><PixelIcon name="linkedin" />LinkedIn</a>
+      <a class="key slow" href={site.links.github} data-hello="two"><PixelIcon name="github" />GitHub</a>
     </div>
   </div>
 </section>

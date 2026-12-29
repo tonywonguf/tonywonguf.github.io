@@ -9,6 +9,7 @@
   --font:
     "Schibsted Grotesk", "Schibsted Fallback", ui-sans-serif, system-ui,
     sans-serif;
+  --pixel: "Place Pixel", var(--font);
   --step--1: 0.875rem;
   --step-0: 1.0625rem;
   --step-1: 1.25rem;
@@ -61,6 +62,19 @@
 @font-face {
   font-family: "Schibsted Grotesk";
   src: url("/fonts/schibsted-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+/* The letters of the pixel world, for words on things. scripts/pixel-font.mjs makes the files. */
+@font-face {
+  font-family: "Place Pixel";
+  src: url("/fonts/pixel-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Place Pixel";
+  src: url("/fonts/pixel-700.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
@@ -162,12 +176,41 @@ ul[role="list"] {
   height: 1.15em;
   flex: none;
 }
+.px-icon {
+  width: calc(var(--iw) * var(--c));
+  height: calc(var(--ih) * var(--c));
+}
 
 .wrap {
   width: 100%;
   max-width: calc(var(--wrap) + 2 * var(--gutter));
   margin-inline: auto;
   padding-inline: var(--gutter);
+}
+
+/* Words on a thing. One pixel of a letter is one cell (--c), so a capital has 7 cells. */
+.key,
+.bub,
+.acts button,
+.job,
+.thing,
+.yap {
+  font-family: var(--pixel);
+  font-size: calc(10 * var(--c));
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+/* A sentence on a card has the thin letters, so it goes on two lines on a phone. The keys are bold. */
+.bub,
+.job {
+  font-weight: 400;
+}
+/* The file of the thin letters comes with the script of the scene, not with the first screen. */
+@media (scripting: enabled) {
+  .wilds:not(.awake) :is(.bub, .job) {
+    font-weight: 700;
+  }
 }
 
 .skip {
@@ -189,7 +232,7 @@ ul[role="list"] {
    sets them. The still picture is a set of masks (public/floor), so one picture serves all
    palettes. The middle of the top edge is the fixed point: a wider screen shows more tiles. */
 :root {
-  --bar: 3.5rem;
+  --bar: calc(3.5rem + var(--safe-t));
 }
 .floor {
   position: absolute;
@@ -265,57 +308,152 @@ ul[role="list"] {
 .px-s {
   fill: var(--shine);
 }
-.top,
 main,
 .foot {
   position: relative;
   z-index: 1;
 }
 
-/* Top bar: a plain strip, and the floor starts at its lower edge. */
+/* Top bar: signs on ropes, from a branch (src/lib/bar.js). It stays at the upper edge while the page
+   goes by. A finger can press the full height, from the edge to the lower side of the sign. */
 .top {
+  --c: 2px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--bar);
+  padding-top: var(--safe-t);
+  pointer-events: none;
+}
+.signs {
+  position: relative;
   display: flex;
   justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-3);
-  height: var(--bar);
 }
-.top nav {
+.signs nav {
   display: flex;
-  gap: var(--space-3);
 }
-.top nav a {
-  color: var(--muted);
-  font-size: var(--step--1);
-  text-decoration: none;
-  line-height: 2.75rem;
+.wood {
+  position: absolute;
+  top: calc(-1 * var(--safe-t));
+  right: calc(-1 * var(--r) * var(--c));
+  width: calc(var(--w) * var(--c));
+  height: calc(var(--h) * var(--c));
+  margin-top: var(--safe-t);
 }
-.top nav a:hover {
+.wood i {
+  position: absolute;
+  inset: 0;
+  mask: var(--wood) 0 calc(-1 * var(--i) * var(--h) * var(--c)) / 100% calc(var(--n) * 100%) no-repeat;
+  image-rendering: pixelated;
+}
+.sign-hung {
+  --down: 0;
+  position: relative;
+  display: grid;
+  align-items: end;
+  height: calc(22 * var(--c));
+  padding: 0 var(--c) calc(2 * var(--c));
+  border: 0;
+  background: none;
   color: var(--content);
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.mode {
+/* The ropes. They go behind the sign, so a sign that hangs lower shows more of them. */
+.sign-hung::before {
+  content: "";
+  position: absolute;
+  inset: calc(5 * var(--c)) calc(5 * var(--c)) calc(10 * var(--c));
+  border: solid var(--pw-g5);
+  border-width: 0 var(--c);
+  box-shadow: var(--c) 0 var(--pw-ink), inset calc(-1 * var(--c)) 0 var(--pw-ink), calc(-1 * var(--c)) 0 var(--pw-ink), inset var(--c) 0 var(--pw-ink);
+}
+/* The board: one cell of ink around it, a lit upper edge, and the light of the season. */
+.sign-hung > span {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--content);
-  cursor: pointer;
+  height: calc(13 * var(--c));
+  padding-inline: calc(3 * var(--c));
+  border: solid var(--pw-ink);
+  border-width: var(--c);
+  background: var(--pw-g3);
+  box-shadow:
+    inset 0 var(--c) var(--pw-g5),
+    inset calc(-1 * var(--c)) calc(-1 * var(--c)) var(--ray);
+  font: 700 calc(10 * var(--c)) / 1 var(--pixel);
+  white-space: nowrap;
+  translate: 0 calc(var(--down) * var(--c));
+  transition: translate 160ms steps(3);
 }
-.mode:hover {
-  border-color: var(--muted);
+.sign-hung[aria-current] {
+  --down: 3;
 }
-.mode:active {
-  transform: scale(0.94);
+.sign-hung[aria-current] > span {
+  animation: sign-drop 280ms steps(1);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset calc(-1 * var(--c)) calc(-1 * var(--c)) var(--ray);
 }
-.mode > span {
+/* The sign falls on its ropes, one cell too far, and then it hangs still. */
+@keyframes sign-drop {
+  0% {
+    translate: 0 var(--c);
+  }
+  25% {
+    translate: 0 calc(3 * var(--c));
+  }
+  45% {
+    translate: 0 calc(4 * var(--c));
+  }
+  75%,
+  100% {
+    translate: 0 calc(3 * var(--c));
+  }
+}
+@media (hover: hover) {
+  .sign-hung:hover {
+    --down: 1;
+  }
+  .sign-hung[aria-current]:hover {
+    --down: 3;
+  }
+}
+.sign-hung:active {
+  --down: 2;
+}
+.sign-hung:focus-visible {
+  outline: none;
+}
+.sign-hung:focus-visible > span {
+  outline: 2px solid var(--content);
+  outline-offset: 0;
+}
+.mode {
+  min-width: 44px;
+  justify-items: end;
+}
+.mode > span > span {
   grid-area: 1 / 1;
   display: grid;
-  transition:
-    opacity var(--dur) var(--ease-out),
-    transform var(--dur) var(--ease-out);
+}
+[data-mode="dark"] .mode-moon,
+[data-mode="light"] .mode-sun {
+  visibility: hidden;
+}
+@media (min-width: 37.5rem) {
+  .top {
+    --c: 3px;
+  }
+}
+@media (forced-colors: active) {
+  .sign-hung[aria-current] > span {
+    outline: 2px solid Highlight;
+  }
 }
 /* The temporary season switcher (site.json "seasonSwitcher"). */
 .season-pick {
@@ -365,12 +503,6 @@ main,
     clip-path: inset(50%);
   }
 }
-[data-mode="dark"] .mode-moon,
-[data-mode="light"] .mode-sun {
-  opacity: 0;
-  transform: rotate(-40deg) scale(0.7);
-}
-
 /* Hero: the words stand in the clearing of the floor. The rows are in cells, and they must
    agree with the boxes in LAYOUTS (src/lib/floor.js): no tile is behind a word. */
 .hero {
@@ -501,7 +633,7 @@ h1[data-name]::before {
   fill: var(--surface);
 }
 /* The fruit is as large as a link icon (1.15em), in whole screen pixels for each art pixel
-   (--dp, from boot.js). */
+   (--dp, from the head script). */
 .feed-fruit {
   width: 1.15em;
   height: 1.15em;
@@ -522,7 +654,7 @@ h1[data-name]::before {
 /* The wide clearing (WIDE in src/lib/floor.js): each thing on one line. */
 @media (min-width: 1020px) {
   :root {
-    --bar: 4rem;
+    --bar: calc(4rem + var(--safe-t));
   }
   .hero-text {
     grid-template-rows: 50fr 31fr 16fr;
@@ -1267,11 +1399,6 @@ html:is(.dive-open, :has(.sheet[open])) {
     gap: 0.2rem;
   }
   .sheet-actions {
-    gap: var(--space-2);
-  }
-}
-@media (max-width: 30rem) {
-  .top nav {
     gap: var(--space-2);
   }
 }

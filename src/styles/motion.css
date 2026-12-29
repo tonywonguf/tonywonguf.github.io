@@ -228,14 +228,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55em;
+  gap: calc(5 * var(--c));
   min-height: 3.25rem;
   text-decoration: none;
 }
 .end-keys .key:first-child {
   grid-column: 1 / -1;
   min-height: 3.75rem;
-  font-size: var(--step-1);
 }
 /* The words of the footer lie on the water. */
 .end + .foot,
@@ -430,6 +429,8 @@ main + .foot {
   cursor: zoom-out;
 }
 .stage .dive-gl {
+  /* motion.js sets the size at each opening. With reduced motion, each thing has a transition of 1 ms. */
+  transition-property: none;
   position: absolute;
   max-width: none;
   transform-origin: 0 0;
@@ -481,7 +482,6 @@ main + .foot {
 }
 
 /* Small answers of each control. */
-.top nav a,
 .act,
 .wild-gh {
   --run: 0;
@@ -530,7 +530,6 @@ main + .foot {
   overflow: clip;
 }
 .btn,
-.mode,
 .feed-btn {
   transition:
     transform 160ms var(--ease-out),
@@ -538,7 +537,6 @@ main + .foot {
     border-color 160ms var(--ease-out);
 }
 @media (hover: hover) {
-  .top nav a:hover,
   .act:hover,
   .wild-gh:hover {
     --run: 1;
@@ -552,9 +550,6 @@ main + .foot {
   .btn:hover:not(:active) {
     transform: translateY(-2px);
   }
-  .mode:hover > span {
-    transform: rotate(45deg);
-  }
   .key:hover:not(:active, .down) {
     background-size: 100% calc(100% - 2 * var(--p));
     background-color: var(--pw-light);
@@ -563,7 +558,7 @@ main + .foot {
     translate: 0 -3px;
   }
 }
-:is(.top nav a, .act, .wild-gh):focus-visible {
+:is(.act, .wild-gh):focus-visible {
   --run: 1;
 }
 .end-keys .key.slow:focus-visible {

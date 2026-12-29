@@ -1,10 +1,10 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the river (narrow) > a dam with more logs has calmer water 1`] = `"ed0bf860"`;
+exports[`the river (narrow) > a dam with more logs has calmer water 1`] = `"cb8f4931"`;
 
 exports[`the river (narrow) > a play: a real fix, a dive, a lucky fix, a second dive at the edge 1`] = `
 [
-  "b692f374 eccc2f8b c485167a 6aa27ee1 06edc1ed 1360bbcb a0b1a63c 247629c2",
+  "fe06e7b6 53e4d7a1 3170d49c c65844cf 99dc901b 6ad5bd4c 4a6375ea 247629c2",
   "4424b9a1 ab123295 7dfd3734 6d118745 952f0c3d 5788db03 81202106 f04f6d76",
   "517ee4d4 8585befd 0dc56af3 85d48695 62c4db00 e467029e b7bdfb63 81a4844d",
   "6855a05a 912e3df5 dc794ab2 62df21dd 34b3f4ca a80bde6f b2922b55 5d709d1e",
@@ -16,18 +16,18 @@ exports[`the river (narrow) > a play: a real fix, a dive, a lucky fix, a second 
   "b96e564c 9e180944 56f4c60a 22606d50 23a42925 a790f0e0 ca21ba79 1335537b",
   "f3c92bc9 393d6862 4312b592 4779e0e4 a68bce72 cc5149c5 8a17dc5c 90b4ae01",
   "cdf1526e c5309ed6 087355f0 2dcce3fb 3d2a210b 9583a061 c7634338 584153a1",
-  "a336b789 3b148c36 cada14b0 d7a3e266 5ef4b29c 0804da39 3a70d7fa 4c60ec3e",
-  "eb4ec3f9 8c78e7d2 d84982c2 02a4dc07 c6dad474 5c639ea9",
+  "04393d62 b2a29914 96e64598 2109b65d a0feb11b f38757f3 f83761df 9f6b5175",
+  "c7845edc 2865e082 9a072c96 8e46dd16 21669d9d 271b1b24",
 ]
 `;
 
-exports[`the river (narrow) > the first picture is the first moving frame 1`] = `"33bf339b"`;
+exports[`the river (narrow) > the first picture is the first moving frame 1`] = `"153b82ca"`;
 
-exports[`the river (wide) > a dam with more logs has calmer water 1`] = `"4a9ac9ba"`;
+exports[`the river (wide) > a dam with more logs has calmer water 1`] = `"8fa1c584"`;
 
 exports[`the river (wide) > a play: a real fix, a dive, a lucky fix, a second dive at the edge 1`] = `
 [
-  "12af5fe3 a61ccc64 e5080c44 9acf16c5 d98907da abdd39fc 0b3641fd c254f77f",
+  "370dc341 3d1ccee9 378974a7 03c570ba d74cedbc 9de22647 b164c93c c254f77f",
   "4f8d7a66 ea7f18ee b5d694a0 9ab13847 41d4c7d8 d5ca7d9e 4b9ba226 115db6a3",
   "1fb4c2ac ea3beb95 59baa0a8 a949dbba 6ff81a2a 0620a394 29216be3 971420f7",
   "e0979188 4348ead4 0cb943f9 963f2ffe 06a69cc0 35ffb044 9fb7336e 5e5172ad",
@@ -39,12 +39,12 @@ exports[`the river (wide) > a play: a real fix, a dive, a lucky fix, a second di
   "8bdc7270 83bddf92 45faac05 833ca842 2dbdab45 0da07e56 927e7160 ccab54be",
   "f929e2bf f4cf7f42 98c895c9 13905af1 1465a280 22852bdb cd187748 3f4021d2",
   "3cdc6993 d1b98199 c1a905f6 0bf50350 064fb09c ba3991d9 76444b3e cef9025f",
-  "515a63a2 5f3fe8f9 6ac4e087 b1932a52 1e80631c 99d975c0 80cd2d43 ea23a4a8",
-  "1c5b9f98 fce13f55 9bd5c287 95c05e7c 33a5b5f2 161fcf36",
+  "33247be4 74edaf12 f6f136d6 4a1c3ab2 00f35809 e93da0ec 1e7090d6 eb4073b6",
+  "ce31dee3 257cbe61 4b209113 bc04d784 2a537efa a546bfd8",
 ]
 `;
 
-exports[`the river (wide) > the first picture is the first moving frame 1`] = `"21a9afdf"`;
+exports[`the river (wide) > the first picture is the first moving frame 1`] = `"e492a3e1"`;
 
 exports[`the two animals 1`] = `
 [

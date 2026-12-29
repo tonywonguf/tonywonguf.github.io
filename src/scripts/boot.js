@@ -8,6 +8,9 @@ const root = document.documentElement;
 root.classList.add("js");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+// One screen pixel, for art that must be sharp. The head script set it; a zoom changes it.
+addEventListener("resize", () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`));
+
 // Light and dark. The head script set the start mode.
 const modeBtn = document.querySelector(".mode");
 const label = () => {
@@ -26,7 +29,11 @@ const setMode = (m, store) => {
   dispatchEvent(new Event("palette"));
 };
 label();
-setMode(root.dataset.mode, false);
+// With the first frame: a read of a style before it does the first layout inside this script.
+requestAnimationFrame(() => {
+  setMode(root.dataset.mode, false);
+  keepRows();
+});
 modeBtn?.addEventListener("click", () => setMode(root.dataset.mode === "dark" ? "light" : "dark", true));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   let stored = null;
@@ -72,22 +79,14 @@ if (pick) {
   });
 }
 
-// One screen pixel, for art that must be sharp. A zoom changes it.
-const screenPixel = () => root.style.setProperty("--dp", `${1 / devicePixelRatio}px`);
-screenPixel();
-addEventListener("resize", screenPixel);
-
 // The first screen. Its height comes from the height of the window. It stays the same when
 // the address bar of a phone goes away, so the page below does not jump.
-const keepRows = () => {
-  root.style.removeProperty("--rows");
-  root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
-};
-keepRows();
+const keepRows = () => root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
 let wide = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === wide) return;
   wide = innerWidth;
+  root.style.removeProperty("--rows");
   keepRows();
 });
 const floor = document.querySelector(".floor");
@@ -215,6 +214,22 @@ const detectGpu = () => {
   }
 };
 
+// The sign of the section that is at the upper part of the screen hangs lower and is lit.
+after(() => {
+  const signs = new Map([...document.querySelectorAll(".top nav a")].map((a) => [document.querySelector(a.hash), a]));
+  const line = new IntersectionObserver(
+    (es) => {
+      for (const { target, isIntersecting } of es) {
+        const a = signs.get(target);
+        if (isIntersecting) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      }
+    },
+    { rootMargin: "-40% 0px -60% 0px" },
+  );
+  for (const s of signs.keys()) if (s) line.observe(s);
+});
+
 // Page count: after the first paint, so it never adds to LCP or TBT.
 after(() => loadCounter());
 
@@ -233,7 +248,7 @@ for (const [scene, control, load] of [
   [document.querySelector("[data-river]"), "[data-pool]", () => import("./river.js")],
 ]) {
   let awake;
-  const wake = () => (awake ??= load().then((m) => m.start(scene, { reduced: reduced.matches })).catch(() => {}));
+  const wake = () => (awake ??= (scene.classList.add("awake"), load()).then((m) => m.start(scene, { reduced: reduced.matches })).catch(() => {}));
   after(() => {
     near(scene?.querySelector(control), wake, "0px");
     firstInput.then(() => near(scene, wake, "400px"));

@@ -5,7 +5,6 @@ import Icon from "./Icon.astro";
 import Deep from "./Deep.astro";
 import data from "../content/animals.json";
 import demo from "../content/work-demo.json";
-import palettes from "../content/palettes.json";
 import { RULES, applyRules, parseRules } from "../lib/phrases.js";
 import { LAYOUT, spot, tags } from "../lib/animals/web.js";
 import { HILL, bubbles, working } from "../lib/animals/hill.js";
@@ -13,7 +12,6 @@ import { DESK } from "../lib/animals/desk.js";
 import { RIVER } from "../lib/river/layout.js";
 import { first, known, names } from "../lib/animals/first.js";
 import { startBoard, startHill, startWeb } from "../lib/animals/stills.js";
-import { toneCss } from "../lib/animals/tones.js";
 import "../styles/animals.css";
 
 interface Props { items: any[]; deep?: boolean }
@@ -37,7 +35,6 @@ const pour = (k: "wide" | "narrow", foot: string) => ({
   h: `calc(${DESK[k].h - DESK[k].floor + RIVER[k].pool.top + 1} * var(--c) + ${foot} + var(--space-4))`,
 });
 ---
-<style is:inline set:html={toneCss(palettes)} />
 <noscript><style is:inline>.ctl, .acts { display: none !important; }</style></noscript>
 <div class="wilds">
   {items.map((w: any) => {
@@ -50,7 +47,7 @@ const pour = (k: "wide" | "narrow", foot: string) => ({
               <button type="button" class="wild-name" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog">{w.title}</button>
               <a class="wild-gh" href={w.repo} aria-label={`${w.title} on GitHub`}><Icon name="github" />GitHub</a>
             </h3>
-            <p>{t.line}</p>
+            <p>{t.line.split(/(?<=\.) /).map((s: string, i: number) => <>{i > 0 && " "}<span>{s}</span></>)}</p>
           </div>
           {w.id === "kumodesu" && (
             <form class="ctl" data-ask>

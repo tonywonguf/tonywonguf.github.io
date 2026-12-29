@@ -162,13 +162,14 @@ describe("card visuals", () => {
 
 describe("head script", () => {
   const run = (date, search, stored, dark) => {
-    const el = { dataset: {} };
+    const el = { dataset: {}, style: { setProperty: (name, v) => (el.dataset[name] = v) } };
     const RealDate = Date;
-    const fn = new Function("document", "location", "localStorage", "matchMedia", "URLSearchParams", "Date", HEAD_SCRIPT);
+    const fn = new Function("document", "location", "localStorage", "matchMedia", "URLSearchParams", "Date", "devicePixelRatio", HEAD_SCRIPT);
     class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [date])); } }
-    fn({ documentElement: el }, { search }, { getItem: () => stored }, () => ({ matches: dark }), URLSearchParams, FakeDate);
+    fn({ documentElement: el }, { search }, { getItem: () => stored }, () => ({ matches: dark }), URLSearchParams, FakeDate, 2.5);
     return el.dataset;
   };
+  it("sets one screen pixel before the page has an element", () => expect(run(new Date(), "", null, true)["--dp"]).toBe("0.4px"));
   it("agrees with seasonFor for every month and with resolveMode", () => {
     for (let m = 0; m < 12; m++) {
       const d = new Date(2026, m, 15, 12);
@@ -185,11 +186,11 @@ describe("head script", () => {
 
 describe("season switcher (temporary)", () => {
   const run = (script, date, search, store) => {
-    const el = { dataset: {} };
+    const el = { dataset: {}, style: { setProperty: (name, v) => (el.dataset[name] = v) } };
     const RealDate = Date;
-    const fn = new Function("document", "location", "localStorage", "matchMedia", "URLSearchParams", "Date", script);
+    const fn = new Function("document", "location", "localStorage", "matchMedia", "URLSearchParams", "Date", "devicePixelRatio", script);
     class FakeDate extends RealDate { constructor(...a) { super(...(a.length ? a : [date])); } }
-    fn({ documentElement: el }, { search }, { getItem: (k) => store[k] ?? null }, () => ({ matches: true }), URLSearchParams, FakeDate);
+    fn({ documentElement: el }, { search }, { getItem: (k) => store[k] ?? null }, () => ({ matches: true }), URLSearchParams, FakeDate, 1);
     return el.dataset;
   };
   const jan = new Date(2026, 0, 15, 12);

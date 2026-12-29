@@ -249,9 +249,9 @@ for (const [size, viewport] of SIZES)
       expect(await page.evaluate(() => document.querySelector(".piece.far").getAnimations().length + document.querySelector(".water").getAnimations({ subtree: true }).length)).toBe(0);
       const name = page.locator('[data-wild="saola"] .wild-name');
       await name.scrollIntoViewIfNeeded();
-      await name.click();
+      // Read in the same task as the press: a move of 1 ms is over before a later look.
+      expect(await name.evaluate((b) => (b.click(), document.querySelector("#case-saola .dive-gl").getAnimations().map((a) => a.transitionProperty)))).toEqual([]);
       await expect(page.locator("#case-saola")).toHaveClass(/\bin\b/);
-      expect(await page.locator("#case-saola .dive-gl").evaluate((c) => c.getAnimations().length)).toBe(0);
       await page.keyboard.press("Escape");
       await expect(page.locator("#case-saola")).toBeHidden();
       await expect(name).toBeFocused();

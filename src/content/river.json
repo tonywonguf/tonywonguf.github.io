@@ -1,6 +1,6 @@
 {
-  "miltoast": { "what": "Exact vector search in C.", "line": "Tap the water. The bird gets the nearest 20 of 2,000." },
-  "harness-loop": { "what": "Tests new tricks for coding agents.", "line": "Lucky ones go over the dam." },
+  "miltoast": { "what": "Exact vector search in C." },
+  "harness-loop": { "what": "Tests new tricks for coding agents." },
   "send": { "real": "Send a real fix", "lucky": "Send a lucky one" },
   "cases": "24 test cases, simulated",
   "next": "next fix",
