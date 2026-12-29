@@ -126,7 +126,7 @@ describe("cell", () => {
   it("draws nothing on a tile that is not down, also not on its lines in the clearing", () => {
     const off = [...codes.keys()].filter((k) => k >= 0 && !view.down[k]);
     expect(off.length).toBeGreaterThan(20);
-    for (const k of off) for (const c of codes.get(k).keys()) expect([0, F.LIPS, F.SIGNAL]).toContain(c);
+    for (const k of off) for (const c of codes.get(k).keys()) expect([0, F.LIPS]).toContain(c);
   });
   it("the head is solid and the tail is thin", () => {
     const share = (k) => has(k, F.ACCENT) / [...codes.get(k).values()].reduce((a, b) => a + b, 0);
@@ -134,12 +134,25 @@ describe("cell", () => {
     expect(share(body.at(-1))).toBeLessThan(0.6);
     expect(share(body.at(-1))).toBeGreaterThan(0.2);
   });
-  it("the food has the fruit of the season in a line of its colour, and no fruit without a season", () => {
-    expect(has(food, F.SIGNAL)).toBeGreaterThan(40);
-    expect(has(food, F.ACCENT)).toBeGreaterThan(2);
-    const bare = codesOf(view, { ...look, season: null });
-    expect(bare.get(food).get(F.SIGNAL)).toBeLessThan(has(food, F.SIGNAL) - 30);
-    expect(bare.get(food).has(F.ACCENT)).toBe(false);
+  it("the food is the fruit of the season on its tile, with no line and no hole around it", () => {
+    const none = codesOf(view, { ...look, season: null });
+    const plain = codesOf(view, { ...look, food: new Uint8Array(n), route: look.route.map((on, k) => (k === food ? 0 : on)) });
+    expect(none).toEqual(plain);
+    const size = (map) => [...map.values()].reduce((a, b) => a + b, 0);
+    const art = F.FRUITS.winter.join("").replaceAll(".", "");
+    const changed = size(codes.get(food)) - has(food, F.SLAB) - has(food, F.SPECK) - has(food, F.RAY) - has(food, 0);
+    expect(changed).toBe(art.length);
+    expect(has(food, F.SIGNAL)).toBe(art.replace(/[^f]/g, "").length);
+    for (const k of view.tiles[food].adj) expect(codes.get(k)).toEqual(plain.get(k));
+  });
+  it("the water lifts the fruit by a cell, and the fruit stays complete", () => {
+    const row = (up) => {
+      const lifted = { ...look, up: new Int8Array(n).fill(up) };
+      const [fx, fy] = view.tiles[food].heart.map(Math.floor);
+      return Array.from({ length: 9 }, (_, y) => Array.from({ length: 5 }, (_, x) => F.cell(view, lifted, fx + x - 2 - view.left, fy + y - 4 - up)).join());
+    };
+    const solid = [3, 4, 5, 6];
+    for (const up of [-1, 1]) for (const y of solid) expect(row(up)[y]).toBe(row(0)[y]);
   });
   it("a crumb of the route is a small diamond of 13 cells", () => {
     expect(has(route[1], F.ACCENT)).toBe(13);
@@ -173,6 +186,12 @@ describe("cell", () => {
     const place = (k) => view.ids.indexOf(k);
     const on = (k) => F.onFace(view, look, place(k) % view.cols, Math.floor(place(k) / view.cols));
     expect([on(body[0]), on(body[1]), on(body[2]), on(route[1])]).toEqual([true, true, false, false]);
+  });
+});
+
+describe("crumbs", () => {
+  it("a route shows one more tile each 22 ms, and nothing before it starts", () => {
+    expect([-400, -1, 0, 21, 22, 109, 110, 9999].map((ms) => F.crumbs(ms, 5))).toEqual([0, 0, 0, 0, 1, 4, 5, 5]);
   });
 });
 
@@ -444,7 +463,7 @@ describe("golden pictures", () => {
   it("the layouts, the screens and the fruit", () => {
     expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("530d73b84ff4a409");
   });
-  it.each([["tall", 195, "9172631fc08a4119"], ["wide", 427, "5d3f428220680f0f"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "45920460472838a2"], ["wide", 427, "b70793c766218f17"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);

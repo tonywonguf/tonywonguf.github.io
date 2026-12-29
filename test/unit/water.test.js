@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import * as F from "../../src/lib/floor.js";
-import { Water, WATER, STEP, LIMIT, depth, lift, paint, shade } from "../../src/lib/water.js";
+import { Water, WATER, STEP, LIMIT, level, paint } from "../../src/lib/water.js";
 import starts from "../../src/content/floor.json";
 
 /** An open window with one tile, or with a wall where wall(x, y) is true. */
@@ -134,8 +134,12 @@ describe("walls, the snake and the end of the window", () => {
       return most;
     };
     const shore = back(pond(400, 200, (x) => x >= 110));
-    expect(shore).toBeGreaterThan(0.03);
-    expect(back(pond(110, 200))).toBeLessThan(shore / 5);
+    const end = back(pond(110, 200));
+    expect(shore).toBeGreaterThan(0.1);
+    expect(end).toBeLessThan(shore / 2);
+    // What comes back from the end is so low that no cell shows it.
+    expect(level(WATER, end, 0)).toBe(0);
+    expect(level(WATER, end, 1)).toBe(0);
   });
   it("the lower end of the window takes a wave in, as the end on the right does", () => {
     const right = drop(pond(110, 200), [[80, 100]], 75);
@@ -158,20 +162,6 @@ describe("walls, the snake and the end of the window", () => {
     expect(Math.abs(w.h[w.at(96, 60)])).toBeLessThan(Math.abs(free.h[free.at(96, 60)]));
     w.cover(Int16Array.of(-1, -1, -1));
     expect([w.right, w.below]).toEqual(before);
-  });
-  it("the head leaves a wake that is much smaller than the wave of a fruit", () => {
-    const w = new Water(pond());
-    let most = 0;
-    for (let s = 0; s < 8; s++) {
-      w.trail(20 + 10 * s, 60);
-      run(w, 5);
-      most = Math.max(most, top(w.h));
-    }
-    let fruit = 0;
-    const f = drop(pond(), [[60, 60]], 0);
-    for (let i = 0; i < 30; i++) fruit = Math.max(fruit, top(run(f, 1).h));
-    expect(most).toBeGreaterThan(0.01);
-    expect(most).toBeLessThan(fruit / 3);
   });
 });
 
@@ -201,37 +191,84 @@ describe("the picture", () => {
     for (let y = 0, i = 0; y < view.rows; y++) for (let x = 0; x < view.cols; x++, i++) base[i] = F.cell(view, look, x, y);
     return base;
   };
-  const scene = ([, view, layout]) => {
+  /** The floor with three fruits that land one after the other. */
+  const scene = ([, view]) => {
     const look = F.newLook(view.tiles.length, "autumn");
     const ground = F.playground(view.tiles, (k) => view.down[k] === 1 && F.inside(view.tiles[k], view.cols / 2)).nodes;
-    const food = ground.find((k) => view.tiles[k].heart[1] > layout.ends[0] - 60);
-    look.food[food] = 1;
     const base = drawn(view, look);
     const water = new Water(view);
-    const [x, y] = view.tiles[food].heart;
-    water.drop(x - view.left, y);
     const codes = base.slice();
-    return { view, look, food, base, water, codes, draw: () => paint(view, look, water, base, codes) };
+    const fall = (n) => {
+      const [x, y] = view.tiles[ground[(n * 37) % ground.length]].heart;
+      water.drop(x - view.left, y);
+    };
+    return { view, look, base, water, codes, fall, draw: () => paint(view, water, base, codes) };
   };
-  it.each(real)("%s: no cell of the clearing and no line of the shore changes, and light and shade show", (...args) => {
+  it.each(real)("%s: only bare tiles and the lines between them change, and only to the three tones of the water", (...args) => {
     const s = scene(args);
     const seen = new Set();
     let wrong = 0;
-    for (let f = 0; f < 12; f++) {
-      run(s.water, 6);
+    s.fall(1);
+    s.fall(2);
+    for (let f = 0; f < 60; f++) {
+      run(s.water, 1);
       s.draw();
       for (let i = 0; i < s.codes.length; i++) {
-        if (s.codes[i] === s.base[i]) continue;
+        const [code, was] = [s.codes[i], s.base[i]];
+        if (code === was) continue;
         const k = s.view.ids[i];
-        if (k < 0 || !s.view.down[k] || s.base[i] === F.RIM || s.base[i] === F.LIPS) wrong++;
-        seen.add(s.codes[i]);
+        if (k < 0 || !s.view.down[k] || ![0, F.SLAB, F.SPECK].includes(was) || (code === F.TROUGH && was === 0)) wrong++;
+        seen.add(code);
       }
     }
     expect(wrong).toBe(0);
-    for (const code of [F.CREST, F.GLEAM, F.TROUGH]) expect(seen).toContain(code);
+    expect([...seen].sort((a, b) => a - b)).toEqual([F.CREST, F.WAVE, F.TROUGH]);
+  });
+  it.each(real)("%s: no cell changes and goes back in less than WATER.hold frames, while three waves cross", (...args) => {
+    const s = scene(args);
+    const before = s.codes.slice(); // the code of a cell before its last change
+    const since = new Int32Array(s.codes.length).fill(-99);
+    let last = s.codes.slice();
+    let quick = 0;
+    let changes = 0;
+    for (let f = 0; f < 200; f++) {
+      if (f % 25 === 0 && f < 75) s.fall(f / 25);
+      run(s.water, 1);
+      s.draw();
+      for (let i = 0; i < last.length; i++) {
+        if (s.codes[i] === last[i]) continue;
+        changes++;
+        if (s.codes[i] === before[i] && f - since[i] < WATER.hold) quick++;
+        before[i] = last[i];
+        since[i] = f;
+      }
+      last = s.codes.slice();
+    }
+    expect(changes).toBeGreaterThan(10000);
+    expect(quick).toBe(0);
+  });
+  it("a ring is one curve: no line of a tile cuts it", () => {
+    const view = pond(140, 140);
+    const base = new Uint8Array(140 * 140).fill(F.SLAB);
+    for (let i = 0; i < base.length; i++) if (i % 9 === 0 || Math.floor(i / 140) % 11 === 0) base[i] = 0;
+    const w = new Water(view);
+    w.drop(70, 70);
+    const codes = base.slice();
+    for (let f = 0; f < 32; f++) {
+      run(w, 1);
+      paint(view, w, base, codes);
+    }
+    for (let turn = 0; turn < 360; turn += 2) {
+      const [dx, dy] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      const line = Array.from({ length: 40 }, (_, d) => codes[Math.floor(70 + (18 + d) * dy) * 140 + Math.floor(70 + (18 + d) * dx)]);
+      const ring = line.map((c) => (c === F.WAVE || c === F.CREST ? "o" : ".")).join("");
+      expect(ring, `${turn} degrees`).toMatch(/o{4,}/);
+      expect(ring.match(/o+/g).length, `${turn} degrees`).toBe(1);
+    }
   });
   it("still water gives the floor back, and draws nothing after that", () => {
     const s = scene(real[0]);
+    s.fall(1);
     run(s.water, 30);
     // The box holds each cell that changed.
     const [x0, y0, x1, y1] = s.draw();
@@ -248,89 +285,51 @@ describe("the picture", () => {
     expect(s.draw()).toBe(null);
     expect(s.codes.every((code) => code === 99)).toBe(true);
   });
-  it("the fruit goes up and down by one cell as one piece", () => {
-    const s = scene(real[0]);
-    const [fx, fy] = s.view.tiles[s.food].heart.map(Math.floor);
-    const at0 = (i) => (fy - 4 + Math.floor(i / 9)) * s.view.cols + fx - 4 + (i % 9) - s.view.left;
-    const fruit = (codes, up) => Array.from({ length: 81 }, (_, i) => codes[at0(i) - up * s.view.cols]);
-    // Not the corners, where the line of the tile can go through the box of the fruit.
-    const [low, mid, high] = [-1, 0, 1].map((up) => fruit(s.view.ids, up));
-    const own = mid.map((k, i) => [k, low[i], high[i]].every((v) => v === s.food));
-    const still = fruit(s.base, 0).filter((code, i) => own[i] && code);
-    const seen = new Set();
-    for (let f = 0; f < 40; f++) {
-      run(s.water, 1);
-      s.draw();
-      const [x, y] = s.view.tiles[s.food].heart;
-      const up = lift(WATER, s.water.h[s.water.at(x - s.view.left, y)]);
-      expect(fruit(s.codes, up).filter((_, i) => own[i] && s.base[at0(i)])).toEqual(still);
-      seen.add(up);
-    }
-    expect([...seen].sort()).toEqual([-1, 0, 1]);
-  });
-  it("the snake floats by a cell, with its own cells", () => {
-    const view = pond(40, 40);
-    view.ids.forEach((_, i) => i % 40 > 9 && i % 40 < 30 && i > 400 && i < 1200 && (view.ids[i] = 2));
-    view.down = Uint8Array.of(1, 0, 1);
-    view.tiles.push({ heart: [20, 20] });
-    const look = F.newLook(3);
-    look.order[2] = 0;
-    const base = new Uint8Array(1600).fill(F.SLAB);
-    view.ids.forEach((k, i) => k === 2 && (base[i] = F.ACCENT));
+  it("the snake, the fruit, the shore and the light of the season stay above the water", () => {
+    const view = pond(48, 48);
     const w = new Water(view);
-    const edge = (h) => {
+    const after = (h, code) => {
       w.h.fill(h);
+      const base = new Uint8Array(48 * 48).fill(code);
       const codes = base.slice();
-      paint(view, look, w, base, codes);
-      return Array.from({ length: 40 }, (_, y) => codes[y * 40 + 20]).indexOf(F.ACCENT);
+      w.state.fill(0);
+      paint(view, w, base, codes);
+      return codes[24 * 48 + 24];
     };
-    expect([edge(0), edge(1), edge(-1)]).toEqual([11 - 1, 9, 11]);
-  });
-  it("a slope moves a line between two tiles by at most two cells", () => {
-    const view = pond(40, 40);
-    const base = new Uint8Array(1600).fill(F.ACCENT + F.PALE);
-    for (let y = 0; y < 40; y++) base[y * 40 + 20] = F.RAY;
-    const w = new Water(view);
-    const at = (slope) => {
-      w.each((i, a) => (w.h[i] = slope * (a - 10)));
-      const codes = base.slice();
-      paint(view, F.newLook(2), w, base, codes);
-      return codes.indexOf(F.RAY, 800) - 800;
-    };
-    expect([at(0), at(0.2), at(-0.2), at(9), at(-9)]).toEqual([20, 19, 21, 18, 22]);
+    for (const code of [F.LIPS, F.RIM, F.RAY, F.SHADE, F.ACCENT, F.SIGNAL, F.INK, F.SHINE]) expect([after(1, code), after(-1, code)]).toEqual([code, code]);
+    for (const code of [F.SLAB, F.SPECK, F.LIT, F.ACCENT + F.PALE]) expect([after(1, code), after(0.2, code), after(-1, code)]).toEqual([F.CREST, F.WAVE, F.TROUGH]);
+    expect([after(1, 0), after(0.2, 0), after(-1, 0)]).toEqual([F.CREST, F.WAVE, 0]);
   });
 });
 
-describe("the light on a slope", () => {
-  const view = pond(48, 48);
-  /** The part of the cells in the middle with this code, on a plain with these slopes. */
-  const part = (sx, sy, code, z = 0) => {
-    const w = new Water(view);
-    w.each((i, a, b) => (w.h[i] = z + sx * (a - 12) + sy * (b - 12)));
-    const codes = new Uint8Array(48 * 48).fill(F.SLAB);
-    paint(view, F.newLook(2), w, codes.slice(), codes);
-    let n = 0;
-    for (let y = 24; y < 26; y++) for (let x = 20; x < 28; x++) if (codes[y * 48 + x] === code) n++;
-    return n / 16;
-  };
-  it("the side to the lower right has light, the other side has shade", () => {
-    for (const [sx, sy] of [[0.15, 0], [0, 0.15]]) {
-      expect(part(-sx, -sy, F.GLEAM)).toBeGreaterThan(0.2);
-      expect(part(-sx, -sy, F.TROUGH)).toBe(0);
-      expect(part(sx, sy, F.TROUGH)).toBeGreaterThan(0.2);
-      expect(part(sx, sy, F.GLEAM)).toBe(0);
-    }
-    expect(part(0.15, -0.15, F.GLEAM) + part(0.15, -0.15, F.TROUGH)).toBeLessThan(0.3);
+describe("the steps of a cell", () => {
+  const [low, wave, crest] = WATER.steps;
+  it("a cell needs less height to keep its step than to get it", () => {
+    const at = (h) => [-1, 0, 1, 2].map((was) => level(WATER, h, was));
+    expect(at(0)).toEqual([0, 0, 0, 0]);
+    expect(at(wave * 0.99)).toEqual([0, 0, 1, 1]);
+    expect(at(wave)).toEqual([1, 1, 1, 1]);
+    expect(at(wave * WATER.stay * 0.99)).toEqual([0, 0, 0, 0]);
+    expect(at(crest * 0.99)).toEqual([1, 1, 1, 2]);
+    expect(at(crest)).toEqual([2, 2, 2, 2]);
+    expect(at(crest * WATER.stay * 0.99)).toEqual([1, 1, 1, 1]);
+    expect(at(-low)).toEqual([-1, -1, -1, -1]);
+    expect(at(-low * 0.99)).toEqual([-1, 0, 0, 0]);
+    expect(at(-low * WATER.stay * 0.99)).toEqual([0, 0, 0, 0]);
   });
-  it("a high place has light and a low place has shade, without a slope", () => {
-    expect([part(0, 0, F.GLEAM, 0.3) > 0.3, part(0, 0, F.TROUGH, -0.3) > 0.3, part(0, 0, F.SLAB, 0.01)]).toEqual([true, true, 1]);
+  it("the water lifts a fruit by one cell at most, and it needs less height to keep it there", () => {
+    const w = new Water(pond());
+    const up = (h, was) => (w.h.fill(h), w.lift(60, 60, was));
+    const f = WATER.float;
+    expect([up(9, 0), up(-9, 0), up(0, 0), up(0, 1)]).toEqual([1, -1, 0, 0]);
+    expect([up(f, 0), up(0.99 * f, 0), up(0.99 * f, 1), up(0.99 * f, -1), up(-0.99 * f, -1), up(0.99 * WATER.stay * f, 1)]).toEqual([1, 0, 1, 0, -1, 0]);
   });
 });
 
 describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   // The snake, a fruit and two waves that cross: after each part of a second, all cells.
-  it.each(real.map((r, i) => [...r, ["37a9e9edca8edaa0", "30d5c73d35ba2832"][i]]))("%s: the waves of two fruits around the snake", (name, view, layout, gold) => {
+  it.each(real.map((r, i) => [...r, ["97adeba0f6a833e4", "f03bbebdb2b922f0"][i]]))("%s: the waves of two fruits around the snake", (name, view, layout, gold) => {
     const { body, food } = starts[name];
     const look = F.newLook(view.tiles.length, "winter");
     body.forEach((k, i) => (look.order[k] = i));
@@ -344,37 +343,12 @@ describe("golden pictures", () => {
     const seen = [];
     for (const [n, k] of [[0, food], [14, body[0]], [12], [14], [20], [200]]) {
       run(water, n);
-      const [x, y] = view.tiles[k ?? body[2]].heart;
-      if (k !== undefined) water.drop(x - view.left, y);
-      if (n === 12) water.trail(x - view.left, y);
-      seen.push(paint(view, look, water, base, codes), codes.join(""));
+      if (k !== undefined) water.drop(view.tiles[k].heart[0] - view.left, view.tiles[k].heart[1]);
+      seen.push(paint(view, water, base, codes), codes.join(""));
     }
     expect(sha(seen)).toBe(gold);
   });
   it("the settings", () => {
-    expect(sha([WATER, STEP, LIMIT])).toBe("2f27d47425d75ffd");
-  });
-});
-
-describe("shade", () => {
-  const share = (tone, code) => Array.from({ length: 64 }, (_, i) => shade(depth(tone, WATER.low), (i + 0.5) / 64)).filter((c) => c === code).length / 64;
-  it("a higher wave has more light, a lower one more shade, and flat water has none", () => {
-    expect([share(0, F.GLEAM), share(0.04, F.GLEAM), share(-0.04, F.TROUGH)]).toEqual([0, 0, 0]);
-    expect(share(0.6, F.GLEAM)).toBeGreaterThan(share(0.2, F.GLEAM));
-    expect(share(0.2, F.GLEAM)).toBeGreaterThan(0.1);
-    expect(share(-1, F.TROUGH)).toBeGreaterThan(share(-0.3, F.TROUGH));
-    expect(share(-0.3, F.TROUGH)).toBeGreaterThan(0.1);
-    expect(share(-3, F.GLEAM) + share(-3, F.CREST) + share(3, F.TROUGH)).toBe(0);
-  });
-  it("the color of the season is only on a high wave, and never on more than the half of it", () => {
-    expect(share(0.6, F.CREST)).toBe(0);
-    expect(share(1.5, F.CREST)).toBeGreaterThan(0.05);
-    expect(share(1e6, F.CREST)).toBeLessThanOrEqual(0.5);
-  });
-});
-
-describe("lift", () => {
-  it("is one cell at most, up or down", () => {
-    expect([-9, -0.4, -0.1, 0, 0.1, 0.4, 9].map((h) => lift(WATER, h) + 0)).toEqual([-1, -1, 0, 0, 0, 1, 1]);
+    expect(sha([WATER, STEP, LIMIT, F.WATER_STRENGTH])).toBe("4d4df642d4507c67");
   });
 });

@@ -21,7 +21,7 @@ const open = async (browser, options, path = "/?season=winter") => {
 };
 const floor = (page) => page.locator(".floor");
 const press = (page, options, [x, y]) => (options.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
-/** The number of cells in the light of a wave: the season color at a part of its strength. */
+/** The number of cells on the top of a wave: the accent at the strength that only they have. */
 const crests = (page) => page.evaluate(() => window.__crests());
 /** The largest such number since the page opened. The page counts, so a slow machine misses no wave. */
 const mostCrests = (page) => page.evaluate(() => window.__most);
@@ -32,7 +32,7 @@ const countCrests = (page) =>
       const c = document.querySelector(".floor canvas");
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let n = 0;
-      for (let i = 3; i < d.length; i += 4) if (d[i] === 150) n++;
+      for (let i = 3; i < d.length; i += 4) if (d[i] === 104) n++;
       return n;
     };
     const look = () => {

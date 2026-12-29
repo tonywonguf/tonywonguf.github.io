@@ -79,7 +79,7 @@ The first screen is one floor of Spectre tiles from edge to edge. The words stan
 - Motion shows a cause: a thing moves because the visitor or an animal did something. Text does not fade in on scroll.
 - Controls move for 120 to 280 ms with `--ease-out`. Sheets use cubic-bezier(0.32, 0.72, 0, 1).
 - An animal moves in steps, on whole pixels, at 8 to 12 frames each second for its body. Its path can be smooth.
-- The floor of the first screen is water for a fruit: one field of waves that cross and affect each other, drawn with the dither. A wave has light of `--ray` at 60 percent only on its top, and it never enters the clearing of the words.
+- The floor of the first screen is water for a fruit: one field of waves that cross and affect each other. It is the one part of the floor with no dither: a wave has three fixed tones of `--accent`, it covers the lines between the tiles, and it has no light of `--ray`. It never enters the clearing of the words. The fruit lies on its tile with no line around the tile.
 - A demo that nobody uses can play by itself one time. Then it waits. It stops off screen and in a hidden tab.
 - With reduced motion, the page shows a complete still picture, and each action goes directly to its result.
 - An animation changes only `transform`, `opacity` or a canvas.

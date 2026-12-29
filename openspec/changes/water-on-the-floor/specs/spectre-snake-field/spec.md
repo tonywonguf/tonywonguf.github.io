@@ -7,6 +7,17 @@ Food that a visitor puts down, with a tap on a tile or with the key, SHALL push 
 - **WHEN** a visitor puts down a second fruit while the waves of the first one run
 - **THEN** the height at each point is the sum of the heights that the two fruits make alone
 
+### Requirement: A ring is a calm, whole curve
+The water SHALL use only fixed tones of the accent of the floor, and never the light of the season. A wave SHALL cover the lines between the tiles. A cell SHALL not change its tone and go back in less than 4 steps.
+
+#### Scenario: A ring runs over the stones
+- **WHEN** a ring crosses the line between two tiles
+- **THEN** the ring shows on the line in the same tone as on the tiles
+
+#### Scenario: Three waves cross
+- **WHEN** three fruits land one after the other and their waves cross
+- **THEN** no cell of the water shows a tone for one frame only
+
 ### Requirement: The water stops
 Without a new push the water SHALL be still in 6 seconds or less, and still water SHALL cost no step and no drawing.
 

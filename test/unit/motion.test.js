@@ -193,6 +193,9 @@ describe("the trail on the floor", () => {
     expect(count()[F.ACCENT + F.PALE]).toBeUndefined();
     look.order[k] = -1;
     look.food[k] = 1;
-    expect(count()[F.ACCENT + F.PALE]).toBeUndefined();
+    const fruit = count()[F.SIGNAL];
+    expect(fruit).toBeGreaterThan(40);
+    look.warm[k] = 0;
+    expect(count()[F.SIGNAL]).toBe(fruit);
   });
 });

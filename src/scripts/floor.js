@@ -4,7 +4,7 @@
 // needs no GPU.
 import * as F from "../lib/floor.js";
 import { Snake, rng } from "../lib/snake.js";
-import { Water, STEP, lift, paint as paintWater } from "../lib/water.js";
+import { Water, STEP, paint as paintWater } from "../lib/water.js";
 import { count } from "../lib/fx.js";
 import starts from "../content/floor.json";
 
@@ -14,9 +14,9 @@ const SNACK_MS = 1500; // the food of the button: the snake reaches it in about 
 const FAR_MS = 3300; // the way to any other food takes no longer than this
 const FRAME_MS = 30;
 const LONG_MS = 600;
-const CRUMB_MS = 22; // the route shows one tile at a time
 const EAT_MS = 420;
 const LONGEST = 24;
+const BOB_STEPS = 8; // the steps of the water in which a fruit does not move again
 const LATE_MS = 100; // the water plays no more than this in one frame
 const WEATHER_MS = 48; // the weather moves at about 20 pictures a second
 
@@ -39,10 +39,8 @@ function readColors() {
   const light = root.dataset.mode === "light";
   lut[F.RIM] = lut[light ? F.LIPS : F.RAY];
   lut[F.SHADE] = lut[light ? F.RAY : F.SLAB];
-  // A wave: brighter than the floor on its side to the light, and darker on the other side.
-  lut[F.CREST] = abgr("--ray", 150);
-  lut[F.GLEAM] = light ? abgr("--shine", 170) : lut[F.LIT];
-  lut[F.TROUGH] = light ? lut[F.LIT] : 0;
+  // The water has only the color of the floor: a low place is fainter than a tile, a wave is stronger.
+  F.WATER_STRENGTH.forEach((a, n) => (lut[F.CREST + n] = abgr("--accent", a)));
   return lut;
 }
 
@@ -123,6 +121,7 @@ export async function start(floor, { reduced, button, place }) {
   let meals = []; // how far each meal is in the snake
   let flowed = 0; // the time up to which the water moved
   let wavy = false; // the canvas shows a wave
+  let turned = new Map(); // the step of the water up to which a fruit stays up or down
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
   let eats = 0; // the meals of this visit
@@ -155,6 +154,7 @@ export async function start(floor, { reduced, button, place }) {
     codes = new Uint8Array(V.cols * V.rows);
     base = new Uint8Array(V.cols * V.rows);
     water = new Water(V);
+    turned = new Map();
     wavy = false;
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
@@ -186,7 +186,7 @@ export async function start(floor, { reduced, button, place }) {
     showRoute(now);
   }
   function showRoute(now) {
-    shown = reduced() ? route.length : Math.min(route.length, Math.floor((now - routeAt) / CRUMB_MS));
+    shown = reduced() ? route.length : F.crumbs(now - routeAt, route.length);
     const on = new Set(route.slice(0, shown));
     for (let k = 0; k < look.route.length; k++) flag(look.route, k, on.has(k) ? 1 : 0);
   }
@@ -223,10 +223,6 @@ export async function start(floor, { reduced, button, place }) {
     const m = snake.step();
     gone = m.dropped;
     meals = meals.map((x) => x + 1);
-    if (wasGiven) {
-      const [x, y] = heart(m.to);
-      water.trail(x - V.left, y);
-    }
     if (m.ate) {
       eats++;
       meals.unshift(0);
@@ -259,7 +255,7 @@ export async function start(floor, { reduced, button, place }) {
     if (now > nextTongue + 420) nextTongue = now + (snake.given ? 700 : 2400) + chance() * 2600;
     return {
       x,
-      y: y - lift(water.set, water.h[water.at(x - V.left, y)]), // the face floats with the snake
+      y,
       dx,
       dy,
       look: [(goal[0] - x) / gl, (goal[1] - y) / gl],
@@ -310,7 +306,7 @@ export async function start(floor, { reduced, button, place }) {
       });
     // The water draws all its cells again after each step, and one more time when it is still.
     if (water.moving || wavy) {
-      const wet = paintWater(V, look, water, base, codes);
+      const wet = paintWater(V, water, base, codes);
       if (wet) {
         const [l, t, r, b] = wet;
         for (let y = t; y < b; y++) for (let i = y * V.cols + l, end = y * V.cols + r; i < end; i++) px[i] = lut[codes[i]];
@@ -352,7 +348,19 @@ export async function start(floor, { reduced, button, place }) {
     if (now - flowed > LATE_MS) flowed = now - LATE_MS;
     const from = water.steps;
     for (; water.moving && now - flowed >= 1000 * STEP - 1; flowed += 1000 * STEP) water.step();
+    if (water.steps > from) float();
     return water.steps > from;
+  }
+  // The fruits go up and down with the water, and each one stays up or down for some steps.
+  function float() {
+    for (let k = 0; k < look.food.length; k++) {
+      if (!look.food[k]) look.up[k] = 0;
+      if (!look.food[k] || (water.moving && turned.get(k) > water.steps)) continue;
+      const [x, y] = V.tiles[k].heart;
+      const up = water.lift(x - V.left, y, look.up[k]);
+      if (up !== look.up[k]) turned.set(k, water.steps + BOB_STEPS);
+      flag(look.up, k, up);
+    }
   }
 
   // The tiles that the pointer goes over light up, their neighbours a little less.
@@ -398,6 +406,7 @@ export async function start(floor, { reduced, button, place }) {
     // The visitor turned motion off: no wave stays in the picture.
     if (reduced() && water.moving) {
       water.rest();
+      float();
       draw(performance.now());
     }
   };
@@ -444,7 +453,7 @@ export async function start(floor, { reduced, button, place }) {
     if (put) {
       if (!snake.wanted.length) stepMs = pace();
       setLook();
-      setRoute(true, now);
+      setRoute(!snake.wanted.length, now); // food that waits its turn does not change the route
     } else nextTongue = now; // a tap on the snake
     draw(now);
     wake();
