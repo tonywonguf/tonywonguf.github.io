@@ -1,5 +1,5 @@
 // The picture of the river: a cut through the water and the ground, one byte for each cell.
-import { at, cap, dither, grid, limb, line, outline, shine, put, rect, rng, stamp, T } from "../animals/pixel.js";
+import { at, cap, dither, grid, limb, line, outline, shine, shineOn, put, rect, rng, stamp, T } from "../animals/pixel.js";
 import { bark, grass, leaves } from "../animals/land.js";
 import { threshold } from "../dither.js";
 import { BEAVER, KINGFISHER } from "./sprites.js";
@@ -27,10 +27,15 @@ export function ground(L) {
   const far = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? 90 : D[y * L.w + x]);
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (solid(x, y)) D[y * L.w + x] = Math.min(90, far(x - 1, y) + 1, far(x, y - 1) + 1);
   for (let y = L.h - 1; y >= 0; y--) for (let x = L.w - 1; x >= 0; x--) if (D[y * L.w + x]) D[y * L.w + x] = Math.min(far(x, y), far(x + 1, y) + 1, far(x, y + 1) + 1);
+  // The low light of the season on the rock beside a fall. It is found on the full rock, because
+  // the dither below and the edge of the picture are no edge of the rock.
+  const rock = grid(L.w, L.h);
+  D.forEach((d, i) => { if (d) rock.a[i] = T.g3; });
+  shineOn(rock);
   for (let y = 0; y < L.h; y++)
     for (let x = 0; x < L.w; x++) {
       const d = far(x, y), th = threshold(x, y);
-      if (d && gone(x, y) <= th) put(g, x, y, d < 2 ? T.g5 : d < 4 ? T.g4 : 1 - d / 22 > th ? T.g3 : 1.4 - d / 36 > th ? T.g2 : T.g1);
+      if (d && gone(x, y) <= th) put(g, x, y, at(rock, x, y) === T.ray ? T.ray : d < 2 ? T.g5 : d < 4 ? T.g4 : 1 - d / 22 > th ? T.g3 : 1.4 - d / 36 > th ? T.g2 : T.g1);
     }
   for (let i = 0; i < (wide ? 60 : 46); i++) {
     const x = Math.round(r() * L.w), y = Math.round(top + 22 + r() * (L.h - top - 32)), w = 2 + r() * 4;
@@ -53,7 +58,7 @@ export function ground(L) {
   limb(b, px + 20, py + 13, 1.6, px + 36, py + 25, 0.8, ramp);
   bark(b, 4);
   cap(b, 2);
-  outline(shine(b));
+  outline(shineOn(b));
   stamp(g, b, 0, 0);
   leaves(g, wide ? [[px + 50, py + 5, 7], [px + 36, py + 25, 5]] : [[px + 58, py + 6, 8]], 6);
   // The rack: a pole on two posts. A stick stands above it (better) or hangs below it (worse).
@@ -64,7 +69,11 @@ export function ground(L) {
   rect(k, a, sy, z - a, 2, T.g4);
   outline(k);
   stamp(g, k, 0, 0);
-  stamp(g, heap(L), 0, 0);
+  // Each log has its own ink line, so the light also finds the lower edge of a log in the heap.
+  // It ends in a dither before the left side of the heap.
+  const logs = shine(heap(L)), low = shine({ ...logs, a: logs.a.slice() }, 1, 1, T.ink);
+  dither(logs, L.dam - 14, L.up - 8, 60, L.bed - L.up + 16, T.ray, (x, y) => (at(low, x, y) === T.ray ? (x - L.dam + 14) / 28 : 0));
+  stamp(g, logs, 0, 0);
   if (!wide) grass(g, () => L.pool.top - 7, L.fall[1], L.w, 3);
   if (L.fade) {
     const half = 214;

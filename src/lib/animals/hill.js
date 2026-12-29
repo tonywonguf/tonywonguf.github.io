@@ -1,6 +1,6 @@
 // The hill of Murmel: a cut through the ground with one shaft and one room for each marmot.
 // The board (src/lib/board.js) decides what each marmot does; this file only shows it.
-import { grid, put, rect, limb, line, stamp, outline, shine, dither, rng, T } from "./pixel.js";
+import { grid, put, rect, limb, line, stamp, outline, shine, shineOn, dither, rng, T } from "./pixel.js";
 import { MARMOT, MARMOT_WHISTLE, MARMOT_TAIL, SLIP, STUMP, FLOWER } from "./sprites.js";
 import { bark, grass } from "./land.js";
 import { columnOf } from "../board.js";
@@ -69,6 +69,11 @@ function earth({ L, ground, m }) {
         if (inside(x, y)) { put(g, x, y, T.hole); continue; }
         if (y > y0 && (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1))) put(g, x, y, inside(x, y - 1) ? T.g5 : T.g4);
       }
+  }
+  // The low light of the season on the wall of each hole that looks to the lower right.
+  shine(g, 1, 4, T.hole);
+  for (const q of m) {
+    const y0 = ground(q.x), [rw, rh] = L.room, ry = y0 + L.deep;
     // A bed of hay, a lamp that is out, and food for the winter.
     const floor = ry + rh - 2;
     for (let k = 0; k < 46; k++) {
@@ -79,7 +84,9 @@ function earth({ L, ground, m }) {
     put(g, q.x - rw + 7, ry - 7, T.g3);
     for (const [dx, dy] of [[12, 0], [16, 0], [14, -3]]) { rect(g, q.x + dx, floor - 2 + dy, 3, 3, T.g4); put(g, q.x + dx + 1, floor - 3 + dy, T.g5); put(g, q.x + dx, floor - 2 + dy, T.g5); }
     // The mound of earth beside the hole.
-    for (const s of [-1, 1]) limb(g, q.x + s * 16, y0 + 1, 3.6, q.x + s * 24, y0 + 2, 1.8, [T.g2, T.g3, T.g4, T.g5], 0.8);
+    const heap = grid(L.w, L.h);
+    for (const s of [-1, 1]) limb(heap, q.x + s * 16, y0 + 1, 3.6, q.x + s * 24, y0 + 2, 1.8, [T.g2, T.g3, T.g4, T.g5], 0.8);
+    stamp(g, shine(heap), 0, 0);
   }
   // The tree of the web stands on this hill.
   if (L.w > 300) {
@@ -88,7 +95,7 @@ function earth({ L, ground, m }) {
     limb(t, 440, -30, 15, 440, ground(440) - 8, 17, ramp);
     limb(t, 432, ground(432) - 9, 7, 423, ground(423), 2.4, ramp);
     bark(t, 6);
-    outline(shine(t));
+    outline(shineOn(t));
     for (let x = 0; x < L.w; x++) for (let y = ground(x) + 2; y < L.h; y++) t.a[y * L.w + x] = 0;
     stamp(g, t, 0, 0);
   }

@@ -30,6 +30,16 @@ describe.each(KINDS)("a new hill (%s)", (kind) => {
   it("turns the last marmot to the left, so its slip stays in the picture", () => {
     expect(h.m.map((m) => m.dir)).toEqual([1, 1, -1]);
   });
+  it("has the light of the season on the left wall and the ceiling of each hole, not on the right wall or the bed", () => {
+    const [rw, rh] = h.L.room;
+    for (const m of h.m) {
+      const ry = m.up + h.L.deep;
+      const left = count(h.bg, T.ray, m.x - rw - 6, m.up + 5, m.x, ry + rh - 4), right = count(h.bg, T.ray, m.x + rw - 6, ry - rh + 6, m.x + rw + 4, ry + rh + 4);
+      expect(left, `${m.x}`).toBeGreaterThan(60);
+      expect(right, `${m.x}`).toBeLessThan(4);
+      expect(count(h.bg, T.ray, m.x - rw + 8, ry + rh - 1, m.x + rw - 8, ry + rh + 6), `${m.x}`).toBe(0);
+    }
+  });
   it("has whole numbers for the ground", () => {
     for (let x = 0; x < h.L.w; x += 7) expect(Number.isInteger(h.ground(x))).toBe(true);
   });

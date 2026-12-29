@@ -66,6 +66,28 @@ for (const season of ["winter", "spring", "summer", "autumn"])
       await ctx.close();
     });
 
+// The scenes have the same light: enough to see it, and less than the first screen. The marks of a
+// scene stay apart from it, because the light never has a meaning.
+for (const [work, season] of [["kumodesu", "winter"], ["murmel", "winter"], ["kumodesu", "summer"], ["murmel", "summer"]])
+  test(`${work} in ${season}: the light is on a small part of the scene`, async ({ browser }) => {
+    const { ctx, page, go, errs } = await open(browser, { ...PHONE, colorScheme: "light", reducedMotion: "reduce" }, `/?season=${season}`);
+    await go();
+    // The canvas comes when the scene is near the view.
+    await page.locator(`.wild-${work}`).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const scene = page.locator(`.wild-${work} canvas`).first();
+    await expect(scene).toBeVisible();
+    const cells = () => scene.evaluate((c, [r, g, b]) => {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] === r && d[i + 1] === g && d[i + 2] === b && d[i + 3] === 255) n++;
+      return n / (d.length / 4);
+    }, rgb(palettes[season].light.ray));
+    await expect.poll(cells).toBeGreaterThan(0.01);
+    expect(await cells()).toBeLessThan(0.04);
+    expect(errs).toEqual([]);
+    await ctx.close();
+  });
+
 for (const [name, options] of [["phone", PHONE], ["desktop", DESKTOP]]) {
   test(`the light goes with the snake (${name})`, async ({ browser }) => {
     const { ctx, page, go, errs } = await open(browser, { ...options, colorScheme: "dark" }, "/?season=winter");
@@ -125,17 +147,14 @@ test.describe("a press", () => {
       await el.hover();
       await page.mouse.down();
       expect((await el.evaluate(band)).x).toBe("-24px");
-      await page.mouse.up();
-      const way = await el.evaluate(async (e) => {
-        const seen = new Set();
-        for (let t0 = performance.now(); performance.now() - t0 < 700; ) {
-          seen.add(getComputedStyle(e, "::after").translate);
-          await new Promise(requestAnimationFrame);
-        }
-        return [...seen];
+      // The browser tells when the band starts and ends its way, also when it draws few frames.
+      await el.evaluate((e) => {
+        window.way = [];
+        for (const type of ["transitionrun", "transitionend"]) e.addEventListener(type, (ev) => { if (ev.pseudoElement === "::after" && ev.propertyName === "translate") window.way.push([type, ev.elapsedTime]); });
       });
-      expect(way.length).toBeGreaterThan(3);
-      expect(way.at(-1)).toBe("100%");
+      await page.mouse.up();
+      await expect.poll(() => page.evaluate(() => window.way)).toEqual([["transitionrun", 0], ["transitionend", 0.42]]);
+      expect((await el.evaluate(band)).x).toBe("100%");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
       await ctx.close();
     });

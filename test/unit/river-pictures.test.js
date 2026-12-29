@@ -51,6 +51,21 @@ describe.each(["wide", "narrow"])("the river (%s)", (kind) => {
     expect(v.dam.built).toBe(4);
     expect(sum(g)).toMatchSnapshot();
   });
+  it("has the light on the rock beside a fall and on the logs, not where the ground goes out", () => {
+    const { bg } = createRiver(kind), lit = [];
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (bg.a[y * L.w + x] === T.ray) lit.push([x, y]);
+    const logs = lit.filter(([x, y]) => Math.abs(x - L.dam) < 50 && y > L.up - 6 && y < L.bed + 3);
+    expect(logs.length).toBeGreaterThan(60);
+    // The right half of the heap has most of it.
+    expect(logs.filter(([x]) => x > L.dam).length).toBeGreaterThan(logs.length * 0.6);
+    const falls = lit.filter(([x]) => [L.fall[0], L.last[0]].some((f) => x < f && x > f - 12));
+    expect(falls.length).toBeGreaterThan(kind === "narrow" ? 120 : 20);
+    // No row across the ground, and nothing at the right edge of the picture.
+    const row = new Uint16Array(L.h);
+    for (const [, y] of lit) row[y]++;
+    expect(Math.max(...row)).toBeLessThan(L.w / 6);
+    expect(lit.filter(([x, y]) => x > L.w - 5 && y > L.pool.top + 4)).toEqual([]);
+  });
   it("a catch shows much more of the mark colour than the small ring", () => {
     const v = createRiver(kind), g = grid(L.w, L.h);
     paintRiver(v, g);

@@ -1,50 +1,50 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the river (narrow) > a dam with more logs has calmer water 1`] = `"c30bd2e0"`;
+exports[`the river (narrow) > a dam with more logs has calmer water 1`] = `"ed0bf860"`;
 
 exports[`the river (narrow) > a play: a real fix, a dive, a lucky fix, a second dive at the edge 1`] = `
 [
-  "accc5fe8 f6928317 dedbbae6 70fcd27d 1cb36d71 093e1757 baef0aa0 3e28855e",
-  "5e7a153d b14c9e09 67a39ba8 774f2bd9 8f71a0a1 4dd6779f 9b7e8d9a ea11c1ea",
-  "4b204848 9fdb1261 179bc66f 9f8a2a09 789a779c fe39ae02 7765ed5b afa4aecd",
-  "46558ada bf2e1775 f2796032 4cdf0b5d 1ab3de4a 860bf4ef 9c9201d5 7370b79e",
-  "a864c0c5 11aa7b4c 6fce2c34 a9c82e91 35b2d476 9668db78 7eb55afc e04608b2",
-  "7e783702 36c7cafa 36238974 cd252489 6a4bb833 110f9e56 14f9a461 dd70dfac",
-  "3c0f8d4f 7457ec1c 8fe3fc9b 9576d80d 3376760b 4b60a803 ec0ca6a6 921021f2",
-  "692500c9 606d3a48 ffdba525 77062f6f f95e2c1b 3b6a15b5 c133a8ee 69dcdd50",
-  "1f8ac1f6 5cead682 f3d0116e 0e71f16d e57a7a01 973af942 12011f01 5eb0e49c",
-  "b881d888 734f587a 57eb6cea 67aaef2d 0da403a5 8990da60 e42190f9 3d3579fb",
-  "ddc90149 173d42e2 6d129f12 6979ca64 888be4f2 e2516345 a417f6dc beb48481",
-  "e3f178ee eb30b456 26737f70 03ccc97b 132a0b8b bb838ae1 e96369b8 76417921",
-  "8d369d09 1514a6b6 e4da3e30 f9a3c8e6 70f4981c 2604f0b9 1470fd7a 6260c6be",
-  "c54ee979 a278cd52 f649a842 2ca4f687 e8dafef4 7263b429",
+  "b692f374 eccc2f8b c485167a 6aa27ee1 06edc1ed 1360bbcb a0b1a63c 247629c2",
+  "4424b9a1 ab123295 7dfd3734 6d118745 952f0c3d 5788db03 81202106 f04f6d76",
+  "517ee4d4 8585befd 0dc56af3 85d48695 62c4db00 e467029e b7bdfb63 81a4844d",
+  "6855a05a 912e3df5 dc794ab2 62df21dd 34b3f4ca a80bde6f b2922b55 5d709d1e",
+  "8664ea45 3faa51cc 41ce06b4 87c80411 1bb2fef6 b868f1f8 50b5707c ce462232",
+  "50781d82 18c7e07a 1823a3f4 e3250e09 444b92b3 3f0fb4d6 3af98ee1 f370f52c",
+  "120fa7cf 5a57c69c a1e3d61b bb76f28d 1d765c8b 65608283 c20c8c26 bc100b72",
+  "47252a49 4e6d10c8 d1db8fa5 590605ef d75e069b 156a3f35 ef33826e 47dcf7d0",
+  "318aeb76 72eafc02 ddd03bee 2071dbed cb7a5081 976d8b41 ab1204d8 ff79f927",
+  "b96e564c 9e180944 56f4c60a 22606d50 23a42925 a790f0e0 ca21ba79 1335537b",
+  "f3c92bc9 393d6862 4312b592 4779e0e4 a68bce72 cc5149c5 8a17dc5c 90b4ae01",
+  "cdf1526e c5309ed6 087355f0 2dcce3fb 3d2a210b 9583a061 c7634338 584153a1",
+  "a336b789 3b148c36 cada14b0 d7a3e266 5ef4b29c 0804da39 3a70d7fa 4c60ec3e",
+  "eb4ec3f9 8c78e7d2 d84982c2 02a4dc07 c6dad474 5c639ea9",
 ]
 `;
 
-exports[`the river (narrow) > the first picture is the first moving frame 1`] = `"29e19f07"`;
+exports[`the river (narrow) > the first picture is the first moving frame 1`] = `"33bf339b"`;
 
-exports[`the river (wide) > a dam with more logs has calmer water 1`] = `"0e50a13c"`;
+exports[`the river (wide) > a dam with more logs has calmer water 1`] = `"4a9ac9ba"`;
 
 exports[`the river (wide) > a play: a real fix, a dive, a lucky fix, a second dive at the edge 1`] = `
 [
-  "9db7d8ac bb8b723a 53d3410a 3a0f4ded 8d235a6c 7072934d 7f6e3d42 d1842a4a",
-  "54e02e67 d53fc10d 322825e8 94a2ad66 34eb6175 6a486731 70dc6cda 59f8c6a2",
-  "95b7eead 8f046e51 8edf7694 bfe1ede4 e0e09d65 295ef46a fa1da172 4985ead0",
-  "5e6b1339 cc743f40 e8372ddd 23256a75 2c2cfeda 0784b2ca 2146016d 389b724b",
-  "49dc8af5 140e38a3 e3c4b72e d1db2bf9 fb080647 723ed8e2 5bd20193 5a3907d8",
-  "1c8dcf10 4a63a444 6b301c88 60ab6b2f 1532fb1d d2736f21 5368e644 0f7023b2",
-  "8abe3b4a 8174eb6b 5ae38a6a a94e6382 e77dce66 d974ca5b ecfa5979 d6b063af",
-  "c0523f9d 873d08bb 75729ac7 cefa5959 93d2471f cefbf6ca 4aaad2e6 5f36ae97",
-  "15ac4860 f501986a bace7157 e8d13f36 d977278d 22efa579 3f5280bd b4fac383",
-  "9ca75bcc d6477d68 ce99516b 17a3250a 2c79871a 646c1c63 3941c0aa ffe19862",
-  "635b8fda eb01ea96 7c46fbed d463c997 07a1034d 777f8921 ae047c83 7ba93278",
-  "d642fc5d 5fb2b5c9 2a210901 e8efff65 172ffb75 04c8a3da 2a7a7dd5 d23bc141",
-  "f13633c7 08b7689b b14f18ed e94190e1 d81b8a46 7d571be4 5003c6ed 428e0026",
-  "8d6ce139 f214ec94 a46cc88c 1774cec0 5ffc053e c6d12498",
+  "12af5fe3 a61ccc64 e5080c44 9acf16c5 d98907da abdd39fc 0b3641fd c254f77f",
+  "4f8d7a66 ea7f18ee b5d694a0 9ab13847 41d4c7d8 d5ca7d9e 4b9ba226 115db6a3",
+  "1fb4c2ac ea3beb95 59baa0a8 a949dbba 6ff81a2a 0620a394 29216be3 971420f7",
+  "e0979188 4348ead4 0cb943f9 963f2ffe 06a69cc0 35ffb044 9fb7336e 5e5172ad",
+  "da798a42 ed602100 f02bc598 c0bb6010 9bf59166 6df04d36 07ec3778 c6d426dc",
+  "fe3dae90 d45de41d 76618a3a 8f907078 0610c216 36fd0105 b7e68860 6f92de9b",
+  "ef7c63ab 9bb22c32 f1f7e8db ee9db2d0 5dd0e77a 7061e802 0d6f9c13 7aa744f8",
+  "3caf3c95 1a88f3e6 902ebe04 d84b76e3 d078e0a3 2a7598ee da4dc7fb 384e7f25",
+  "f7fc756e 118ff64e 5831f2fc dbed2211 0fb15baf 409f2646 acb9c36a 2817e287",
+  "8bdc7270 83bddf92 45faac05 833ca842 2dbdab45 0da07e56 927e7160 ccab54be",
+  "f929e2bf f4cf7f42 98c895c9 13905af1 1465a280 22852bdb cd187748 3f4021d2",
+  "3cdc6993 d1b98199 c1a905f6 0bf50350 064fb09c ba3991d9 76444b3e cef9025f",
+  "515a63a2 5f3fe8f9 6ac4e087 b1932a52 1e80631c 99d975c0 80cd2d43 ea23a4a8",
+  "1c5b9f98 fce13f55 9bd5c287 95c05e7c 33a5b5f2 161fcf36",
 ]
 `;
 
-exports[`the river (wide) > the first picture is the first moving frame 1`] = `"538c6c3a"`;
+exports[`the river (wide) > the first picture is the first moving frame 1`] = `"21a9afdf"`;
 
 exports[`the two animals 1`] = `
 [

@@ -58,7 +58,7 @@
       "raised": "#f0d5af",
       "line": "#d8c0a2",
       "onAccent": "#ffffff",
-      "ray": "#4c9f00"
+      "ray": "#cc086c"
     },
     "dark": {
       "surface": "#0a121f",
@@ -69,7 +69,7 @@
       "raised": "#181f2a",
       "line": "#353a40",
       "onAccent": "#0a121f",
-      "ray": "#b0f902"
+      "ray": "#fd2d8c"
     }
   },
   "autumn": {
@@ -82,7 +82,7 @@
       "raised": "#f6ddb6",
       "line": "#dbc3a2",
       "onAccent": "#ffe6bd",
-      "ray": "#033ffe"
+      "ray": "#1c58fc"
     },
     "dark": {
       "surface": "#0f1214",
