@@ -388,9 +388,26 @@ main,
   --down: 3;
 }
 .sign-hung[aria-current] > span {
+  animation: sign-drop 280ms steps(1);
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: inset calc(-1 * var(--c)) calc(-1 * var(--c)) var(--ray);
+}
+/* The sign falls on its ropes, one cell too far, and then it hangs still. */
+@keyframes sign-drop {
+  0% {
+    translate: 0 var(--c);
+  }
+  25% {
+    translate: 0 calc(3 * var(--c));
+  }
+  45% {
+    translate: 0 calc(4 * var(--c));
+  }
+  75%,
+  100% {
+    translate: 0 calc(3 * var(--c));
+  }
 }
 @media (hover: hover) {
   .sign-hung:hover {

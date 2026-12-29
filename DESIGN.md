@@ -80,7 +80,7 @@ The page goes to the edges of the glass. The areas of the notch and the home bar
 
 The bar is a branch of the place with a wood sign for each section, and one sign for the light mode (`src/lib/bar.js`, `src/components/Bar.astro`). It stays at the upper edge while the page goes by. The branch has the tones, the snow, the leaves and the light of the season.
 
-- The sign of the current section hangs 3 cells lower and has the accent. Its link has `aria-current`. On the first screen no sign is lit.
+- The sign of the current section falls 3 cells, goes one cell too far, and then hangs still. It has the accent. Its link has `aria-current`. On the first screen no sign is lit.
 - The bar is as high as it was before (3.5 rem). The words are the largest thing in it. It has no plate and no blur behind the signs.
 - Each sign has a press area of 44 px or more, from the upper edge to its lower side.
 - Do not add a fourth word: on a phone of 320 px the row is full.
