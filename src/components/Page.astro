@@ -47,7 +47,8 @@ const cards = items.filter((w: any) => !SCENES.includes(w.id));
 // One place goes down behind the scenes. A page with cards has no such place: a card stands on the plain page.
 const onePlace = scenes.length > 0 && cards.length === 0;
 const email = encodeEmail(site.email.user, site.email.domain);
-const resumeUrl = `/resume/${resume.file}`;
+// A variant with "resume": null has no Resume button and no resume window.
+const resumeUrl = resume && `/resume/${resume.file}`;
 
 const repos = await fetchRepos(site.githubUser);
 const leadNames = items.map((w: any) => w.repo?.split("/").pop()).filter(Boolean);
@@ -137,9 +138,9 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
           </div>
         </div>
         <div class="actions">
-          <a class="btn" href={resumeUrl} data-resume aria-haspopup="dialog">
+          {resume && <a class="btn" href={resumeUrl} data-resume aria-haspopup="dialog">
             <Icon name="file" />Resume
-          </a>
+          </a>}
           <a class="act" href={site.links.github}><Icon name="github" />GitHub</a>
           <a class="act" href={site.links.linkedin}><Icon name="linkedin" />LinkedIn</a>
           <a class="act" href="#contact" data-u={email.u} data-d={email.d}><Icon name="mail" />Email</a>
@@ -243,7 +244,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
     <p>Built with Astro{cards.length > 0 && " and three.js"}. Spectre tiling from Smith, Myers, Kaplan and Goodman-Strauss (2023). <a href="/THIRD-PARTY-NOTICES.txt">Third-party notices</a></p>
   </footer>
 
-  <dialog id="resume" class="sheet resume" closedby="any" aria-labelledby="resume-h">
+  {resume && <dialog id="resume" class="sheet resume" closedby="any" aria-labelledby="resume-h">
     <div class="sheet-bar">
       <h2 id="resume-h">Resume <span class="ver">{resume.date}</span></h2>
       <div class="sheet-actions">
@@ -260,7 +261,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
         <p>This browser shows a picture of the resume. Use Open in new tab or Download for the PDF.</p>
       </div>
     </div>
-  </dialog>
+  </dialog>}
 
   {items.map((w: any) => (
     <dialog id={`case-${w.id}`} class="sheet case" closedby="any" aria-labelledby={`case-h-${w.id}`} data-case={w.id}>

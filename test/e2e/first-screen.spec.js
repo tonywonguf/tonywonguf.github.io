@@ -74,7 +74,7 @@ test.describe("the picture", () => {
       for (const javaScriptEnabled of [false, true]) {
         const { ctx, page } = await open(browser, { ...options, javaScriptEnabled, reducedMotion: "reduce", colorScheme: "dark" }, "/?season=winter");
         if (javaScriptEnabled) await floorIsLive(page);
-        else for (const link of ["Resume", "GitHub", "LinkedIn", "Email"]) await expect(page.locator(".hero .actions").getByRole("link", { name: link })).toBeVisible();
+        else for (const link of ["GitHub", "LinkedIn", "Email"]) await expect(page.locator(".hero .actions").getByRole("link", { name: link })).toBeVisible();
         const { x, y, width, height } = await page.locator(".floor").boundingBox();
         const clip = { x, y, width, height: Math.min(height, options.viewport.height - y) };
         const png = await page.screenshot({ clip });

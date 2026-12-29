@@ -24,6 +24,8 @@ const cardPage = `/r/${cardVariant.slug}/`;
 const reviewSlug = readdirSync("src/pages/p")[0].replace(".astro", "");
 const manifest = JSON.parse(readFileSync("public/resume/manifest.json", "utf8"));
 const resumeFile = (id) => manifest.versions.find((v) => v.id === id).file;
+// The resume tests run again when the main page names a resume.
+const hasResume = main.resume !== null;
 // A dialog has finished its fade-in. Poll the number, not the exact string "1": a slow CI
 // runner reads 0.29, 0.80, 0.99 while the transition runs.
 const opaque = (loc) =>
@@ -37,7 +39,7 @@ test.describe("first screen (G1)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tony Wong");
     await expect(page.locator(".line")).toHaveText(main.hero);
     // With scripts, Resume opens a dialog, so it is a button; the others are links.
-    await expect(page.locator(".hero .actions").getByRole("button", { name: "Resume" })).toBeInViewport();
+    if (hasResume) await expect(page.locator(".hero .actions").getByRole("button", { name: "Resume" })).toBeInViewport();
     for (const name of ["GitHub", "LinkedIn", "Email"]) {
       const l = page.locator(".hero .actions").getByRole("link", { name });
       await expect(l).toBeInViewport();
@@ -59,18 +61,33 @@ test.describe("first screen (G1)", () => {
     await page.goto("/");
     await expect(page.locator(".hero a[data-u]")).toHaveAttribute("href", `mailto:${address}`);
   });
-  test("works without JavaScript: content shows and Resume opens the PDF", async ({ browser }) => {
+  test("works without JavaScript: content shows, and Resume opens the PDF when there is one", async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Selected work" })).toBeVisible();
-    await expect(page.locator("a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(main.resume)}`);
+    if (hasResume) await expect(page.locator("a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(main.resume)}`);
     await expect(page.locator(".noscript-hint")).toBeVisible();
     await ctx.close();
   });
 });
 
+test.describe("no resume", () => {
+  test.skip(hasResume, "the site has a resume");
+  test("no page offers a resume, and the old files are gone", async ({ page, request }) => {
+    for (const path of ["/", ...hidden.map((v) => `/r/${v.slug}/`)]) {
+      await page.goto(path);
+      await expect(page.locator(".hero .actions a").first()).toBeVisible();
+      await expect(page.locator("[data-resume], dialog#resume, a[href*='/resume/']")).toHaveCount(0);
+      await expect(page.locator(".hero .actions")).not.toContainText("Resume");
+    }
+    for (const id of ["ai-tooling", "backend", "infra"])
+      for (const end of [".pdf", "-p1.webp"]) expect((await request.get(`/resume/TonyWong_Resume-${id}${end}`)).status()).toBe(404);
+  });
+});
+
 test.describe("resume sheet (G5)", () => {
+  test.skip(!hasResume, "the site has no resume now");
   test("opens, offers new tab and download with the right name, closes with Escape", async ({ page }) => {
     await page.goto("/");
     const btn = page.locator(".hero a[data-resume]");
@@ -283,10 +300,11 @@ test.describe("keyboard (G10)", () => {
     const names = order.map((s) => s.split("|")[0]);
     // Pass 9: no season switcher; the light and dark button follows the nav.
     expect(names[4]).toMatch(/^Switch to (light|dark) mode$/);
-    expect([...names.slice(0, 4), ...names.slice(5, 10)]).toEqual(["Skip to work", "Work", "About", "Contact", "Resume", "GitHub", "LinkedIn", "Email", "Feed the snake"]);
+    const r = hasResume ? ["Resume"] : [], end = 9 + r.length;
+    expect([...names.slice(0, 4), ...names.slice(5, end)]).toEqual(["Skip to work", "Work", "About", "Contact", ...r, "GitHub", "LinkedIn", "Email", "Feed the snake"]);
     // The first project: its name, its repository, and then the text box to try it.
     const { title } = work[main.work[0]];
-    expect(names.slice(10, 13)).toEqual([title, `${title} on GitHub`, "A prompt for the spider"]);
+    expect(names.slice(end, end + 3)).toEqual([title, `${title} on GitHub`, "A prompt for the spider"]);
     expect(order.every((s) => s.endsWith("|true"))).toBe(true);
   });
   test("skip link moves to the work section", async ({ page }) => {
@@ -374,7 +392,7 @@ test.describe("variants (G6)", () => {
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
       await expect(page.locator(".line")).toHaveText(v.hero);
-      await expect(page.locator(".hero a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(v.resume)}`);
+      if (v.resume) await expect(page.locator(".hero a[data-resume]")).toHaveAttribute("href", `/resume/${resumeFile(v.resume)}`);
       await expect(page.locator(".about-text p").first()).toHaveText(v.about[0]);
       // The scenes come first, then the cards.
       const titles = await page.locator("#work h3").getByRole("button").allTextContents();
