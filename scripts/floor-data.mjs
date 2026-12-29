@@ -88,7 +88,7 @@ for (const [name, layout] of Object.entries(F.LAYOUTS)) {
   const only = (code) => (c) => (c === code ? 255 : 0);
   // Each layer is two pictures, one above the other. Chrome counts the largest picture or text of
   // the page, and one picture of the full floor is larger than the name: then the speed gate fails.
-  const half = 4 * Math.ceil(rows / 8); // whole screen pixels also at 1.75 for each CSS px, so no seam
+  const half = 4 * Math.floor(rows / 8); // whole screen pixels also at 1.75 for each CSS px, so no seam
   const two = (f) => `${part(0, half, f)},${part(half, rows - half, f)}`;
   const layers = { t: strength, a: only(F.ACCENT), s: only(F.SIGNAL), k: only(F.INK), w: only(F.SHINE), r: night, d: day };
   const css = [

@@ -44,6 +44,23 @@ describe("the layouts", () => {
           }
     }
   });
+  it.each([["tall", 195], ["wide", 480]])("%s: the upper end is a rim of whole tiles behind the top bar, not a straight line", (name, width) => {
+    const view = viewOf(made[name], width);
+    // For each column, the first row with a tile that is down.
+    const rim = Array.from({ length: view.cols }, (_, x) => {
+      for (let y = 0; ; y++) if (view.down[view.ids[y * view.cols + x]] === 1) return y;
+    });
+    expect(Math.min(...rim)).toBeGreaterThan(0);
+    expect(Math.max(...rim)).toBeLessThan(2.5 * F.EAVES);
+    expect(new Set(rim).size).toBeGreaterThan(12);
+    const flat = rim.filter((y, x) => x && y === rim[x - 1]);
+    let longest = 0;
+    rim.reduce((n, y, x) => (longest = Math.max(longest, y === rim[x - 1] ? n + 1 : 1), y === rim[x - 1] ? n + 1 : 1), 0);
+    expect(flat.length).toBeLessThan(0.75 * rim.length);
+    expect(longest).toBeLessThan(12);
+    // Each of its tiles is whole.
+    for (const k of new Set(view.ids.subarray(0, view.cols * 2 * F.EAVES))) if (view.down[k]) expect(Math.min(...view.tiles[k].poly.map((p) => p[1]))).toBeGreaterThan(1);
+  });
   it.each(["tall", "wide"])("%s: a larger height only changes the rows of the lip", (name) => {
     const { layout, tiles } = made[name];
     const last = F.lay(layout, tiles, layout.ends.at(-1));
@@ -62,7 +79,7 @@ describe("the layouts", () => {
     },
   );
   it("each screen names rows that its layout has, and the first one is complete", () => {
-    expect(F.SCREENS[0]).toMatchObject({ c: 2, floor: "tall", rows: 326 });
+    expect(F.SCREENS[0]).toMatchObject({ c: 2, floor: "tall", rows: 342 });
     let floor = "";
     for (const s of F.SCREENS) {
       floor = s.floor ?? floor;
@@ -104,10 +121,10 @@ describe("playground", () => {
 
 describe("inside", () => {
   it("needs the middle of the tile on the screen and below the top bar", () => {
-    expect(F.inside({ mid: [98, 20] }, 100)).toBe(true);
-    expect(F.inside({ mid: [-99, 20] }, 100)).toBe(false);
-    expect(F.inside({ mid: [0, 4] }, 100)).toBe(false);
-    expect(F.inside({ mid: [0, 5] }, 100)).toBe(true);
+    expect(F.inside({ mid: [98, 40] }, 100)).toBe(true);
+    expect(F.inside({ mid: [-99, 40] }, 100)).toBe(false);
+    expect(F.inside({ mid: [0, F.EAVES + 4] }, 100)).toBe(false);
+    expect(F.inside({ mid: [0, F.EAVES + 5] }, 100)).toBe(true);
   });
 });
 
@@ -444,7 +461,7 @@ describe("the still picture", () => {
       return Math.min(png.readUInt32BE(16), 206) * png.readUInt32BE(20);
     });
     expect(sizes.length).toBeGreaterThan(14);
-    expect(Math.max(...sizes)).toBeLessThan(31000);
+    expect(Math.max(...sizes)).toBeLessThan(32000); // the name has 32448 in Chrome
   });
 });
 
@@ -452,9 +469,9 @@ describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
   it("the layouts, the screens and the fruit", () => {
-    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("135aae9c2bbcae23");
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("e896e47338e33f69");
   });
-  it.each([["tall", 195, "9e7a3d7355f935b9"], ["wide", 427, "c0af9c2b3384a0a9"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "3b39d8055ea0ca0e"], ["wide", 427, "1cd3f738bdbaaeb3"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);
@@ -485,6 +502,6 @@ describe("golden pictures", () => {
   it("the weather of each season in each mode", () => {
     const view = viewOf(made.wide, 300);
     const all = Object.keys(F.FRUITS).flatMap((season) => ["dark", "light"].map((mode) => F.weather(view, F.newLook(view.tiles.length, season), mode, 7.3, 24)));
-    expect(sha(all)).toBe("a2e87584fcb97a01");
+    expect(sha(all)).toBe("11b82e14dcf8bfd7");
   });
 });

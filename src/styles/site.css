@@ -238,7 +238,7 @@ ul[role="list"] {
 }
 .floor {
   position: absolute;
-  inset: var(--bar) 0 auto 0;
+  inset: calc(var(--bar) - 16 * var(--c)) 0 auto 0;
   height: calc(var(--rows) * var(--c));
   overflow: hidden;
   image-rendering: pixelated;
@@ -508,7 +508,7 @@ main,
 /* Hero: the words stand in the clearing of the floor. The rows are in cells, and they must
    agree with the boxes in LAYOUTS (src/lib/floor.js): no tile is behind a word. */
 .hero {
-  min-height: calc(var(--rows) * var(--c));
+  min-height: calc((var(--rows) - 16) * var(--c));
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

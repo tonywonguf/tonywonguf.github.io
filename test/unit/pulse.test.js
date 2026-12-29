@@ -76,7 +76,7 @@ describe("the way of a pulse", () => {
 describe("the tiles below the words", () => {
   it.each(made)("%s: they are the tiles in the window that are not on the floor", (_, view, layout) => {
     const { tiles, down, under, rows } = view;
-    under.forEach((v, k) => expect(v === 1).toBe(!down[k] && tiles[k].poly.every(([, y]) => y < rows)));
+    under.forEach((v, k) => expect(v === 1).toBe(!down[k] && tiles[k].poly.every(([, y]) => y > 1 && y < rows)));
     // Each word has them below it, and no tile is in both groups.
     for (const [x0, y0, x1, y1] of layout.boxes) {
       const at = Math.round((y0 + y1) / 2) * view.cols + Math.round((x0 + x1) / 2) - view.left;
@@ -183,9 +183,9 @@ describe("the pulse on the tiles", () => {
       const mid = (k) => view.tiles[k].mid[1];
       const shown = [...new Set(view.ids)];
       const of = (want) => shown.filter(want).map((k) => p.much[k]);
-      expect(Math.max(...of((k) => view.tiles[k].poly.some(([, y]) => y < -10)))).toBe(0);
+      expect(Math.max(...of((k) => view.tiles[k].poly.some(([, y]) => y < F.EAVES - 10)))).toBe(0);
       expect(Math.max(...of((k) => view.down[k] && view.tiles[k].poly.some(([, y]) => y > view.rows - 8)))).toBeLessThan(0.1);
-      expect(Math.min(...of((k) => mid(k) > 30 && mid(k) < view.rows - 70))).toBe(1);
+      expect(Math.min(...of((k) => mid(k) > F.EAVES + 30 && mid(k) < view.rows - 70))).toBe(1);
       expect(Math.min(...of((k) => view.under[k]))).toBeGreaterThan(0.5);
     }
   });

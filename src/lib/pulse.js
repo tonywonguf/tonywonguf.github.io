@@ -54,7 +54,7 @@ export function ways(tiles, k) {
 }
 
 /** 1 for each tile of the clearing. They lie below the words, and nothing shows them before the first pulse (F.FOUND). */
-export const below = ({ tiles, down, rows }) => Uint8Array.from(tiles, ({ poly }, k) => (!down[k] && poly.every(([, y]) => y < rows) ? 1 : 0));
+export const below = ({ tiles, down, rows }) => Uint8Array.from(tiles, ({ poly }, k) => (!down[k] && poly.every(([, y]) => y > 1 && y < rows) ? 1 : 0));
 
 /** The step of a tile with this height, from -1 (low) to 2 (high). It needs less height to keep a step than to get it. */
 export function level(z, was) {
@@ -88,7 +88,7 @@ export class Pulses {
     this.much = Float64Array.from(tiles, ({ poly }) => {
       const ys = poly.map((p) => p[1]);
       const [top, end] = [Math.min(...ys), Math.max(...ys)];
-      return ease((rows - end) / PULSE.shore) * ease((top + 10) / PULSE.bar);
+      return ease((rows - end) / PULSE.shore) * ease((top - F.EAVES + 10) / PULSE.bar);
     });
     // The cells of a face, without the lines between the tiles.
     this.face = Uint8Array.from(ids, (k, i) => (k >= 0 && ((i + 1) % cols === 0 || ids[i + 1] === k) && (i + cols >= ids.length || ids[i + cols] === k) ? 1 : 0));
