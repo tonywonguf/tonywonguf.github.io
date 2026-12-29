@@ -25,7 +25,9 @@ const said = demo.dictations[0];
 const heard = applyRules(said.heard, parseRules(RULES)).parts;
 const L: any = { kumodesu: LAYOUT, murmel: HILL, saola: DESK };
 // A place in cells for each layout: x from the middle of the scene, y from its top.
-const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${wx - 230};--yw:${wy};--xn:${nx - 108};--yn:${ny}`;
+// A hundredth of a cell is enough. The full numbers cost 0.3 KB in the page.
+const cut = (n: number) => +n.toFixed(2);
+const at = (wx: number, wy: number, nx: number, ny: number) => `--xw:${cut(wx - 230)};--yw:${cut(wy)};--xn:${cut(nx - 108)};--yn:${cut(ny)}`;
 const box = ([wx, wy, ww, wh]: number[], [nx, ny, nw, nh]: number[]) => `${at(wx, wy, nx, ny)};--bw:${ww};--bh:${wh};--bwn:${nw};--bhn:${nh}`;
 const top = (kind: "wide" | "narrow", i: number) => Math.round(HILL[kind].top(HILL[kind].xs[i]));
 // The water that goes from the floor of the saola down into the pool of the river. foot: the

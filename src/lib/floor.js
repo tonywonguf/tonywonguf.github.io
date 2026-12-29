@@ -210,10 +210,15 @@ export const STRENGTH = [0, 110, 30, 78, 78];
  * SLAB on a dark one.
  */
 export const [RAY, RIM, SHADE] = [1, 2, 3].map((n) => SHINE + PALE + n);
-/** The water (src/lib/water.js): the top of a high wave, a wave, and the low place beside it. */
-export const [CREST, WAVE, TROUGH] = [1, 2, 3].map((n) => SHADE + n);
-/** How much of the accent these three have, 0 to 255. A bare tile has 30. */
-export const WATER_STRENGTH = [104, 66, 17];
+/**
+ * The tones of the pulse (src/lib/pulse.js): a high tile, a raised tile, a low tile and the front side
+ * of a raised one. Then a high and a raised tile below the words, and the lines between those tiles.
+ */
+export const [HIGH, UP, LOW, SIDE, UNDER_HIGH, UNDER_UP, SEAM] = [1, 2, 3, 4, 5, 6, 7].map((n) => SHADE + n);
+/** A tile of the clearing that a pulse found: its lines show from then on (below() in src/lib/pulse.js). */
+export const FOUND = 2;
+/** How much of the accent they have, 0 to 255. A bare tile has 30. The words keep a contrast of 4.5 to 1. */
+export const PULSE_STRENGTH = [112, 70, 12, 150, 52, 44, 14];
 
 /**
  * The food for each season, 9 x 9 cells: strawberry, watermelon, persimmon, apple.
@@ -295,7 +300,6 @@ export function newLook(n, season = "winter") {
     length: 1,
     berry: new Uint8Array(n), // a meal that goes through the snake
     food: new Uint8Array(n),
-    up: new Int8Array(n), // how far the water lifts the fruit of a tile, in cells
     route: new Uint8Array(n),
     warm: new Uint8Array(n), // the trail of the pointer: 0, or 1 to GLOW
     hot: -1, // the tile under the pointer
@@ -343,7 +347,7 @@ function lightAt(view, look, x, y) {
 
 /**
  * The code of the cell (x, y) of a window.
- * view = { ids, cols, rows, left, down, tiles }, look = see newLook().
+ * view = { ids, cols, rows, left, down, tiles } and under after the first pulse, look = see newLook().
  */
 export function cell(view, look, x, y) {
   const { ids, cols, left, down } = view;
@@ -356,7 +360,7 @@ export function cell(view, look, x, y) {
   if (r !== k || b !== k) {
     const onR = r >= 0 && down[r] === 1;
     const onB = b >= 0 && down[b] === 1;
-    if (!on && !onR && !onB) return 0;
+    if (!on && !onR && !onB) return [k, r, b].some((v) => v >= 0 && view.under?.[v] === FOUND) ? SEAM : 0;
     const n = link(look, k, X, y);
     const nr = r === k ? n : link(look, r, X, y);
     const nb = b === k ? n : link(look, b, X, y);
@@ -383,7 +387,7 @@ export function cell(view, look, x, y) {
   }
   // The fruit lies on its tile. A line around the tile looked like a broken shape.
   if (look.food[k] && look.season !== null) {
-    const code = FRUIT_CODE[FRUITS[look.season][dy + look.up[k] + 4]?.[dx + 4]];
+    const code = FRUIT_CODE[FRUITS[look.season][dy + 4]?.[dx + 4]];
     if (code) return code;
   }
   if (look.route[k] && far < 3 && !look.food[k]) return ACCENT;

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { describe, it, expect } from "vitest";
 import { BOLD, CAP, DROP, THIN, step, widthOf, write } from "../../src/lib/letters.js";
-import { CELL, EM, FILES, outlines, tables, woff2 } from "../../scripts/pixel-font.mjs";
+import { LETTERS, SIZES, letter } from "../../src/lib/name.js";
+import { CELL, EM, FILES, nameFont, outlines, tables, woff2 } from "../../scripts/pixel-font.mjs";
 import { SECTIONS } from "../../src/lib/bar.js";
 import { MODES, SEASONS, tones } from "../../src/lib/animals/tones.js";
 
@@ -153,6 +154,26 @@ describe("the font files", () => {
     expect(seen.size).toBe(chars.length);
     expect(find("\u4e16".codePointAt(0))).toBe(0);
     expect(find(0x7f)).toBe(0);
+  });
+});
+
+describe("the font of the name", () => {
+  it.each(Object.entries(SIZES))("%s: it is small, and each letter has its width and its outline", (_, size) => {
+    const file = nameFont(size), t = readFont(file);
+    expect(file.length).toBeLessThan(700);
+    expect(t.maxp.readUInt16BE(4)).toBe(LETTERS.length + 2); // with the empty glyph and the space
+    const unit = t.head.readUInt16BE(18) / size.em;
+    expect(unit % 1).toBe(0); // one cell of the page is a whole number of units
+    const chars = [" ", ...LETTERS].sort();
+    chars.forEach((c, i) => {
+      const id = i + 1, at = t.loca.readUInt32BE(id * 4), end = t.loca.readUInt32BE(id * 4 + 4);
+      expect(t.hmtx.readUInt16BE(id * 4), c).toBe((c === " " ? size.space : letter(c, size).step) * unit);
+      if (c === " ") return expect(end).toBe(at);
+      const { rows } = letter(c, size), used = rows.map((r) => r.includes("#"));
+      expect(t.glyf.readInt16BE(at + 8), c).toBe((size.cap - used.indexOf(true)) * unit);
+      expect(t.glyf.readInt16BE(at + 4), c).toBe((size.cap - 1 - used.lastIndexOf(true)) * unit);
+      expect(t.glyf.readInt16BE(at + 6) - t.glyf.readInt16BE(at + 2), c).toBe(rows[0].length * unit);
+    });
   });
 });
 

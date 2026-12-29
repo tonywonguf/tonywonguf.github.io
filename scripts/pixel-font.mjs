@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
 import { BOLD, CAP, DROP, THIN, step } from "../src/lib/letters.js";
+import { LETTERS, letter } from "../src/lib/name.js";
 
 // The em is 10 cells: font-size 10 cells gives whole cells. With 16 units for a cell, each step of an
 // outline fits in one byte.
@@ -57,8 +58,9 @@ const packed = (xs, ys) => {
   return [u8(...xs.map((x, i) => 1 | flag(x, 2, 16) | flag(ys[i], 4, 32))), bytes(xs), bytes(ys)];
 };
 
-function glyph(rows) {
-  const lines = outlines(rows).map((l) => l.map(([x, y]) => [x * CELL, (CAP - y) * CELL]));
+/** cell: the units of a cell. cap: the rows above the base line. */
+function glyph(rows, { cell = CELL, cap = CAP } = {}) {
+  const lines = outlines(rows).map((l) => l.map(([x, y]) => [x * cell, (cap - y) * cell]));
   if (!lines.length) return { data: Buffer.alloc(0), box: null, points: 0, lines: 0 };
   const all = lines.flat(), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
   const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -70,11 +72,17 @@ function glyph(rows) {
 }
 
 /** The tables of the font, by name. */
-export function tables(font, { family, weight }) {
+export function tables(font, about) {
+  const { family, weight } = about;
   const chars = [" ", ...Object.keys(font).filter((c) => c !== " ")].sort((a, b) => a.codePointAt(0) - b.codePointAt(0));
   const none = ["#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####", ".....", "....."];
-  const glyphs = [none, ...chars.map((c) => font[c] ?? [])].map(glyph);
+  const glyphs = [none, ...chars.map((c) => font[c] ?? [])].map((rows) => glyph(rows));
   const wide = [none[0].length + 1, ...chars.map((c) => step(font, c))].map((n) => n * CELL);
+  return pack({ chars, glyphs, wide, em: EM, ascent: ASCENT, descent: DESCENT, cell: CELL, cap: CAP, family, weight });
+}
+
+/** The tables from the finished glyphs. The first glyph is the one for a character that is not there. */
+export function pack({ chars, glyphs, wide, em, ascent, descent, cell, cap, family, weight }) {
   const boxes = glyphs.map((g) => g.box).filter(Boolean);
   const box = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...boxes.map((b) => b[k])));
   let at = 0;
@@ -95,19 +103,29 @@ export function tables(font, { family, weight }) {
   const bold = weight > 400 ? 1 : 0;
   return {
     cmap: join(u16(0, 1, 3, 1), u32(12), u16(4, map.length + 6, 0), map),
-    head: join(u32(0x10000, 0x10000, 0, 0x5f0f3cf5), u16(0x080b, EM), u32(0, 0, 0, 0), u16(...box, bold, 8, 2, 1, 0)),
-    hhea: join(u32(0x10000), u16(ASCENT, -DESCENT, 0, Math.max(...wide), box[0], 0, box[2], 1, 0, 0, 0, 0, 0, 0, 0, glyphs.length)),
+    head: join(u32(0x10000, 0x10000, 0, 0x5f0f3cf5), u16(0x080b, em), u32(0, 0, 0, 0), u16(...box, bold, 8, 2, 1, 0)),
+    hhea: join(u32(0x10000), u16(ascent, -descent, 0, Math.max(...wide), box[0], 0, box[2], 1, 0, 0, 0, 0, 0, 0, 0, glyphs.length)),
     hmtx: join(...glyphs.map((g, i) => u16(wide[i], g.box?.[0] ?? 0))),
     maxp: join(u32(0x10000), u16(glyphs.length, Math.max(...glyphs.map((g) => g.points)), Math.max(...glyphs.map((g) => g.lines)), 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0)),
     name: join(u16(0, words.length, 6 + 12 * words.length), ...names, ...words.map((w) => w[1])),
     "OS/2": join(
-      u16(4, 5 * CELL, weight, 5, 0, 6 * CELL, 6 * CELL, 0, CELL, 6 * CELL, 6 * CELL, 0, 3 * CELL, CELL, 3 * CELL, 0), Buffer.alloc(10), u32(1, 0, 0, 0), Buffer.from("TWpx"),
-      u16(bold ? 0x20 : 0x40, codes[0], codes.at(-1), ASCENT, -DESCENT, 0, ASCENT, DESCENT), u32(1, 0), u16(5 * CELL, CAP * CELL, 0, 32, 1),
+      u16(4, 5 * cell, weight, 5, 0, 6 * cell, 6 * cell, 0, cell, 6 * cell, 6 * cell, 0, 3 * cell, cell, 3 * cell, 0), Buffer.alloc(10), u32(1, 0, 0, 0), Buffer.from("TWpx"),
+      u16(bold ? 0x20 : 0x40, codes[0], codes.at(-1), ascent, -descent, 0, ascent, descent), u32(1, 0), u16(5 * cell, cap * cell, 0, 32, 1),
     ),
-    post: join(u32(0x30000, 0), u16(-CELL, CELL), u32(0, 0, 0, 0, 0)),
+    post: join(u32(0x30000, 0), u16(-cell, cell), u32(0, 0, 0, 0, 0)),
     glyf: join(...glyphs.map((g) => g.data)),
     loca: u32(...places),
   };
+}
+
+/** The font of the name, for one of the sizes in src/lib/name.js. A cell is 4 units, so each step fits in one byte. */
+export function nameFont(size) {
+  const cell = 4;
+  const chars = [" ", ...LETTERS].sort();
+  const cut = Object.fromEntries([...LETTERS].map((c) => [c, letter(c, size)]));
+  const glyphs = [[], ...chars.map((c) => cut[c]?.rows ?? [])].map((rows) => glyph(rows, { cell, cap: size.cap }));
+  const wide = [size.space, ...chars.map((c) => cut[c]?.step ?? size.space)].map((n) => n * cell);
+  return woff2(pack({ chars, glyphs, wide, em: size.em * cell, ascent: size.cap * cell, descent: (size.em - size.cap) * cell, cell, cap: size.cap, family: "Name", weight: 700 }));
 }
 
 const KNOWN = ["cmap", "head", "hhea", "hmtx", "maxp", "name", "OS/2", "post", "cvt ", "fpgm", "glyf", "loca"];
