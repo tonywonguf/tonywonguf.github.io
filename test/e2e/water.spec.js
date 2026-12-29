@@ -55,7 +55,7 @@ for (const [name, options, places] of VIEWS) {
       expect((await wordsOnFloor(page)).filter((w) => w.tiles)).toEqual([]);
       await page.waitForTimeout(150);
     }
-    // The snake runs to three fruits and leaves a wake, then the water has 6 s.
+    // The snake runs to three fruits, and the water has 6 s after the last one.
     await expect(floor(page)).toHaveAttribute("data-water", "still", { timeout: 25000 });
     expect(await crests(page)).toBe(0);
     expect(errs).toEqual([]);
@@ -122,5 +122,17 @@ test("a visitor who turns motion off gets still water at once", async ({ browser
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(floor(page)).toHaveAttribute("data-water", "still");
   expect(await crests(page)).toBe(0);
+  await ctx.close();
+});
+
+test("a window that changes its size gets still water, and the next fruit makes waves again", async ({ browser }) => {
+  const { ctx, page, errs } = await open(browser, DESKTOP);
+  await page.mouse.click(150, 500);
+  await expect(floor(page)).toHaveAttribute("data-water", "moving");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(floor(page)).toHaveAttribute("data-water", "still");
+  await page.mouse.click(60, 650);
+  await expect(floor(page)).toHaveAttribute("data-water", "moving");
+  expect(errs).toEqual([]);
   await ctx.close();
 });

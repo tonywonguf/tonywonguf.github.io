@@ -55,7 +55,9 @@ export class Water {
     this.steps = 0;
     const { ids, cols, rows, down } = view;
     const mid = set.node >> 1;
-    this.floor = Uint8Array.from(ids, (k) => (k >= 0 && down[k] === 1 ? 1 : 0)); // the cells of the floor
+    // Plain loops: this runs when the page starts, and a callback for each cell is ten times slower.
+    this.floor = new Uint8Array(ids.length); // the cells of the floor
+    for (let c = 0; c < ids.length; c++) if (ids[c] >= 0 && down[ids[c]] === 1) this.floor[c] = 1;
     this.each((i, a, b) => {
       const x = Math.min(cols - 1, a * set.node + mid);
       const y = Math.min(rows - 1, b * set.node + mid);
@@ -65,17 +67,21 @@ export class Water {
     this.free = this.open.slice();
     this.join();
     // The nodes that a step moves: not the walls, and not the last ring around the window.
-    const inner = (i) => this.open[i] && i % this.w > 0 && i % this.w < this.w - 1 && i >= this.w && i < this.n - this.w;
-    this.sea = Int32Array.from({ length: this.n }, (_, i) => i).filter(inner);
+    const { w, n, open } = this;
+    const high = n / w;
+    const sea = new Int32Array(n);
+    let count = 0;
     const each = Math.exp(-set.damping * STEP);
     this.sink = Math.exp(-set.level * STEP);
-    for (let i = 0; i < this.n; i++) {
-      const a = i % this.w;
-      const b = (i - a) / this.w;
-      const out = Math.max(PAD - a, a - (this.w - 1 - PAD), PAD - b, b - (this.n / this.w - 1 - PAD), 0) / PAD;
-      const shore = [i - 1, i + 1, i - this.w, i + this.w].some((j) => this.open[j] === 0);
-      this.keep[i] = each * (1 - 0.55 * out * out) * (shore ? 1 - set.shore : 1);
-    }
+    for (let b = 1; b < high - 1; b++)
+      for (let a = 1, i = b * w + 1; a < w - 1; a++, i++) {
+        if (!open[i]) continue;
+        sea[count++] = i;
+        const out = Math.max(PAD - a, a - (w - 1 - PAD), PAD - b, b - (high - 1 - PAD), 0) / PAD;
+        const shore = !open[i - 1] || !open[i + 1] || !open[i - w] || !open[i + w];
+        this.keep[i] = each * (1 - 0.55 * out * out) * (shore ? 1 - set.shore : 1);
+      }
+    this.sea = sea.slice(0, count);
   }
 
   /** Calls back for each node of the window: its number, its column and its row. */

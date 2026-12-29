@@ -4,7 +4,7 @@
 // needs no GPU.
 import * as F from "../lib/floor.js";
 import { Snake, rng } from "../lib/snake.js";
-import { Water, STEP, paint as paintWater } from "../lib/water.js";
+import { Water, WATER, STEP, paint as paintWater } from "../lib/water.js";
 import { count } from "../lib/fx.js";
 import starts from "../content/floor.json";
 
@@ -88,7 +88,7 @@ export async function start(floor, { reduced, button, place }) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   let lut = readColors();
-  let img, px, codes, base, look, snake, water; // base: the codes without the water and the marks
+  let img, px, codes, base, look, snake; // base: the codes without the water and the marks
   const chance = rng(20261224);
 
   // The snake lives in tile numbers of the whole tiling, so it stays when the size changes.
@@ -121,6 +121,7 @@ export async function start(floor, { reduced, button, place }) {
   let meals = []; // how far each meal is in the snake
   let flowed = 0; // the time up to which the water moved
   let wavy = false; // the canvas shows a wave
+  let water = null; // see pond()
   let turned = new Map(); // the step of the water up to which a fruit stays up or down
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
@@ -153,9 +154,9 @@ export async function start(floor, { reduced, button, place }) {
     px = new Uint32Array(img.data.buffer);
     codes = new Uint8Array(V.cols * V.rows);
     base = new Uint8Array(V.cols * V.rows);
-    water = new Water(V);
+    water = null;
     turned = new Map();
-    wavy = false;
+    if (!reduced()) window.requestIdleCallback?.(pond);
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
 
@@ -169,7 +170,7 @@ export async function start(floor, { reduced, button, place }) {
     look.order = now;
     look.length = n;
     tell();
-    if (water.moving) water.cover(now);
+    if (water?.moving) water.cover(now);
     const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
     const food = new Set(snake.wanted.map(tileOf));
     if (snake.food >= 0) food.add(tileOf(snake.food));
@@ -305,7 +306,7 @@ export async function start(floor, { reduced, button, place }) {
         }
       });
     // The water draws all its cells again after each step, and one more time when it is still.
-    if (water.moving || wavy) {
+    if (water && (water.moving || wavy)) {
       const wet = paintWater(V, water, base, codes);
       if (wet) {
         const [l, t, r, b] = wet;
@@ -313,8 +314,9 @@ export async function start(floor, { reduced, button, place }) {
         boxes.push([l, t, r - l, b - t]);
       }
     }
-    if (wavy !== water.moving) floor.dataset.water = water.moving ? "moving" : "still";
-    wavy = water.moving;
+    const moves = water?.moving ?? false;
+    if (wavy !== moves) floor.dataset.water = moves ? "moving" : "still";
+    wavy = moves;
     box(() => over.forEach((i, n) => put(i, top[n][2])));
     tops = over;
     dirty.clear();
@@ -336,16 +338,23 @@ export async function start(floor, { reduced, button, place }) {
     ctx.putImageData(img, 0, 0);
   }
 
+  // The water costs some ms, so it starts in a quiet moment after the page, or with the first fruit.
+  function pond() {
+    water ??= new Water(V);
+  }
   // A fruit falls on the water. Each fruit goes to the same field, so the waves affect each other.
   function splash(k, now, strength) {
+    pond();
     if (!water.moving) flowed = now - 1000 * STEP;
     const [x, y] = V.tiles[k].heart;
     water.drop(x - V.left, y, strength);
+    turned.set(k, water.steps + BOB_STEPS); // a new fruit does not move at once
     water.cover(look.order);
     flow(now);
   }
   function flow(now) {
     if (now - flowed > LATE_MS) flowed = now - LATE_MS;
+    if (!water) return false;
     const from = water.steps;
     for (; water.moving && now - flowed >= 1000 * STEP - 1; flowed += 1000 * STEP) water.step();
     if (water.steps > from) float();
@@ -404,7 +413,7 @@ export async function start(floor, { reduced, button, place }) {
   const wake = () => {
     if (!raf && visible && !document.hidden && !reduced()) raf = requestAnimationFrame(frame);
     // The visitor turned motion off: no wave stays in the picture.
-    if (reduced() && water.moving) {
+    if (reduced() && water?.moving) {
       water.rest();
       float();
       draw(performance.now());
@@ -448,7 +457,7 @@ export async function start(floor, { reduced, button, place }) {
       return;
     }
     tell();
-    splash(tileOf(l), now, put ? undefined : water.set.strength / 2);
+    splash(tileOf(l), now, put ? undefined : WATER.strength / 2);
     waitUntil = 0;
     if (put) {
       if (!snake.wanted.length) stepMs = pace();
