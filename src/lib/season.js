@@ -46,8 +46,12 @@ export function checkTokens(t) {
   if (distance(t.signal, t.accent) < 0.1) fails.push("signal too close to accent");
   // The light of the season carries no text. A new set from the dataset does not have it yet.
   if (t.ray) {
-    need("ray/surface", t.ray, t.surface, luminance(t.surface) < 0.2 ? 4.5 : 2.5);
-    if (distance(t.ray, t.accent) < 0.2) fails.push("ray too close to accent");
+    // It is equally strong in each season, so its contrast has an upper limit too.
+    const [low, high] = luminance(t.surface) < 0.2 ? [4.5, 6] : [3.5, 5];
+    need("ray/surface", t.ray, t.surface, low);
+    if (contrast(t.ray, t.surface) > high) fails.push(`ray is louder than the other seasons: ${contrast(t.ray, t.surface).toFixed(2)} > ${high}`);
+    if (distance(t.ray, t.accent) < 0.1) fails.push("ray too close to accent");
+    if (distance(t.ray, t.signal) < 0.1) fails.push("ray too close to signal");
     if (oklch(t.ray)[1] < 0.18) fails.push("ray is pale");
   }
   return fails;

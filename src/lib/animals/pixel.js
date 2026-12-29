@@ -98,17 +98,37 @@ const FADE = [0, 1, 0.55, 0.32, 0.14];
  * The low light of the season on a thing, before its outline: a rim on the lower right, and a
  * dither that ends after some cells. side = -1: for a sprite that is drawn from right to left.
  * deep: the steps that it goes in (1 = only the rim, for a flat thing like a sign).
+ * air: the tone that counts as empty, for the wall of a hole that is painted in the ground.
  * A thin part (a leg, a wire) has no room for it. Eyes and white marks stay as they are.
  */
-export function shine(g, side = 1, deep = FADE.length - 1) {
-  for (let y = 0; y < g.h; y++)
-    for (let x = 0; x < g.w; x++) {
-      const t = g.a[y * g.w + x];
-      if (!t || t === T.ink || t === T.light || [1, 2, 3].some((k) => !at(g, x - k * side, y - k))) continue;
+export function shine(g, side = 1, deep = FADE.length - 1, air = 0) {
+  const { w, h, a } = g;
+  const full = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? a[y * w + x] : 0) !== air;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const t = a[y * w + x];
+      if (!t || t === T.ink || t === T.light || t === air) continue;
       let d = 1;
-      while (d <= deep && at(g, x + side * d, y + d)) d++;
-      if (d <= deep && FADE[d] > threshold(x, y)) g.a[y * g.w + x] = T.ray;
+      while (d <= deep && full(x + side * d, y + d)) d++;
+      if (d > deep || FADE[d] <= threshold(x, y)) continue;
+      if (full(x - side, y - 1) && full(x - 2 * side, y - 2) && full(x - 3 * side, y - 3)) a[y * w + x] = T.ray;
     }
+  return g;
+}
+
+const PAST = 8; // one size of the Bayer square, so the dither stays at its place
+/** shine() for a trunk, a branch or the ground: a thing that goes on past the edge of the picture. */
+export function shineOn(g) {
+  const near = (v, n) => Math.max(0, Math.min(n - 1, v - PAST));
+  const big = grid(g.w + 2 * PAST, g.h + 2 * PAST);
+  for (let y = 0; y < big.h; y++) {
+    const row = near(y, g.h) * g.w, to = y * big.w;
+    big.a.set(g.a.subarray(row, row + g.w), to + PAST);
+    big.a.fill(g.a[row], to, to + PAST);
+    big.a.fill(g.a[row + g.w - 1], to + PAST + g.w, to + big.w);
+  }
+  shine(big);
+  for (let y = 0; y < g.h; y++) g.a.set(big.a.subarray((y + PAST) * big.w + PAST, (y + PAST) * big.w + PAST + g.w), y * g.w);
   return g;
 }
 

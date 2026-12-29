@@ -47,13 +47,27 @@ describe("palettes.json", () => {
     expect(css).toContain("color-scheme:light");
     expect(() => paletteCss({ winter: {} })).toThrow(/missing palette/);
   });
-  it("the light of the season has its own hue in each season, and the same one in both modes", () => {
+  it("the light of the season has its own color in each season, and the same hue in both modes", () => {
     const hue = (s, m) => oklch(palettes[s][m].ray)[2];
     const gap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
     for (const s of SEASONS) {
       expect(gap(hue(s, "dark"), hue(s, "light")), s).toBeLessThan(12);
-      for (const o of SEASONS) if (o !== s) expect(gap(hue(s, "dark"), hue(o, "dark")), `${s} and ${o}`).toBeGreaterThan(40);
+      for (const m of MODES) for (const o of SEASONS) if (o !== s) expect(distance(palettes[s][m].ray, palettes[o][m].ray), `${s} and ${o}, ${m}`).toBeGreaterThan(0.12);
     }
+  });
+  it("the light of summer is not the light of an other season for an eye that does not see red and green", () => {
+    // Machado, Oliveira and Fernandes 2009, the strongest form, on linear light.
+    const kinds = {
+      protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+      deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+    };
+    const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const gam = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+    const seen = (hex, m) => { const c = hexToRgb(hex).map(lin); return rgbToHex(m.map((r) => gam(Math.max(0, Math.min(1, r[0] * c[0] + r[1] * c[1] + r[2] * c[2]))))); };
+    for (const [kind, matrix] of Object.entries(kinds))
+      for (const m of MODES)
+        for (const o of ["winter", "spring", "autumn"])
+          expect(distance(seen(palettes.summer[m].ray, matrix), seen(palettes[o][m].ray, matrix)), `${kind}, ${o} ${m}`).toBeGreaterThan(0.11);
   });
   it("the page has the light of winter dark before a script sets the season", () => {
     const css = readFileSync("src/styles/site.css", "utf8");
@@ -83,17 +97,26 @@ describe("checkTokens catches each failure", () => {
     ["raised", "#e0e0e0", "content/raised"],
     ["ray", "#3a0a50", "ray/surface"],
     ["ray", good.accent, "ray too close to accent"],
+    ["ray", good.signal, "ray too close to signal"],
     ["ray", "#9a9aa8", "ray is pale"],
   ])("bad %s", (k, v, msg) => {
     const f = checkTokens({ ...good, [k]: v });
     expect(f.some((x) => x.startsWith(msg))).toBe(true);
   });
-  it("the light of the season needs 4.5:1 on a dark page and 2.5:1 on a light one", () => {
+  it("the light of the season needs 4.5:1 on a dark page and 3.5:1 on a light one", () => {
     const ray = (set, v) => checkTokens({ ...set, ray: v }).filter((f) => f.startsWith("ray/surface"));
     expect(contrast("#a82cf0", good.surface)).toBeGreaterThan(3.6);
     expect(ray(good, "#a82cf0")).toHaveLength(1); // 3.8:1 is not enough at night
-    expect(ray(palettes.summer.light, "#4c9f00")).toEqual([]);
-    expect(ray(palettes.summer.light, "#5cb80a")).toHaveLength(1);
+    expect(ray(palettes.summer.light, "#dc0075")).toEqual([]); // 3.7:1
+    expect(ray(palettes.summer.light, "#f00580")).toHaveLength(1); // 3.2:1
+  });
+  it("the light of one season is not louder than the light of the others", () => {
+    const loud = (set, v) => checkTokens({ ...set, ray: v }).some((f) => f.startsWith("ray is louder"));
+    expect(loud(palettes.summer.dark, "#b0f902")).toBe(true); // the lime of the first version, 14.7:1
+    expect(loud(palettes.summer.dark, "#fd5a99")).toBe(true); // 6.3:1
+    expect(loud(palettes.winter.dark, palettes.winter.dark.ray)).toBe(false); // 5.5:1
+    expect(loud(palettes.autumn.light, "#033ffe")).toBe(true); // 5.5:1
+    expect(loud(palettes.autumn.light, "#104dfd")).toBe(false); // 4.9:1
   });
   it("muted is checked on the raised surface too", () => {
     const raised = mix(good.surface, good.muted, 0.45);

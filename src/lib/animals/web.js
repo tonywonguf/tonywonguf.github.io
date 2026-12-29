@@ -1,8 +1,9 @@
 // The web of Kumodesu: 156 bundles (one skill each) on the threads, and the spider that gets
 // the ones that fit. State and picture only; the caller gives the scores.
-import { cap, grid, put, line, curve, limb, rect, stamp, outline, shine, dither, rng, T } from "./pixel.js";
+import { cap, grid, put, line, curve, limb, rect, stamp, outline, shine, shineOn, dither, rng, T } from "./pixel.js";
 import { SPIDER_ABDOMEN, SPIDER_HEAD, COCOON } from "./sprites.js";
 import { bark, leaves } from "./land.js";
+import { threshold } from "../dither.js";
 
 const SPOKES = 20;
 const RINGS = 8;
@@ -47,7 +48,7 @@ function wood(kind, L) {
   }
   bark(g, 5);
   cap(g, 2, T.snow, 60);
-  outline(shine(g));
+  outline(shineOn(g));
   leaves(g, kind === "wide" ? [[194, 13, 9], [234, 12, 10], [318, 10, 11], [392, 18, 12], [430, 24, 14], [448, 12, 7], [404, 147, 7]] : [[14, 18, 9], [46, 15, 7], [168, 15, 7], [200, 19, 10]], 7);
   // On a phone the trees go out before the next scene. On a desktop the tree goes on into it.
   if (kind === "narrow") dither(g, 0, L.h - 24, L.w, 24, 0, (x, y) => (y - L.h + 24) / 22);
@@ -261,6 +262,8 @@ export function paintSpider(g, s, t) {
     line(layer, hx, hy + 1, mx, my + 1, T.shade);
     line(layer, mx, my, fx, fy, T.body);
     line(layer, mx + side, my, fx + side, fy, T.body);
+    // The side of the leg that looks to the light.
+    line(layer, Math.max(mx, mx + side), my, Math.max(fx, fx + side), fy, T.ray, side > 0 ? 1 : 2);
     rect(layer, mx, my, 2, 2, T.light);
     rect(layer, fx, fy, 2, 1, T.light);
   }
@@ -280,6 +283,20 @@ export function paintSpider(g, s, t) {
   put(layer, hx + 8, hy + 2, T.ink); put(layer, hx + 10, hy + 2, T.ink);
   outline(shine(layer));
   stamp(g, layer, ox, oy);
+}
+
+/**
+ * The low light of the season on the threads: full at the lower right edge of the web, and a
+ * dither that ends before the hub. Only cells that a thread changed take it, not the wood.
+ */
+function glint(g, { L, bg }) {
+  const [hx, hy] = L.hub;
+  for (let y = hy; y < Math.min(L.h, hy + L.ry * 1.4); y++)
+    for (let x = hx; x < Math.min(L.w, hx + L.rx * 1.4); x++) {
+      const i = y * L.w + x;
+      const u = ((x - hx) / L.rx + (y - hy) / L.ry) * Math.SQRT1_2;
+      if (g.a[i] !== bg.a[i] && (u - 0.05) / 0.6 > threshold(x, y)) g.a[i] = T.ray;
+    }
 }
 
 export function paintWeb(w, g) {
@@ -316,6 +333,7 @@ export function paintWeb(w, g) {
       const a = spokes[s], b = spokes[(s + 1) % SPOKES], f = 0.05 + q * 0.055;
       line(g, hx + Math.cos(a) * L.rx * f, hy + Math.sin(a) * L.ry * f, hx + Math.cos(b) * L.rx * f, hy + Math.sin(b) * L.ry * f, T.g3);
     }
+  glint(g, w);
   const down = new Set(w.picks.map((p) => p.i));
   const want = new Set(w.queue.map((q) => q.i));
   for (let i = 0; i < COUNT; i++) {

@@ -1,6 +1,6 @@
 // The small drawing tools of the animal scenes: src/lib/animals/pixel.js, land.js and sprites.js.
 import { describe, it, expect } from "vitest";
-import { T, TONES, at, cap, curve, dither, grid, limb, line, outline, put, rect, rng, shine, sprite, stamp } from "../../src/lib/animals/pixel.js";
+import { T, TONES, at, cap, curve, dither, grid, limb, line, outline, put, rect, rng, shine, shineOn, sprite, stamp } from "../../src/lib/animals/pixel.js";
 import { bark, grass, leaves } from "../../src/lib/animals/land.js";
 import * as sprites from "../../src/lib/animals/sprites.js";
 
@@ -105,6 +105,36 @@ describe("shine", () => {
     rect(g, 0, 0, 7, 7, T.g3);
     shine(g, 1, 1);
     expect(lit(g)).toEqual(["???????.", "???????.", "???????.", "??????#.", "??????#.", "??????#.", "???####.", "........"]);
+  });
+  it("lights the wall of a hole that looks to the lower right, not the hole and not the outer edge", () => {
+    const g = grid(20, 20);
+    g.a.fill(T.g3);
+    rect(g, 8, 8, 6, 6, T.hole);
+    shine(g, 1, 1, T.hole);
+    expect(count(g, T.hole)).toBe(36);
+    // The wall above and the wall on the left, with the corner; no cell on the other two sides.
+    for (let k = 8; k < 13; k++) { expect(at(g, k, 7)).toBe(T.ray); expect(at(g, 7, k)).toBe(T.ray); }
+    expect(at(g, 7, 7)).toBe(T.ray);
+    expect(count(g, T.ray)).toBe(11);
+    shine(g, 1, 4, T.hole);
+    expect(count(g, T.ray)).toBeGreaterThan(18);
+    for (let k = 0; k < 20; k++) for (const [x, y] of [[k, 14], [14, k], [k, 19], [19, k]]) expect(at(g, x, y), `${x},${y}`).toBe(T.g3);
+  });
+  it("shineOn: the edge of the picture is no edge of a thing that goes on there", () => {
+    // A trunk that goes through the picture from the top to the bottom.
+    const trunk = () => { const g = grid(30, 24); rect(g, 8, 0, 12, 24, T.g3); return g; };
+    const cut = shine(trunk()), through = shineOn(trunk());
+    const row = (g, y) => Array.from({ length: 30 }, (_, x) => at(g, x, y)).filter((t) => t === T.ray).length;
+    expect(row(cut, 23)).toBeGreaterThan(8);
+    for (let y = 0; y < 24; y++) { expect(at(through, 19, y), `rim in row ${y}`).toBe(T.ray); expect(row(through, y)).toBeLessThan(5); expect(at(through, 10, y)).toBe(T.g3); }
+    // Inside the picture it is the same light, with the same dither.
+    for (let y = 4; y < 18; y++) for (let x = 0; x < 30; x++) expect(at(through, x, y)).toBe(at(cut, x, y));
+    const g = trunk();
+    expect(shineOn(g)).toBe(g);
+    const right = grid(24, 30);
+    rect(right, 0, 8, 24, 12, T.g3);
+    shineOn(right);
+    for (let x = 0; x < 24; x++) { expect(at(right, x, 19)).toBe(T.ray); expect(at(right, x, 9)).toBe(T.g3); }
   });
   it("leaves thin parts, eyes and white marks alone", () => {
     const wire = grid(12, 12);

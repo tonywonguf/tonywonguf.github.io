@@ -40,14 +40,15 @@ In some light sets, `--accent` and `--signal` have a contrast of about 3.1 to 1.
 
 ### The light of the season
 
-One low light comes from the lower right, in the strong color of the season: ember in winter, violet in spring, lime in summer, cobalt in autumn. It is the third color of the page, and it is strong because there is so little of it.
+One low light comes from the lower right, in the strong color of the season: ember in winter, violet in spring, hot pink in summer, cobalt in autumn. It is the third color of the page, and it is strong because there is so little of it.
 
 - It lies on the lower right side of a thing that is there: a rim of one cell, then a Bayer dither that ends after some cells. It is never a filled area and never a glow.
 - On a dark page it is light. On a light page the floor has no rim, only a wider dither, so it is shade. The name has only the dither in both modes.
-- It has 2 to 3 percent of the first screen, and less on the other screens. If a change brings it to 5 percent, it is too much.
-- `shine()` in `src/lib/animals/pixel.js` puts it on a sprite, before the outline. A flat thing like a sign gets only the rim. Thin parts, eyes and white marks get nothing. For a sprite that is drawn from right to left, use `side = -1`.
+- It has 2 to 3 percent of the first screen, and about 1 percent of a screen with a project. All seasons are equally strong: `checkTokens()` has a lower and an upper limit for the contrast. If a change brings it to 5 percent, it is too much.
+- `shine()` in `src/lib/animals/pixel.js` puts it on a sprite, before the outline. A flat thing like a sign gets only the rim. Thin parts, eyes and white marks get nothing. For a trunk, a branch or the ground that goes on past the picture, use `shineOn()`. For a sprite that is drawn from right to left, use `side = -1`.
 - `lightAt()` in `src/lib/floor.js` puts it on the floor.
-- The land, the leaves, the water, the pond and the cards do not have it.
+- In the scenes it is also on the threads of the web at the lower right, the legs of the spider, the wall of each hole in the hill, the rock beside a fall and the logs of the dam. A bundle, a pick and a waiting mark never have it: a visitor must see them first.
+- The top of the land, the leaves, the water, the pond and the cards do not have it.
 - It moves only with a cause: it goes with the snake, and a press sends it one time over a button.
 
 ## Type

@@ -315,6 +315,53 @@ describe.each(KINDS)("paintWeb (%s)", (kind) => {
     expect(diff(shot(true, 0.01), shot(true, 0.05))).toBe(0);
     expect(diff(shot(false, 0.01), shot(false, 0.05))).toBeGreaterThan(0);
   });
+  it("has the light of the season on the threads at the lower right, and more of it to the edge", () => {
+    const w = createWeb(kind), { hub: [hx, hy], rx, ry } = w.L;
+    w.sp.x = 40; w.sp.y = 40; w.sp.feet.forEach((f) => { f.x = 40; f.y = 40; });
+    const g = paint(w);
+    const bands = [[0, 0], [0, 0], [0, 0]]; // light and all threads: near the hub, in the middle, at the edge
+    for (let y = 0; y < g.h; y++)
+      for (let x = 0; x < g.w; x++) {
+        const t = at(g, x, y), wood = at(w.bg, x, y);
+        if (Math.abs(x - 40) < 48 && Math.abs(y - 40) < 48) continue;
+        const u = ((x - hx) / rx + (y - hy) / ry) * Math.SQRT1_2;
+        if (t !== T.ray) { if ([T.g3, T.g4].includes(t) && t !== wood && x >= hx && y >= hy) bands[Math.min(2, Math.max(0, Math.floor(u * 3)))][1]++; continue; }
+        if (wood === T.ray) continue;
+        expect(x >= hx && y >= hy && u > 0.05, `${x},${y}`).toBe(true);
+        const n = bands[Math.min(2, Math.floor(u * 3))]; n[0]++; n[1]++;
+      }
+    const [a, b, c] = bands.map(([n, all]) => n / all);
+    expect(a).toBeLessThan(0.45);
+    expect(b).toBeGreaterThan(a + 0.15);
+    expect(c).toBeGreaterThan(0.8); // the bundles have gray cells too
+  });
+  it("keeps each bundle, each pick and each mark free of the light", () => {
+    const w = createWeb(kind);
+    w.still = true;
+    const low = Array.from({ length: COUNT }, (_, i) => i).filter((i) => { const n = nodeOf(w, i); return n.x > w.L.hub[0] + 40 && n.y > w.L.hub[1] + 20; });
+    expect(low.length).toBeGreaterThan(5);
+    ask(w, flat(Object.fromEntries(low.map((i) => [i, 1]))), low.slice(0, 2));
+    const g = paint(w);
+    for (const i of low) { const n = nodeOf(w, i); expect(near(g, n.x, n.y, 1, T.ray), `skill ${i}`).toBe(0); }
+    for (const i of low.slice(0, 2)) { const n = nodeOf(w, i); expect(near(g, n.x, n.y, 4, T.mark)).toBeGreaterThan(6); }
+  });
+  it("has no light across the trunk where the next scene goes on with it", () => {
+    const { bg } = createWeb(kind);
+    for (let y = bg.h - 6; y < bg.h; y++) {
+      let n = 0;
+      for (let x = 0; x < bg.w; x++) if (at(bg, x, y) === T.ray) n++;
+      expect(n, `row ${y}`).toBeLessThan(8);
+    }
+  });
+  it("lights the side of each leg that looks to the right", () => {
+    const w = createWeb(kind), g = paint(w);
+    const [x, y] = w.L.hub;
+    // The outer half of the legs: the cells left and right of the body.
+    const legs = (x0, x1) => { let n = 0; for (let j = y - 30; j < y + 24; j++) for (let i = x0; i < x1; i++) if (at(g, i, j) === T.ray && at(g, i - 1, j) === T.body) n++; return n; };
+    expect(legs(x + 14, x + 32)).toBeGreaterThan(12);
+    expect(legs(x - 32, x - 14)).toBeGreaterThan(4);
+    expect(legs(x + 14, x + 32)).toBeGreaterThan(legs(x - 32, x - 14));
+  });
   it("draws the spider where it is", () => {
     const w = createWeb(kind);
     const home = paint(w);
