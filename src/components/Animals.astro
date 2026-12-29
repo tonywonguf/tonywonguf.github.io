@@ -50,7 +50,7 @@ const pour = (k: "wide" | "narrow", foot: string) => ({
               <button type="button" class="wild-name" commandfor={`case-${w.id}`} command="show-modal" aria-haspopup="dialog">{w.title}</button>
               <a class="wild-gh" href={w.repo} aria-label={`${w.title} on GitHub`}><Icon name="github" />GitHub</a>
             </h3>
-            <p>{t.line}</p>
+            <p>{t.line.split(/(?<=\.) /).map((s: string, i: number) => <>{i > 0 && " "}<span>{s}</span></>)}</p>
           </div>
           {w.id === "kumodesu" && (
             <form class="ctl" data-ask>

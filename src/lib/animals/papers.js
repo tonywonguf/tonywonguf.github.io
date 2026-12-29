@@ -14,13 +14,13 @@ export const PAPERS = {
     w: 460, h: 250, floor: 189, x: 226, ridge: 32, start: 40, bend: 7, side: [24, 436],
     rows: [...many(5, 72, 4, 5, 6), ...many(3, 52, 6, 8, 8), ...many(2, 42, 8, 11, 12)],
     fade: 240,
-    flag: [96, 5, 54, 24], board: [199, 0, 62, 29], sign: [326, 9, 50, 23], books: [158, 54],
+    flag: [92, 3, 70, 27], board: [193, 0, 74, 29], sign: [322, 7, 58, 27], books: [158, 54],
   },
   narrow: {
     w: 216, h: 203, floor: 193, x: 92, ridge: 30, start: 39, bend: 8, side: [6, 210],
     rows: [...many(8, 50, 3, 3, 4), ...many(4, 32, 5, 7, 7), ...many(3, 24, 7, 10, 11)],
     fade: 203,
-    flag: [21, 3, 47, 23], board: [80, 0, 60, 28], sign: [150, 160, 46, 23], books: [22, 48],
+    flag: [17, 1, 66, 26], board: [92, 0, 74, 28], sign: [146, 156, 54, 27], books: [22, 48],
   },
 };
 const STUMP = [20, 26, 19]; // from the hip: left edge, width, height

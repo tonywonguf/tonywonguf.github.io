@@ -1,0 +1,16 @@
+---
+// An icon on a pixel key. One pixel of it is one cell (--c), like the letters beside it.
+interface Props { name: "mail" | "linkedin" | "github" | "sun" | "moon" }
+const { name } = Astro.props;
+const ICONS = {
+  mail: ["###########", "##.......##", "#.##...##.#", "#...###...#", "#....#....#", "#.........#", "###########"],
+  linkedin: ["##.......", "##.......", ".........", "##.#####.", "##.######", "##.##..##", "##.##..##", "##.##..##", "##.##..##"],
+  github: ["##.....##", "###...###", "#########", "#########", "#..###..#", "#..###..#", "#########", ".#######.", "..#####.."],
+  sun: ["....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#", "..#####..", "...###...", ".#.....#.", "....#...."],
+  moon: ["...###...", ".###.....", ".###.....", "###......", "###......", "####....#", ".########", ".#######.", "...###..."],
+};
+const rows = ICONS[name], w = rows[0].length;
+// One path: a run of cells in a row is one box.
+const d = rows.flatMap((r, y) => [...r.matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join("");
+---
+<svg class="icon px-icon" viewBox={`0 0 ${w} ${rows.length}`} style={`--iw:${w};--ih:${rows.length}`} aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d={d} /></svg>

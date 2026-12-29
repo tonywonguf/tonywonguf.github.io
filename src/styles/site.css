@@ -9,6 +9,7 @@
   --font:
     "Schibsted Grotesk", "Schibsted Fallback", ui-sans-serif, system-ui,
     sans-serif;
+  --pixel: "Place Pixel", var(--font);
   --step--1: 0.875rem;
   --step-0: 1.0625rem;
   --step-1: 1.25rem;
@@ -61,6 +62,19 @@
 @font-face {
   font-family: "Schibsted Grotesk";
   src: url("/fonts/schibsted-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+/* The letters of the pixel world, for words on things. scripts/pixel-font.mjs makes the files. */
+@font-face {
+  font-family: "Place Pixel";
+  src: url("/fonts/pixel-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Place Pixel";
+  src: url("/fonts/pixel-700.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
@@ -162,12 +176,37 @@ ul[role="list"] {
   height: 1.15em;
   flex: none;
 }
+.px-icon {
+  width: calc(var(--iw) * var(--c));
+  height: calc(var(--ih) * var(--c));
+}
 
 .wrap {
   width: 100%;
   max-width: calc(var(--wrap) + 2 * var(--gutter));
   margin-inline: auto;
   padding-inline: var(--gutter);
+}
+
+/* Words on a thing. One pixel of a letter is one cell (--c), so a capital has 7 cells. */
+.key,
+.bub,
+.acts button,
+.job,
+.thing,
+.yap,
+.fix {
+  font-family: var(--pixel);
+  font-size: calc(10 * var(--c));
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+/* A sentence on a card has the thin letters, so it goes on two lines on a phone. The keys are bold. */
+.bub,
+.job,
+.fix {
+  font-weight: 400;
 }
 
 .skip {

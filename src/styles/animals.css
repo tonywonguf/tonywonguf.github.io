@@ -110,6 +110,10 @@ main {
   color: var(--muted);
   text-wrap: balance;
 }
+/* A sentence goes to a new line as a whole, when it has room there. */
+.wild-text p span {
+  display: inline-block;
+}
 .ctl {
   display: flex;
   align-items: stretch;
@@ -138,27 +142,28 @@ main {
   border-radius: 0;
 }
 /* A key of an old keyboard: one cell of depth, stepped corners. */
-.key {
-  --p: 3px;
+.key,
+.acts button {
+  --p: var(--c);
   position: relative;
   flex: none;
   min-height: 3rem;
-  padding: 0 1.1rem var(--p);
+  padding: 0 calc(6 * var(--c)) var(--p);
   border: 0;
   background: linear-gradient(var(--accent), var(--accent)) top / 100% calc(100% - var(--p)) no-repeat var(--ray);
   color: var(--on-accent);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
   clip-path: polygon(0 var(--p), var(--p) var(--p), var(--p) 0, calc(100% - var(--p)) 0, calc(100% - var(--p)) var(--p), 100% var(--p), 100% calc(100% - var(--p)), calc(100% - var(--p)) calc(100% - var(--p)), calc(100% - var(--p)) 100%, var(--p) 100%, var(--p) calc(100% - var(--p)), 0 calc(100% - var(--p)));
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  text-wrap: balance;
 }
 .key:active,
+.acts button:active,
 .key.down {
-  padding: var(--p) 1.1rem 0;
+  padding-block: var(--p) 0;
   background-position: bottom;
   background-color: transparent;
 }
@@ -258,15 +263,15 @@ main {
 }
 .bub {
   --p: var(--c);
+  --edge: var(--pw-g4);
   width: max-content;
   max-width: calc(2 * var(--half));
-  padding: 0.35rem 0.15rem 0.15rem;
+  padding: calc(3 * var(--c)) var(--c) var(--c);
   transform: translate(-50%, -100%);
   background: var(--raised);
-  box-shadow: 0 0 0 var(--p) var(--pw-g4);
+  /* A frame of one cell with open corners. */
+  box-shadow: 0 var(--p) var(--edge), 0 calc(-1 * var(--p)) var(--edge), var(--p) 0 var(--edge), calc(-1 * var(--p)) 0 var(--edge);
   color: var(--content);
-  font-size: var(--step--1);
-  line-height: 1.25;
   text-align: center;
 }
 /* The tail: three steps of one cell. */
@@ -277,11 +282,11 @@ main {
   top: 100%;
   width: calc(6 * var(--c));
   height: calc(4 * var(--c));
-  background: var(--pw-g4);
+  background: var(--edge);
   clip-path: polygon(0 0, 100% 0, 100% 50%, 83% 50%, 83% 75%, 66% 75%, 66% 100%, 34% 100%, 34% 75%, 17% 75%, 17% 50%, 0 50%);
 }
 .bub p {
-  padding-inline: 0.35rem;
+  padding-inline: var(--c);
   text-wrap: balance;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -292,10 +297,7 @@ main {
   color: var(--muted);
 }
 .bub.asks {
-  box-shadow: 0 0 0 var(--p) var(--signal);
-}
-.bub.asks::after {
-  background: var(--signal);
+  --edge: var(--signal);
 }
 .js .moving .bub.pop {
   animation: pop 180ms var(--ease-out);
@@ -308,33 +310,21 @@ main {
 }
 .acts {
   display: flex;
-  gap: 0.2rem;
-  margin-top: 0.35rem;
+  gap: var(--c);
+  margin-top: calc(3 * var(--c));
 }
 .acts button {
-  flex: 1;
+  flex: 1 0 0;
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 0;
-  background: var(--content);
-  color: var(--surface);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
+  padding-inline: calc(3 * var(--c));
 }
 .acts button + button {
-  background: var(--pw-g3);
+  background: linear-gradient(var(--pw-g3), var(--pw-g3)) top / 100% calc(100% - var(--p)) no-repeat var(--pw-g1);
   color: var(--content);
-}
-.acts button:active {
-  transform: translateY(2px);
 }
 .job {
   width: calc(2 * var(--half));
-  font-size: var(--step--1);
-  line-height: 1.25;
   text-align: center;
   text-wrap: balance;
 }
@@ -432,11 +422,6 @@ main {
     --c: 3px;
   }
 }
-@media (min-width: 37.5rem) and (max-width: 75.99rem) {
-  .bub {
-    padding: 0.7rem 0.8rem;
-  }
-}
 @media (min-width: 76rem) {
   .wild {
     --h: var(--hw);
@@ -502,8 +487,7 @@ main {
   }
   .key-talk {
     min-height: 4.5rem;
-    padding-inline: 2.2rem;
-    font-size: var(--step-1);
+    padding-inline: calc(10 * var(--c));
   }
   /* Here the names stand at the left of the bundles, below the words of the visitor. */
   .picks li {
@@ -525,15 +509,9 @@ main {
   .job {
     --half: calc(31 * var(--c));
   }
-  .bub {
-    padding: 0.7rem 0.8rem;
-    font-size: var(--step-0);
-  }
-  .bub p {
-    padding: 0;
-  }
+  .bub,
   .job {
-    font-size: var(--step-0);
+    font-weight: 700;
   }
   .glass {
     --gw: var(--bw);

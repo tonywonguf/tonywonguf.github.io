@@ -228,14 +228,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55em;
+  gap: calc(5 * var(--c));
   min-height: 3.25rem;
   text-decoration: none;
 }
 .end-keys .key:first-child {
   grid-column: 1 / -1;
   min-height: 3.75rem;
-  font-size: var(--step-1);
 }
 /* The words of the footer lie on the water. */
 .end + .foot,
