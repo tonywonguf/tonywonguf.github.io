@@ -36,20 +36,6 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   if (!stored) setMode(e.matches ? "dark" : "light", false);
 });
 
-// The sign of the section that is at the upper part of the screen hangs lower and is lit.
-const signs = new Map([...document.querySelectorAll(".top nav a")].map((a) => [document.querySelector(a.hash), a]));
-const line = new IntersectionObserver(
-  (es) => {
-    for (const { target, isIntersecting } of es) {
-      const a = signs.get(target);
-      if (isIntersecting) a.setAttribute("aria-current", "location");
-      else a.removeAttribute("aria-current");
-    }
-  },
-  { rootMargin: "-40% 0px -60% 0px" },
-);
-for (const s of signs.keys()) if (s) line.observe(s);
-
 // The temporary season switcher (only when site.json has "seasonSwitcher": true). The head
 // script already applied a stored choice; this sets the button and handles clicks.
 const pick = document.querySelector("[data-season-pick]");
@@ -224,6 +210,22 @@ const detectGpu = () => {
     return "none";
   }
 };
+
+// The sign of the section that is at the upper part of the screen hangs lower and is lit.
+after(() => {
+  const signs = new Map([...document.querySelectorAll(".top nav a")].map((a) => [document.querySelector(a.hash), a]));
+  const line = new IntersectionObserver(
+    (es) => {
+      for (const { target, isIntersecting } of es) {
+        const a = signs.get(target);
+        if (isIntersecting) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      }
+    },
+    { rootMargin: "-40% 0px -60% 0px" },
+  );
+  for (const s of signs.keys()) if (s) line.observe(s);
+});
 
 // Page count: after the first paint, so it never adds to LCP or TBT.
 after(() => loadCounter());
