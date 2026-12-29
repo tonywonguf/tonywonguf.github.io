@@ -153,3 +153,15 @@ test("the pixel letters are there, as text, in whole cells", async ({ page }) =>
     expect(got).toEqual({ out: [], ready: true });
   }
 });
+
+test("the first screen loads the bold letters, and the thin ones come with the scenes", async ({ page }) => {
+  await page.setViewportSize(SIZES[1][1]);
+  const fonts = [];
+  page.on("request", (r) => /pixel-\d+/.test(r.url()) && fonts.push(r.url().match(/pixel-\d+/)[0]));
+  await page.goto("/");
+  await page.waitForTimeout(800);
+  expect([...new Set(fonts)]).toEqual(["pixel-700"]);
+  await page.mouse.move(20, 20);
+  await go(page, ".wild-murmel", -100);
+  await expect.poll(() => fonts.includes("pixel-400"), SLOW).toBe(true);
+});

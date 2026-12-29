@@ -26,14 +26,15 @@ describe("the branch", () => {
   it("has the light of the season and the tones of the land", () => {
     for (const tone of [T.ray, T.g2, T.g3, T.g4]) expect([...g.a]).toContain(tone);
   });
-  it("gives one mask for each tone, and together they are the picture", () => {
-    const list = layers(g), names = Object.keys(T);
-    const sum = Uint8Array.from(g.a, (_, i) => list.reduce((n, l) => n + (l.cells[i] === 255), 0));
-    expect(sum.every((n, i) => n === (g.a[i] ? 1 : 0))).toBe(true);
-    for (const { tone, cells } of list) {
-      expect(cells.includes(255)).toBe(true);
-      expect(g.a[cells.indexOf(255)], tone).toBe(T[tone] ?? names.indexOf(tone));
-    }
+  it("gives one mask for each tone, one below the other, and together they are the picture", () => {
+    const { tones, cells } = layers(g), n = g.a.length;
+    expect(cells).toHaveLength(tones.length * n);
+    expect(tones).toEqual(Object.keys(T).filter((t) => g.a.includes(T[t])));
+    g.a.forEach((v, i) => {
+      const on = tones.filter((_, k) => cells[k * n + i] === 255);
+      expect(on).toEqual(v ? [tones.find((t) => T[t] === v)] : []);
+    });
+    expect(new Set(cells)).toEqual(new Set([0, 255]));
   });
   // After a wanted change: look at the page first, then run this file with -u.
   it("the picture", () => { expect(crc32(g.a).toString(16)).toMatchSnapshot(); });

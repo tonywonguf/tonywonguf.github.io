@@ -28,6 +28,9 @@ export function paintBranch({ left, right, h, tip } = BRANCH) {
   return g;
 }
 
-/** One mask for each tone of a picture: { tone, cells }, with the strength 0 or 255 of each cell. */
-export const layers = (g) =>
-  TONES.map((tone, i) => ({ tone, cells: Uint8Array.from(g.a, (v) => (v === i + 1 ? 255 : 0)) })).filter(({ cells }) => cells.includes(255));
+/** One mask for each tone of a picture, one below the other in a single picture: { tones, cells },
+    with the strength 0 or 255 of each cell. One file is much smaller than a file for each tone. */
+export function layers(g) {
+  const tones = TONES.filter((_, i) => g.a.includes(i + 1));
+  return { tones, cells: Uint8Array.from(tones.flatMap((t) => Array.from(g.a, (v) => (v === T[t] ? 255 : 0)))) };
+}

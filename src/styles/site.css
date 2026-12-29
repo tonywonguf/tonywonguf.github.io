@@ -206,6 +206,10 @@ ul[role="list"] {
 .job {
   font-weight: 400;
 }
+/* The file of the thin letters comes with the script of the scene, not with the first screen. */
+.js .wilds:not(.awake) :is(.bub, .job) {
+  font-weight: 700;
+}
 
 .skip {
   position: absolute;
@@ -338,7 +342,7 @@ main,
 .wood i {
   position: absolute;
   inset: 0;
-  mask-size: 100% 100%;
+  mask: var(--wood) 0 calc(-1 * var(--i) * var(--h) * var(--c)) / 100% calc(var(--n) * 100%) no-repeat;
   image-rendering: pixelated;
 }
 .sign-hung {

@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
 import { BOLD, CAP, DROP, THIN, step } from "../src/lib/letters.js";
 
-// One cell of a letter is 100 units and the em is 10 cells: font-size 10 cells gives whole cells.
-export const CELL = 100, EM = 10 * CELL;
+// The em is 10 cells: font-size 10 cells gives whole cells. With 16 units for a cell, each step of an
+// outline fits in one byte.
+export const CELL = 16, EM = 10 * CELL;
 // Two cells over a capital and two below the line, so a word stands in the middle of its line.
 const ASCENT = (CAP + 2) * CELL, DESCENT = DROP * CELL;
 
@@ -49,6 +50,13 @@ const u32 = (...v) => { const b = Buffer.alloc(v.length * 4); v.forEach((n, i) =
 const join = (...b) => Buffer.concat(b);
 const even = (b) => (b.length % 4 ? join(b, Buffer.alloc(4 - (b.length % 4))) : b);
 
+/** The points of an outline: a flag for each point, then the steps in x and in y. A step of 0 takes no byte. */
+const packed = (xs, ys) => {
+  const bytes = (steps) => u8(...steps.filter(Boolean).map(Math.abs));
+  const flag = (v, short, sign) => (v ? short | (v > 0 ? sign : 0) : sign);
+  return [u8(...xs.map((x, i) => 1 | flag(x, 2, 16) | flag(ys[i], 4, 32))), bytes(xs), bytes(ys)];
+};
+
 function glyph(rows) {
   const lines = outlines(rows).map((l) => l.map(([x, y]) => [x * CELL, (CAP - y) * CELL]));
   if (!lines.length) return { data: Buffer.alloc(0), box: null, points: 0, lines: 0 };
@@ -57,7 +65,7 @@ function glyph(rows) {
   let end = -1;
   const ends = lines.map((l) => (end += l.length));
   const steps = (k) => all.map((p, i) => p[k] - (i ? all[i - 1][k] : 0));
-  const data = even(join(u16(lines.length, ...box), u16(...ends, 0), u8(...all.map(() => 1)), u16(...steps(0)), u16(...steps(1))));
+  const data = even(join(u16(lines.length, ...box), u16(...ends, 0), ...packed(steps(0), steps(1))));
   return { data, box, points: all.length, lines: lines.length };
 }
 
@@ -93,7 +101,7 @@ export function tables(font, { family, weight }) {
     maxp: join(u32(0x10000), u16(glyphs.length, Math.max(...glyphs.map((g) => g.points)), Math.max(...glyphs.map((g) => g.lines)), 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0)),
     name: join(u16(0, words.length, 6 + 12 * words.length), ...names, ...words.map((w) => w[1])),
     "OS/2": join(
-      u16(4, 500, weight, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, CELL, 300, 0), Buffer.alloc(10), u32(1, 0, 0, 0), Buffer.from("TWpx"),
+      u16(4, 5 * CELL, weight, 5, 0, 6 * CELL, 6 * CELL, 0, CELL, 6 * CELL, 6 * CELL, 0, 3 * CELL, CELL, 3 * CELL, 0), Buffer.alloc(10), u32(1, 0, 0, 0), Buffer.from("TWpx"),
       u16(bold ? 0x20 : 0x40, codes[0], codes.at(-1), ASCENT, -DESCENT, 0, ASCENT, DESCENT), u32(1, 0), u16(5 * CELL, CAP * CELL, 0, 32, 1),
     ),
     post: join(u32(0x30000, 0), u16(-CELL, CELL), u32(0, 0, 0, 0, 0)),

@@ -243,7 +243,7 @@ for (const [scene, control, load] of [
   [document.querySelector("[data-river]"), "[data-pool]", () => import("./river.js")],
 ]) {
   let awake;
-  const wake = () => (awake ??= load().then((m) => m.start(scene, { reduced: reduced.matches })).catch(() => {}));
+  const wake = () => (awake ??= (scene.classList.add("awake"), load()).then((m) => m.start(scene, { reduced: reduced.matches })).catch(() => {}));
   after(() => {
     near(scene?.querySelector(control), wake, "0px");
     firstInput.then(() => near(scene, wake, "400px"));
