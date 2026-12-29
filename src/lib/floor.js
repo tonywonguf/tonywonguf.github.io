@@ -126,11 +126,12 @@ export function raster(tiles, left, cols, rows) {
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
-    for (const [x, y] of poly) {
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      y0 = Math.min(y0, y);
-      y1 = Math.max(y1, y);
+    // Plain tests: this runs for each corner of each tile, and Math.min took most of the time.
+    for (const p of poly) {
+      if (p[0] < x0) x0 = p[0];
+      if (p[0] > x1) x1 = p[0];
+      if (p[1] < y0) y0 = p[1];
+      if (p[1] > y1) y1 = p[1];
     }
     if (x1 < left || x0 > left + cols || y1 < 0 || y0 > rows) return;
     const top = Math.floor(y0);

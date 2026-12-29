@@ -29,7 +29,11 @@ const setMode = (m, store) => {
   dispatchEvent(new Event("palette"));
 };
 label();
-setMode(root.dataset.mode, false);
+// With the first frame: a read of a style before it does the first layout inside this script.
+requestAnimationFrame(() => {
+  setMode(root.dataset.mode, false);
+  keepRows();
+});
 modeBtn?.addEventListener("click", () => setMode(root.dataset.mode === "dark" ? "light" : "dark", true));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
   let stored = null;
@@ -78,7 +82,6 @@ if (pick) {
 // The first screen. Its height comes from the height of the window. It stays the same when
 // the address bar of a phone goes away, so the page below does not jump.
 const keepRows = () => root.style.setProperty("--rows", getComputedStyle(root).getPropertyValue("--rows"));
-keepRows();
 let wide = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === wide) return;
