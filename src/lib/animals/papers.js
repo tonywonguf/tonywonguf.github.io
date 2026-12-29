@@ -1,8 +1,9 @@
-// 600 sheets of paper on a hill, and an otter that grades them: one by hand, or all with a
+// 600 sheets of paper on a hill, and a gator that grades them: one by hand, or all with a
 // script. State and picture; no DOM.
 import { dither, grid, line, outline, shine, put, rect, rng, stamp, limb, T } from "./pixel.js";
 import { bark, grass } from "./land.js";
-import { between, paintOtter, POSES, STAMP } from "./otter.js";
+import { between, paintGator, POSES, STAMP } from "./gator.js";
+import { paintFlag } from "./flag.js";
 
 export const TOTAL = 600;
 // rows, from the back of the hill to its foot: [sheets, width, height, step to the next row].
@@ -11,18 +12,19 @@ const many = (n, ...row) => Array.from({ length: n }, () => row);
 const SLIP = 4; // sheets up to this width are slips
 export const PAPERS = {
   wide: {
-    w: 460, h: 250, floor: 189, x: 226, ridge: 32, start: 40, bend: 7, side: [24, 436],
+    w: 460, h: 250, floor: 189, x: 232, ridge: 32, start: 40, bend: 7, side: [24, 436],
     rows: [...many(5, 72, 4, 5, 6), ...many(3, 52, 6, 8, 8), ...many(2, 42, 8, 11, 12)],
     fade: 240,
-    flag: [92, 3, 70, 27], board: [193, 0, 74, 29], sign: [322, 7, 58, 27], books: [158, 54],
+    flag: [92, 3, 70, 27], board: [188, 0, 84, 29], sign: [322, 7, 58, 27], books: [156, 54],
   },
   narrow: {
-    w: 216, h: 203, floor: 193, x: 92, ridge: 30, start: 39, bend: 8, side: [6, 210],
+    w: 216, h: 203, floor: 193, x: 97, ridge: 30, start: 39, bend: 8, side: [6, 210],
     rows: [...many(8, 50, 3, 3, 4), ...many(4, 32, 5, 7, 7), ...many(3, 24, 7, 10, 11)],
     fade: 203,
-    flag: [17, 1, 66, 26], board: [92, 0, 74, 28], sign: [146, 156, 54, 27], books: [22, 48],
+    flag: [17, 1, 66, 26], board: [87, 0, 84, 28], sign: [146, 156, 54, 27], books: [22, 48],
   },
 };
+export const BOOK = 11; // the height of a book, with its line
 const STUMP = [20, 26, 19]; // from the hip: left edge, width, height
 
 /** The places of the sheets, the back row first. */
@@ -45,7 +47,7 @@ export function places(L) {
 
 export function createPapers(kind) {
   const L = PAPERS[kind];
-  const s = { kind, L, t: 0, sheets: places(L), done: 0, queue: [], cur: null, u: 0, run: null, rested: 0, pose: "wait", from: "wait", turn: 1, blink: 2, dust: [], light: false };
+  const s = { kind, L, t: 0, sheets: places(L), done: 0, queue: [], cur: null, u: 0, run: null, rested: 0, pose: "wait", from: "wait", turn: 1, blink: 2, dust: [], light: false, wave: 0, gust: 0 };
   const mid = [L.x + 33, L.floor];
   const far = Math.max(...s.sheets.map((p) => Math.hypot(p.x - mid[0], (p.y - mid[1]) * 1.5)));
   const r = rng(7);
@@ -70,7 +72,7 @@ function land(L) {
   dither(g, 0, L.ridge + 2, L.w, L.h - L.ridge, T.g2, (x, y) => (y < top(L, x) + 2 ? 0 : 0.55 - (y - top(L, x)) / 46));
   dither(g, 0, L.fade, L.w, L.h - L.fade, 0, (x, y) => (y - L.fade + 0.5) / (L.h - L.fade));
   grass(g, (x) => Math.round(top(L, x)) - 1, 2, L.w - 2, 5, T.g4);
-  // The floor where the otter sits.
+  // The floor where the gator sits.
   const lip = (x) => L.floor + Math.round(Math.sin(x / 23) * 1.2);
   for (let x = 0; x < L.w; x++) for (let y = lip(x); y < lip(x) + 10; y++) dither(g, x, y, 1, 1, y - lip(x) < 2 ? T.snow : T.g2, () => 1.1 - (y - lip(x)) / 9);
   grass(g, (x) => lip(x) - 1, 6, L.w - 6, 9, T.g4);
@@ -81,15 +83,10 @@ function land(L) {
 
 function things(L, g) {
   const t = grid(L.w, L.h);
-  // The flag on its pole.
-  const [fx, fy, fw, fh] = L.flag;
+  // The pole of the flag. The cloth moves, so paintPapers() draws it.
+  const [fx, fy] = L.flag;
   rect(t, fx - 3, fy - 3, 2, Math.round(top(L, fx)) - fy + 5, T.g5);
   rect(t, fx - 4, fy - 4, 4, 2, T.mark);
-  for (let i = 0; i < fw; i++) {
-    const wave = Math.round(Math.sin(i / 8) * 0.9);
-    const cut = i > fw - 7 ? Math.max(0, 7 - Math.abs(fw - i - 0)) : 0;
-    for (let j = 0; j < fh; j++) if (!(cut && Math.abs(j - fh / 2) < cut)) put(t, fx - 1 + i, fy + j + wave, j === 0 ? T.light : i < 2 ? T.shade : T.body);
-  }
   // The board with the count.
   const [bx, by, bw, bh] = L.board;
   for (const x of [bx + 8, bx + bw - 11]) rect(t, x, by + bh, 3, Math.round(top(L, x)) - by - bh + 3, T.g3);
@@ -111,12 +108,12 @@ function things(L, g) {
   const [x, w] = L.books;
   const k = grid(L.w, L.h);
   [[0, 0, T.shade, T.body], [4, 7, T.g4, T.g5], [1, 3, T.mark, T.light]].forEach(([dx, less, fill, lit], i) => {
-    const y = L.floor - 10 * (i + 1) + 1;
-    rect(k, x + dx, y, w - less, 9, fill);
+    const y = L.floor - BOOK * (i + 1) + 1;
+    rect(k, x + dx, y, w - less, BOOK - 1, fill);
     rect(k, x + dx, y, w - less, 1, lit);
-    rect(k, x + dx + 2, y + 1, 1, 8, T.ink);
-    rect(k, x + dx + w - less - 3, y + 1, 1, 8, T.ink);
-    rect(k, x + 9, y + 1, w - 20, 7, T.paper);
+    rect(k, x + dx + 2, y + 1, 1, BOOK - 2, T.ink);
+    rect(k, x + dx + w - less - 3, y + 1, 1, BOOK - 2, T.ink);
+    rect(k, x + 9, y, w - 20, BOOK - 1, T.paper);
   });
   outline(k);
   stamp(g, k, 0, 0);
@@ -193,7 +190,10 @@ export function bump(s, x, y) {
   for (const p of s.sheets) if (Math.hypot(p.x + p.w / 2 - x, p.y - p.h / 2 - y) < 17) p.jump = s.t;
 }
 
-/** Grade one by hand. It waits its turn when the otter is busy. */
+/** Wind for the flag: it waves fast, and it calms down. */
+export function blow(s) { s.gust = 1; }
+
+/** Grade one by hand. It waits its turn when the gator is busy. */
 export function byHand(s, p = spare(s)) {
   if (!p || s.run != null || s.queue.length > 3) return false;
   p.jump = s.t;
@@ -202,7 +202,7 @@ export function byHand(s, p = spare(s)) {
 }
 const mark = (s, p) => { if (!p.mark) { p.no &&= s.done > 0; p.mark = p.no ? 2 : 1; p.at = s.t; s.done++; } };
 
-/** The script: each sheet gets its mark in a wave that starts at the otter. */
+/** The script: each sheet gets its mark in a wave that starts at the gator. */
 export function runScript(s) {
   if (s.run != null) return false;
   if (s.cur) { mark(s, s.cur); s.cur = null; }
@@ -221,11 +221,13 @@ export function settle(s) {
   s.turn = 1;
 }
 
-// By hand, in seconds: the sheet comes, the otter reads it, lifts the stamp, holds, and stamps.
+// By hand, in seconds: the sheet comes, the gator reads it, lifts the stamp, holds, and stamps.
 export const HAND = { come: 0.32, read: 0.62, lift: 0.9, slam: 1.08, show: 1.62, back: 1.92 };
 
 export function stepPapers(s, dt) {
   s.t += dt;
+  s.gust = Math.max(0, s.gust - dt / 1.6);
+  s.wave += dt * (1.7 + 7 * s.gust);
   s.turn = Math.min(1, s.turn + dt / (s.pose === "slam" ? 0.07 : s.pose === "rest" ? 0.42 : 0.18));
   s.blink -= dt;
   if (s.blink < -0.12) s.blink = 1.6 + ((s.t * 6.1) % 3);
@@ -252,12 +254,14 @@ export function stepPapers(s, dt) {
   if (s.u >= HAND.back) s.cur = null;
 }
 
-export const lively = (s) => s.cur || s.queue.length || s.turn < 1 || s.dust.length || (s.run != null && s.run < 2.6);
+export const lively = (s) => s.cur || s.queue.length || s.turn < 1 || s.gust > 0 || s.dust.length || (s.run != null && s.run < 2.6);
 
 const ease = (u) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
 export function paintPapers(s, g) {
   const { L } = s;
   g.a.set(s.bg.a);
+  // The cloth goes on in steps, as the animals do.
+  paintFlag(g, L.flag, Math.round(s.wave * 6) / 6, s.light);
   const gust = s.t * 34;
   for (const p of s.sheets) {
     if (p === s.cur) continue;
@@ -275,10 +279,10 @@ export function paintPapers(s, g) {
   if (s.run != null) {
     stamp(g, STAMP, deskX + 1, deskY - 12);
   }
-  paintOtter(g, L.x, L.floor + 1, pose, { breath: Math.floor(s.t * 1.2) % 2, shut: s.blink < 0, wag: Math.floor(s.t * 1.6) % 2, held: s.run == null });
+  paintGator(g, L.x, L.floor + 1, pose, { breath: Math.floor(s.t * 1.2) % 2, shut: s.blink < 0, wag: Math.floor(s.t * 1.6) % 2, held: s.run == null });
   for (const d of s.dust) rect(g, d.x, d.y, 1, 1, T.light);
   if (!s.cur) return;
-  // The sheet in the hand of the otter: it comes, and it goes back with its mark.
+  // The sheet in the hand of the gator: it comes, and it goes back with its mark.
   const c = s.cur, home = [c.x + c.w / 2, c.y];
   const fly = (u, a, b, high) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * high];
   const show = (x, y, w, h) => stamp(g, sheet(w, h, c.mark, false, s.light), x - w / 2 - 1, y - h - 1);

@@ -3,7 +3,7 @@
 import data from "../content/papers.json";
 import { TONES, grid } from "../lib/animals/pixel.js";
 import { FROG, REST, frogPose, paintFrog } from "../lib/animals/frog.js";
-import { TOTAL, bump, byHand, createPapers, finished, lively, paintPapers, runScript, settle, sheetAt, stepPapers } from "../lib/animals/papers.js";
+import { TOTAL, blow, bump, byHand, createPapers, finished, lively, paintPapers, runScript, settle, sheetAt, stepPapers } from "../lib/animals/papers.js";
 
 const wide = matchMedia("(min-width: 76rem)");
 
@@ -98,7 +98,11 @@ export function start(root, { reduced = false } = {}) {
   one.addEventListener("click", () => { byHand(s); after(); });
   run.addEventListener("click", () => { runScript(s); after(); });
   again.addEventListener("click", () => { mount(); after(); });
-  for (const t of things) t.addEventListener("click", () => say(data.things[t.dataset.fact].fact, t));
+  for (const t of things) t.addEventListener("click", () => {
+    say(data.things[t.dataset.fact].fact, t);
+    // The flag answers with a gust of wind.
+    if (t.dataset.fact === "flag" && !reduced) { blow(s); go(); }
+  });
 
   // The frog has its own clock, because the pond can be in view when the hill is not.
   const frog = $("[data-frog]"), skin = screen(FROG.w, FROG.h), fg = grid(FROG.w, FROG.h);

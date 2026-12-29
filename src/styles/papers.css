@@ -79,9 +79,12 @@ button.thing:is(:hover, .on) span {
 button.thing:active span {
   translate: 0 1px;
 }
-.flag {
-  padding-right: calc(4 * var(--c));
-  color: color-mix(in oklab, var(--pw-ink) 50%, black);
+/* The words of the flag are cells of the picture. This text is for a screen reader. */
+.flag span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
 }
 .sign {
   padding: 0 0 var(--c);
@@ -90,7 +93,7 @@ button.thing:active span {
 .books {
   align-content: start;
   justify-content: stretch;
-  grid-auto-rows: calc(10 * var(--c));
+  grid-auto-rows: calc(11 * var(--c));
   align-items: center;
   color: var(--pw-ink);
   line-height: 1;
@@ -99,7 +102,7 @@ button.thing:active span {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  padding-top: calc(1 * var(--c));
+  padding-top: calc(4 * var(--c));
   color: var(--pw-light);
   pointer-events: none;
 }
@@ -188,8 +191,8 @@ button.thing:active span {
 /* Paper with stepped corners and a tail that points at the frog. */
 .yap {
   position: absolute;
-  left: calc(var(--fx) + 27 * var(--c));
-  bottom: calc(100% - var(--fy) + 18 * var(--c));
+  left: calc(var(--fx) + 22 * var(--c));
+  bottom: calc(100% - var(--fy) + 12 * var(--c));
   width: max-content;
   padding: var(--space-1) 0.75rem;
   background: var(--pw-paper);
@@ -274,7 +277,7 @@ button.thing:active span {
   }
 }
 @media (min-width: 76rem) {
-  /* One picture: the words and the keys at the left on the ground line, the otter in the middle,
+  /* One picture: the words and the keys at the left on the ground line, the gator in the middle,
      the pond at the right. The section fits in a window of 1280 by 800. */
   .js .papers h2 {
     position: absolute;
@@ -300,9 +303,11 @@ button.thing:active span {
     bottom: calc(62 * var(--c));
     width: 20rem;
   }
+  /* Two keys stand side by side here, so their words go on two lines. */
   .papers-do .key {
-    min-height: 3.25rem;
-    padding-inline: 0.8rem;
+    min-height: calc(25 * var(--c));
+    padding-inline: calc(3 * var(--c));
+    white-space: normal;
   }
   .papers .koi {
     right: var(--gutter);
@@ -316,13 +321,14 @@ button.thing:active span {
   }
   .yap {
     left: auto;
-    right: calc(100% - var(--fx) + 27 * var(--c));
-    bottom: calc(100% - var(--fy) + 5 * var(--c));
+    right: calc(100% - var(--fx) + 22 * var(--c));
+    bottom: calc(100% - var(--fy) - 6 * var(--c));
   }
   .yap::before,
   .yap::after {
     right: auto;
     left: 100%;
+    translate: 0 calc(-6 * var(--c));
     scale: -1 1;
   }
 }

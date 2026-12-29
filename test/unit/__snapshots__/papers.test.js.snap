@@ -16,31 +16,31 @@ exports[`a sheet > draws each size, mark, wind and light set 1`] = `
 ]
 `;
 
+exports[`the gator > draws each pose with its breath, its eyes, its tail and the stamp 1`] = `
+[
+  "8069d0b9 94936420 74aaf909 fee3af88 da6a2f81 3e994e68 726dab0f 8e8a73e6",
+  "732a8d9a 175b8448",
+]
+`;
+
 exports[`the hill (narrow) > the pictures of a full play 1`] = `
 [
-  "5e9ccb10 195319c9 a3e5447e 901760f3 18a8e06b 303f0074 546a33c9 84a555db",
-  "ea21cd25 4152c6d8 d8dd8bf6 e534592b 2387f221 afdb022d b90f1884 c135f6e8",
-  "a176b5c9 92826f07 5276a14a 7004bede 9601c749 c5e1f1d3 fd50b83a 89c906b5",
-  "e346d2cc 9f978e05 ad82bb8e ad82bb8e b022f579 1dc3b706 27bcd7b7 b86f6b40",
-  "afc3e647 5ef47856 46b92790 22668d36 38c86b4a 30bd7af6 75c83f3b 75c83f3b",
-  "116fc68a 116fc68a 1aa6feb8 9fd933a0 fb7eca11 581581ad",
+  "d955f08a 22d77052 09e1efdd 832695e6 aee1658c 33820105 20d2b5cd f46dcab6",
+  "f3ce0718 c79278b4 89d8f7f8 c24ca684 c2b6b318 b675c3f2 fd2d2f44 9136dbcf",
+  "f5949551 e4cec018 3e5683b2 d6e3afd7 03079374 6acdf1c5 a2c5e511 c7d87dcb",
+  "cc8a7db8 d376fef6 39792c1a 2542daa6 b7a223c1 306ae124 9f50d9f5 39c78895",
+  "20c4e881 958a9cc0 312255a1 2a67c86f 775846af dd585aeb 5d975d3c 274e6bac",
+  "33bdc6ae a2a08ecc 7b4731ac 26531eb5 b0901397 717a9015",
 ]
 `;
 
 exports[`the hill (wide) > the pictures of a full play 1`] = `
 [
-  "a9897e52 9a954d46 4c2987a1 a40aaa12 9b4e61ef bcfbbb98 acafad93 4de6c7cf",
-  "b2f1f0c8 8c5a10d6 5a98fd37 9e42f2a3 e7c874a0 65f9c54d ca1e24ec 20ce292c",
-  "bef53d9c c026e745 4dafc9c1 00edf769 64247e33 cffc6b13 dd0186ab cb99cd5d",
-  "226e07f5 a59ffb6e 1db1bb52 6257ff82 817e1ed1 a00d9a9b c8725f9c 238b71c8",
-  "ab8d946b 6db5618c 2a210763 22aec993 c30b54e9 7390d326 2e7c050d 2e7c050d",
-  "9820ecbb 9820ecbb 13434901 c5cc3a90 7390d326 a7ee356c",
-]
-`;
-
-exports[`the otter > draws each pose with its breath, its eyes, its tail and the stamp 1`] = `
-[
-  "ce8177c3 efaae1e1 30db3a9c ef83a908 1c605ca4 79188c49 f5dada3d 1bb3db74",
-  "a051d761 6d45b4d5",
+  "79cb3d3f d01e7c7b cf0569bd 5eb6fbfa 969e7052 2bc4c323 9c954b72 076a9311",
+  "194fe5e6 ce5cd2fe 44cd6116 7073486e 4fa9b0e6 7aaa8888 45020a26 1160d5c9",
+  "c92a12cf d5d6f355 75e43b84 a40a84bb 33d4c8f4 b5c09239 f35eba0c 5a0fbee7",
+  "5adab9d9 c0c3d474 877aeb92 46d2952a 847d8e4f 31f25b70 e6774e19 83474bcf",
+  "253894f1 2f15997c 6ede057e 9d2f56ff 031a0d93 86da9c23 2a444abd c74e5726",
+  "d559eb92 e7d04464 df325780 77ac8f97 a937619f 3206d56c",
 ]
 `;

@@ -1,8 +1,8 @@
 import { crc32 } from "node:zlib";
 import { describe, it, expect } from "vitest";
-import { T, grid } from "../../src/lib/animals/pixel.js";
-import { between, paintOtter, POSES } from "../../src/lib/animals/otter.js";
-import { HAND, PAPERS, TOTAL, bump, byHand, createPapers, finished, lively, paintPapers, places, runScript, settle, sheet, sheetAt, stepPapers } from "../../src/lib/animals/papers.js";
+import { T, at, grid } from "../../src/lib/animals/pixel.js";
+import { between, paintGator, POSES } from "../../src/lib/animals/gator.js";
+import { HAND, PAPERS, TOTAL, blow, bump, byHand, createPapers, finished, lively, paintPapers, places, runScript, settle, sheet, sheetAt, stepPapers } from "../../src/lib/animals/papers.js";
 
 const sum = (g) => crc32(g.a).toString(16).padStart(8, "0");
 const rows = (list) => Array.from({ length: Math.ceil(list.length / 8) }, (_, i) => list.slice(i * 8, i * 8 + 8).join(" "));
@@ -24,9 +24,9 @@ describe.each(["wide", "narrow"])("the hill (%s)", (kind) => {
     const sizes = L.rows.map(([, w]) => w);
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
   });
-  it("leaves air between the lowest row and the head of the otter, also when it lifts the stamp", () => {
+  it("leaves air between the lowest row and the head of the gator, also when it lifts the stamp", () => {
     const g = grid(L.w, L.h);
-    paintOtter(g, L.x, L.floor + 1, POSES.lift, { breath: 0, shut: false, wag: 0, held: true });
+    paintGator(g, L.x, L.floor + 1, POSES.lift, { breath: 0, shut: false, wag: 0, held: true });
     const first = g.a.findIndex(Boolean), cols = [L.x - 10, L.x + 40];
     const foot = Math.max(...places(L).filter((p) => p.x > cols[0] && p.x < cols[1]).map((p) => p.y));
     expect(Math.floor(first / L.w) - foot).toBeGreaterThanOrEqual(3);
@@ -70,7 +70,7 @@ describe("by hand", () => {
     play(s, 1.2);
     expect([s.cur, s.pose, s.dust.length]).toEqual([null, "wait", 0]);
   });
-  it("the otter looks, lifts, stamps and waits, in this order", () => {
+  it("the gator looks, lifts, stamps and waits, in this order", () => {
     const s = createPapers("wide"), seen = [];
     byHand(s);
     play(s, 2.2, () => { if (seen.at(-1) !== s.pose) seen.push(s.pose); });
@@ -85,7 +85,7 @@ describe("by hand", () => {
     play(s, 2);
     expect(p.mark).toBe(2);
   });
-  it("takes the lowest row first, from the otter to the sides", () => {
+  it("takes the lowest row first, from the gator to the sides", () => {
     const s = createPapers("wide"), last = s.L.rows.length - 1;
     for (let i = 0; i < 4; i++) byHand(s);
     expect(s.queue.map((p) => p.row)).toEqual([last, last, last, last]);
@@ -137,7 +137,7 @@ describe("a touch on the hill", () => {
 });
 
 describe("the script", () => {
-  it("grades all sheets in a wave from the otter to the far corners, in about two seconds", () => {
+  it("grades all sheets in a wave from the gator to the far corners, in about two seconds", () => {
     const s = createPapers("wide");
     byHand(s);
     play(s, 0.5);
@@ -211,24 +211,68 @@ describe("a sheet", () => {
   });
 });
 
-describe("the otter", () => {
+describe("the gator", () => {
   it("moves each joint between two poses, and changes its head in the middle", () => {
     expect(between(POSES.wait, POSES.slam, 0)).toEqual(POSES.wait);
     expect(between(POSES.wait, POSES.slam, 1)).toEqual(POSES.slam);
     const mid = between(POSES.wait, POSES.rest, 0.5);
     expect(mid.hip).toEqual([2, -10]);
+    expect(mid.tilt).toBeCloseTo(0.06);
     expect(mid.lazy).toBe(1);
-    expect(between(POSES.wait, POSES.rest, 0.49).front).toBe(1);
+    expect(between(POSES.wait, POSES.rest, 0.49).lazy).toBe(undefined);
   });
   it("draws each pose with its breath, its eyes, its tail and the stamp", () => {
     const out = [];
     for (const pose of Object.values(POSES))
       for (const o of [{ breath: 0, shut: false, wag: 0, held: true }, { breath: 1, shut: true, wag: 1, held: false }]) {
         const g = grid(120, 90);
-        paintOtter(g, 56, 84, pose, o);
+        paintGator(g, 56, 84, pose, o);
         out.push(sum(g));
       }
     expect(rows(out)).toMatchSnapshot();
     expect(new Set(out).size).toBe(out.length);
+  });
+  // The shape alone must say what animal it is: a long flat snout, eyes on top, a tail on the floor.
+  const shape = (pose, o = {}) => { const g = grid(130, 90); paintGator(g, 66, 84, pose, { breath: 0, shut: false, wag: 0, held: false, ...o }); return g; };
+  const row = (g, y, from = 0, to = g.w) => Array.from({ length: to - from }, (_, i) => at(g, from + i, y)).filter(Boolean).length;
+  it("has a flat snout that is much longer than it is high, and eyes above it", () => {
+    const g = shape(POSES.wait), [hx, hy] = [66 + POSES.wait.head[0], 84 + POSES.wait.head[1]];
+    const end = hx + 34; // the column of the nose
+    const top = Array.from({ length: g.h }, (_, y) => y).find((y) => at(g, hx + 24, y));
+    let high = 0;
+    while (at(g, hx + 24, top + high)) high++;
+    expect(high).toBeLessThanOrEqual(12);
+    expect(at(g, end, hy + 7)).not.toBe(0);
+    expect(end + 2 - (hx + 14)).toBeGreaterThan(1.75 * high);
+    for (let y = hy; y < hy + 4; y++) { expect(row(g, y, hx, hx + 16), `eye ${y}`).toBeGreaterThan(4); expect(row(g, y, hx + 18, hx + 28), `over the snout ${y}`).toBe(0); }
+  });
+  it("has a thick tail on the floor behind it, and the tail wags", () => {
+    const [g, up] = [shape(POSES.wait), shape(POSES.wait, { wag: 1 })];
+    const thick = (x) => Array.from({ length: g.h }, (_, y) => at(g, x, y)).filter(Boolean).length;
+    expect(thick(66 - 18)).toBeGreaterThanOrEqual(10);
+    expect(thick(66 - 36)).toBeLessThan(thick(66 - 18));
+    expect([...g.a]).not.toEqual([...up.a]);
+  });
+  it("the snout goes down to the sheet to read, and up when it lifts the stamp", () => {
+    const nose = (pose) => { const g = shape(pose), x = 66 + pose.head[0] + 34; return Array.from({ length: g.h }, (_, y) => y).find((y) => at(g, x, y)) - (84 + pose.head[1]); };
+    expect(nose(POSES.look)).toBeGreaterThan(nose(POSES.wait));
+    expect(nose(POSES.lift)).toBeLessThan(nose(POSES.wait));
+  });
+});
+
+describe("the flag on the hill", () => {
+  it("waves all the time, and faster after a gust, then slower again", () => {
+    const wave = (hit) => { const s = createPapers("wide"), out = []; if (hit) blow(s); let old = s.wave; play(s, 6, () => { out.push(s.wave - old); old = s.wave; }); return out; };
+    const [calm, gust] = [wave(false), wave(true)];
+    expect(Math.min(...calm)).toBeGreaterThan(0);
+    expect(gust[3]).toBeGreaterThan(calm[3] * 1.5);
+    expect(gust.at(-1)).toBeCloseTo(calm.at(-1));
+  });
+  it("needs the full rate during a gust only", () => {
+    const s = createPapers("narrow");
+    blow(s);
+    expect(Boolean(lively(s))).toBe(true);
+    play(s, 6);
+    expect(Boolean(lively(s))).toBe(false);
   });
 });
