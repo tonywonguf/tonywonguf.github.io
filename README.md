@@ -75,6 +75,7 @@ The About section of the main page is a hill with 600 papers (`src/components/Pa
 
 ## Pixel letters and the top bar
 
+- The two files of Schibsted Grotesk have the plain Latin letters, the usual punctuation and some letters with accents (`GLYPHS` in `scripts/postbuild.mjs`). The build stops when a page has a character that they do not have. To add one, make a new subset of the original font with `pyftsubset --layout-features=kern,liga,tnum --flavor=woff2`.
 - `src/lib/letters.js` has the glyphs: 7 rows for a capital, 2 rows below the line. After a change of a glyph, start `node scripts/pixel-font.mjs`. It writes the two font files in `public/fonts` with plain Node, and a unit test compares them with the table.
 - `src/lib/bar.js` draws the branch of the top bar at build time. `src/components/Bar.astro` puts it in the page as one small picture with a mask for each tone, so CSS gives it the colors of the season with no script. `src/scripts/boot.js` marks the sign of the current section.
 
