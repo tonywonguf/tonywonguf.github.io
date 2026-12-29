@@ -2,7 +2,7 @@
 
 ## Why
 
-The pictures of the page are pixel art, and the words on them are plain sans text that lies on top. The top bar is a plain strip from an other page. Some sentences tell what the picture shows already.
+The pictures of the page are pixel art, and the words on them are plain sans text that lies on top. The top bar is a plain strip from another page. Some sentences tell what the picture shows already.
 
 ## What changes
 
@@ -11,10 +11,10 @@ The pictures of the page are pixel art, and the words on them are plain sans tex
 - The flag of the University of Florida waves, and its words wave with the folds.
 - A gator grades the papers in the place of the otter.
 - The frog is about 22 percent smaller, drawn again on the same grid.
-- The top bar is a row of the floor tiles that hangs from the upper edge. It stays while the page scrolls. The tiles of the current section are lit.
+- The top bar is a branch of the place with a sign for each section and one for the light mode. It stays while the page scrolls. The sign of the current section hangs lower and is lit.
 
 ## Impact
 
 - Specs: `pixel-letters` (new), `top-bar` (new), `about-section`, `work-demos`.
 - Code: `src/lib/letters.js`, `src/lib/bar.js`, `src/lib/animals/gator.js`, `flag.js`, `frog.js`, `papers.js`, `src/lib/motion/end.js`, `scripts/pixel-font.mjs`, the components and styles that use them.
-- No new package and no file from an other host.
+- No new package and no file from another host.

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The About section of the main page: 600 papers on a hill, an otter that grades them, and a frog at the pond. A visitor learns the facts about Tony by touching them.
+The About section of the main page: 600 papers on a hill, a gator that grades them, and a frog at the pond. A visitor learns the facts about Tony by touching them.
 
 ## Requirements
 

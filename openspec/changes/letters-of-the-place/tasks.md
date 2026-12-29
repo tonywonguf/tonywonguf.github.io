@@ -6,5 +6,5 @@
 - [ ] The flag with its words in the cloth
 - [ ] The gator in five poses, in About and at the lake
 - [ ] The smaller frog
-- [ ] The top bar: tiles, light, current section, scroll, notch, keyboard
+- [ ] The top bar: branch, signs, light, current section, scroll, notch, keyboard
 - [ ] Component tests, browser tests in Chromium and WebKit, mutation run, speed gate

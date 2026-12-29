@@ -10,7 +10,7 @@ A word on a thing in a picture (a key, a card, a sign, a book, the flag, the top
 ### Requirement: The words stay text
 Each word in pixel letters SHALL be text in the page for a screen reader, and a character that the letters do not have SHALL show in the page font.
 
-#### Scenario: A task with an other alphabet
+#### Scenario: A task with another alphabet
 - **WHEN** a visitor drops a task with a character that the letters do not have
 - **THEN** the card shows the character in the page font
 
