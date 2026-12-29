@@ -113,13 +113,15 @@ test.describe("the picture", () => {
     for (const options of [PHONE, DESKTOP]) {
       const { ctx, page } = await open(browser, options);
       const off = await page.evaluate(() =>
-        ["h1", ".words", ".line", ".line > span", ".hero .actions", ".hero .feed"].map((sel) => {
+        ["h1", ".words", ".line", ".line > span"].map((sel) => {
           const range = document.createRange();
           range.selectNodeContents(document.querySelector(sel));
           const { left, right } = range.getBoundingClientRect();
           return [sel, Math.abs((left + right - document.documentElement.clientWidth) / 2)];
         }),
       );
+      // The row of links, by what shows: from the first icon to the fruit.
+      off.push(await page.evaluate(() => [".hero .actions", Math.abs((document.querySelector(".hero .actions a").getBoundingClientRect().left + document.querySelector(".hero .feed-btn svg").getBoundingClientRect().right - document.documentElement.clientWidth) / 2)]));
       // On a wide screen the first sentence is only the left part of the line.
       for (const [sel, px] of off) if (sel !== ".line > span" || options === PHONE) expect(px, sel).toBeLessThan(4);
       await ctx.close();
@@ -164,27 +166,74 @@ test.describe("the picture", () => {
   });
 });
 
-test.describe("the feed key", () => {
+test.describe("the feed fruit", () => {
   for (const [name, options] of [["phone", PHONE], ["desktop", DESKTOP], ["a phone with 2.625 screen pixels", { ...PHONE, deviceScaleFactor: 2.625 }], ["a large desktop", { viewport: { width: 1600, height: 900 } }]])
-    test(`${name}: a key with a sharp fruit, no words, and its name for a screen reader and a mouse`, async ({ browser }) => {
+    test(`${name}: a small quiet fruit with no box and no words, sharp, with its name`, async ({ browser }) => {
       for (const season of ["spring", "summer", "autumn", "winter"]) {
         const { ctx, page } = await open(browser, options, `/?season=${season}`);
         await floorIsLive(page);
         await expect(button(page)).toHaveAttribute("title", "Feed the snake");
         expect((await page.locator(".hero .feed").textContent()).trim()).toBe("");
-        const key = await button(page).boundingBox();
-        expect(Math.min(key.width, key.height)).toBeGreaterThanOrEqual(44);
-        expect(key.width / key.height).toBeLessThan(1.25);
-        const [art, dpr, shown] = await button(page).evaluate((b) => {
+        const area = await button(page).boundingBox();
+        expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(44);
+        const seen = await button(page).evaluate((b) => {
+          const s = getComputedStyle(b);
           const svg = b.querySelector("svg");
-          return [svg.getBoundingClientRect().width / 9, devicePixelRatio, [...svg.querySelectorAll("g")].filter((g) => getComputedStyle(g).display !== "none").map((g) => g.dataset.fruit)];
+          const muted = getComputedStyle(document.querySelector(".hero .act .icon")).color;
+          const shown = [...svg.querySelectorAll("g")].filter((g) => getComputedStyle(g).display !== "none");
+          return {
+            box: [s.borderTopWidth, s.borderBottomWidth, s.backgroundColor, s.backgroundImage, s.boxShadow],
+            art: svg.getBoundingClientRect().width / 9,
+            icon: document.querySelector(".hero .act .icon").getBoundingClientRect().width,
+            dpr: devicePixelRatio,
+            fruit: shown.map((g) => g.dataset.fruit),
+            quiet: [...new Set(shown.flatMap((g) => [...g.querySelectorAll(".px-f, .px-l")].map((r) => getComputedStyle(r).fill)))].join() === muted,
+          };
         });
-        expect(shown).toEqual([season]);
-        expect(art).toBeGreaterThan(3);
-        expect(Math.abs(art * dpr - Math.round(art * dpr))).toBeLessThan(0.05);
+        expect(seen.box).toEqual(["0px", "0px", "rgba(0, 0, 0, 0)", "none", "none"]);
+        expect(seen.fruit).toEqual([season]);
+        expect(seen.quiet, "the colour of the link icons").toBe(true);
+        // About the size of the link icons, in whole screen pixels.
+        expect(Math.abs(seen.art * 9 - seen.icon)).toBeLessThan(4);
+        expect(Math.abs(seen.art * seen.dpr - Math.round(seen.art * seen.dpr))).toBeLessThan(0.05);
         await ctx.close();
       }
     });
+  for (const width of [320, 360, 390, 430, 1280])
+    test(`the fruit is the last one in the row of links, and its area touches no link (${width} px)`, async ({ browser }) => {
+      const { ctx, page } = await open(browser, { viewport: { width, height: 800 }, hasTouch: width < 600 });
+      await page.evaluate(() => document.fonts.ready);
+      const boxes = await page.locator(".hero .actions .act, .hero .feed-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      expect(boxes).toHaveLength(4);
+      const middle = (b) => b.top + b.height / 2;
+      for (const [i, b] of boxes.entries()) {
+        expect(Math.abs(middle(b) - middle(boxes[0])), "one row").toBeLessThan(2);
+        if (i) expect(b.left - boxes[i - 1].right).toBeGreaterThan(0);
+      }
+      expect(boxes[3].right).toBeLessThanOrEqual(width);
+      await ctx.close();
+    });
+  test("the season colour comes with a mouse over it, the keyboard and a press", async ({ browser }) => {
+    const { ctx, page } = await open(browser, DESKTOP);
+    await floorIsLive(page);
+    const fill = () => button(page).evaluate((b) => [...b.querySelectorAll("g")].filter((g) => getComputedStyle(g).display !== "none").map((g) => getComputedStyle(g.querySelector(".px-f")).fill)[0]);
+    const quiet = await fill();
+    await button(page).hover();
+    const full = await fill();
+    expect(full).not.toBe(quiet);
+    await page.mouse.down();
+    expect(await fill()).toBe(full);
+    await page.mouse.up();
+    await page.mouse.move(2, 400);
+    await button(page).evaluate((b) => b.blur());
+    await expect.poll(fill).toBe(quiet);
+    await page.locator(".hero .actions .act").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(button(page)).toBeFocused();
+    expect(await fill()).toBe(full);
+    expect(await button(page).evaluate((b) => getComputedStyle(b).outlineStyle)).not.toBe("none");
+    await ctx.close();
+  });
   test("a press: the fruit hops out of the key and a new one comes, in less than 400 ms", async ({ browser }) => {
     const { ctx, page } = await open(browser, PHONE);
     await floorIsLive(page);

@@ -32,7 +32,7 @@ How the first screen works (`src/lib/floor.js`):
 - The words stand in a clearing. `LAYOUTS` holds the box of each line of text. A tile that comes near a box is not on the floor. The rows in `site.css` must agree with these boxes. A browser test reads the canvas at five widths and fails when a tile is behind a word.
 - The part of the tiling (`part`) is a measured choice: it has no hole at any width, and the free tiles make a full circle around the words from 360 px up. Unit tests check both.
 - The snake moves only on tiles that are on a circle (`playground`), so it can always get out. `src/lib/snake.js` takes only moves that keep a free path from the head to the tail.
-- A visitor puts food on a tile with a tap or a click. The key with the fruit of the season (its name is "Feed the snake") puts it on a tile that the snake reaches in about 1.5 seconds. The way to a far tile takes less than 4 seconds on a phone.
+- A visitor puts food on a tile with a tap or a click. The small fruit of the season at the end of the row of links (its name is "Feed the snake") puts it on a tile that the snake reaches in about 1.5 seconds. The way to a far tile takes less than 4 seconds on a phone.
 - The food is a pixel fruit for each season: strawberry, watermelon, persimmon, apple. The route to the food shows as small diamonds.
 - The weather of the season (`src/lib/fx.js`) falls over bare tiles only.
 - With reduced motion, the floor stands still, and a tap shows the result at once. Without a GPU, nothing changes, because the floor is a 2D canvas.
