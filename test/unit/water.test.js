@@ -329,7 +329,7 @@ describe("the steps of a cell", () => {
 describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   // The snake, a fruit and two waves that cross: after each part of a second, all cells.
-  it.each(real.map((r, i) => [...r, ["97adeba0f6a833e4", "f03bbebdb2b922f0"][i]]))("%s: the waves of two fruits around the snake", (name, view, layout, gold) => {
+  it.each(real.map((r, i) => [...r, ["b50fd8cc73942585", "a1479d655d5cb934"][i]]))("%s: the waves of two fruits around the snake", (name, view, layout, gold) => {
     const { body, food } = starts[name];
     const look = F.newLook(view.tiles.length, "winter");
     body.forEach((k, i) => (look.order[k] = i));

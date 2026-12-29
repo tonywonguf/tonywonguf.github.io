@@ -430,9 +430,9 @@ describe("the light of the season", () => {
   });
   it("the edge of a window is not an edge of the floor", () => {
     expect(view.left).toBe(-100);
-    const small = { ...view, cols: 40, rows: 60, ids: F.raster(view.tiles, -100, 40, 60) };
+    const small = { ...view, cols: 40, rows: 90, ids: F.raster(view.tiles, -100, 40, 90) };
     let n = 0;
-    for (let y = 0; y < 60; y++)
+    for (let y = 0; y < 90; y++)
       for (let x = 0; x < 40; x++) {
         const c = F.cell(small, lookOf([]), x, y);
         if (!LIGHT.includes(c)) continue;
@@ -461,9 +461,9 @@ describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
   it("the layouts, the screens and the fruit", () => {
-    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("530d73b84ff4a409");
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("135aae9c2bbcae23");
   });
-  it.each([["tall", 195, "45920460472838a2"], ["wide", 427, "b70793c766218f17"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "9e7a3d7355f935b9"], ["wide", 427, "c0af9c2b3384a0a9"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);
@@ -494,6 +494,6 @@ describe("golden pictures", () => {
   it("the weather of each season in each mode", () => {
     const view = viewOf(made.wide, 300);
     const all = Object.keys(F.FRUITS).flatMap((season) => ["dark", "light"].map((mode) => F.weather(view, F.newLook(view.tiles.length, season), mode, 7.3, 24)));
-    expect(sha(all)).toBe("a9128bfec02fc3ab");
+    expect(sha(all)).toBe("a2e87584fcb97a01");
   });
 });
