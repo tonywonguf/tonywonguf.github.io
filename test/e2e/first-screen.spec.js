@@ -334,6 +334,8 @@ test.describe("feed the snake", () => {
     expect(await picture()).toBe(before);
     const said = await button(page).evaluate((b) => (b.click(), { ...document.querySelector(".floor").dataset, moving: b.parentElement.getAnimations({ subtree: true }).filter((a) => !a.transitionProperty).length }));
     expect(said).toEqual({ length: "8", meals: "1", fed: "1", moving: 0 });
+    // One soft light lies around the fruit, and goes out.
+    await page.waitForTimeout(1700);
     const after = await picture();
     expect(after).not.toBe(before);
     await page.waitForTimeout(700);

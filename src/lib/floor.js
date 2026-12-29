@@ -210,6 +210,10 @@ export const STRENGTH = [0, 110, 30, 78, 78];
  * SLAB on a dark one.
  */
 export const [RAY, RIM, SHADE] = [1, 2, 3].map((n) => SHINE + PALE + n);
+/** The water (src/lib/water.js): the top of a high wave, a wave, and the low place beside it. */
+export const [CREST, WAVE, TROUGH] = [1, 2, 3].map((n) => SHADE + n);
+/** How much of the accent these three have, 0 to 255. A bare tile has 30. */
+export const WATER_STRENGTH = [104, 66, 17];
 
 /**
  * The food for each season, 9 x 9 cells: strawberry, watermelon, persimmon, apple.
@@ -279,6 +283,10 @@ export function between([ax, ay], [bx, by], step) {
   return Array.from({ length: n }, (_, i) => [ax + ((bx - ax) * (i + 1)) / n, ay + ((by - ay) * (i + 1)) / n]);
 }
 
+/** How many tiles of a route show, some ms after it starts: one more each CRUMB_MS, and none before the start. */
+export const CRUMB_MS = 22;
+export const crumbs = (ms, length) => Math.max(0, Math.min(length, Math.floor(ms / CRUMB_MS)));
+
 /** What lies on the floor. season: null draws food with no fruit. order: -1, or the place of the tile in the snake (0 = head). */
 export function newLook(n, season = "winter") {
   return {
@@ -287,8 +295,8 @@ export function newLook(n, season = "winter") {
     length: 1,
     berry: new Uint8Array(n), // a meal that goes through the snake
     food: new Uint8Array(n),
+    up: new Int8Array(n), // how far the water lifts the fruit of a tile, in cells
     route: new Uint8Array(n),
-    lit: new Uint8Array(n),
     warm: new Uint8Array(n), // the trail of the pointer: 0, or 1 to GLOW
     hot: -1, // the tile under the pointer
     head: null, // { tile, x, y, dx, dy, to }: the head fills its tile up to the line "to"
@@ -358,7 +366,6 @@ export function cell(view, look, x, y) {
       const next = (n >= 0 && nr >= 0 && Math.abs(n - nr) === 1) || (n >= 0 && nb >= 0 && Math.abs(n - nb) === 1);
       return next && (X + y) & 1 ? ACCENT : 0;
     }
-    if ((on && look.food[k]) || (onR && look.food[r]) || (onB && look.food[b])) return SIGNAL;
     if (look.hot >= 0 && (k === look.hot || r === look.hot || b === look.hot)) return ACCENT;
     return !on ? LIPS : onR && onB ? 0 : RIM;
   }
@@ -374,14 +381,14 @@ export function cell(view, look, x, y) {
     // The front half is solid. The dither gets thinner toward the tail.
     return t < 1.45 - (0.9 * (n + 1)) / look.length ? ACCENT : 0;
   }
-  if (look.food[k]) {
-    if (look.season === null || Math.abs(dx) > 4 || Math.abs(dy) > 4) return 0;
-    return FRUIT_CODE[FRUITS[look.season][dy + 4][dx + 4]];
+  // The fruit lies on its tile. A line around the tile looked like a broken shape.
+  if (look.food[k] && look.season !== null) {
+    const code = FRUIT_CODE[FRUITS[look.season][dy + look.up[k] + 4]?.[dx + 4]];
+    if (code) return code;
   }
-  if (look.route[k] && far < 3) return ACCENT;
+  if (look.route[k] && far < 3 && !look.food[k]) return ACCENT;
   const light = lightAt(view, look, x, y);
   if (t < light) return RAY;
-  if (look.lit[k]) return LIT;
   if (look.warm[k]) return t < (0.7 * look.warm[k]) / GLOW ? ACCENT + PALE : LIT;
   return t < 1.8 * light ? SHADE : t < grain(k) ? SPECK : SLAB;
 }
