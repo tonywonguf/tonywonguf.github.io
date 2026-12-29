@@ -143,13 +143,13 @@ describe("cell", () => {
   it("a crumb of the route is a small diamond of 13 cells", () => {
     expect(has(route[1], F.ACCENT)).toBe(13);
   });
-  it("a meal shows in the body, a wave lights a tile, and the pointer gives a line", () => {
+  it("a meal shows in the body, a warm tile is brighter, and the pointer gives a line", () => {
     const free = [...codes.keys()].find((k) => k >= 0 && view.down[k] && look.order[k] < 0 && !look.route[k] && !look.food[k] && codes.get(k).get(F.SLAB) > 90);
     const berry = new Uint8Array(n);
     berry[body[2]] = 1;
-    const lit = new Uint8Array(n);
-    lit[free] = 1;
-    const now = codesOf(view, { ...look, berry, lit, hot: free });
+    const warm = new Uint8Array(n);
+    warm[free] = 1;
+    const now = codesOf(view, { ...look, berry, warm, hot: free });
     expect(now.get(body[2]).get(F.SIGNAL)).toBe(25);
     expect(now.get(free).get(F.LIT)).toBeGreaterThan(50);
     expect(now.get(free).has(F.SLAB)).toBe(false);
@@ -429,7 +429,7 @@ describe("golden pictures", () => {
   it("the layouts, the screens and the fruit", () => {
     expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("530d73b84ff4a409");
   });
-  it.each([["tall", 195, "f6aa1c34b16b6838"], ["wide", 427, "48172b3e9e4ac651"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "9172631fc08a4119"], ["wide", 427, "5d3f428220680f0f"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);
@@ -440,7 +440,6 @@ describe("golden pictures", () => {
     look.food[food] = 1;
     look.berry[body[3]] = 1;
     look.hot = g.nodes[60];
-    look.lit[g.nodes[70]] = 1;
     route.forEach((k) => (look.route[k] = 1));
     const [a, b] = [tiles[body[1]].heart, tiles[body[0]].heart];
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);

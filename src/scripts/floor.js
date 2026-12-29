@@ -4,6 +4,7 @@
 // needs no GPU.
 import * as F from "../lib/floor.js";
 import { Snake, rng } from "../lib/snake.js";
+import { Water, STEP, lift, paint as paintWater } from "../lib/water.js";
 import { count } from "../lib/fx.js";
 import starts from "../content/floor.json";
 
@@ -14,9 +15,9 @@ const FAR_MS = 3300; // the way to any other food takes no longer than this
 const FRAME_MS = 30;
 const LONG_MS = 600;
 const CRUMB_MS = 22; // the route shows one tile at a time
-const RING_MS = 55; // the wave of a tap goes one tile outward
 const EAT_MS = 420;
 const LONGEST = 24;
+const LATE_MS = 100; // the water plays no more than this in one frame
 const WEATHER_MS = 48; // the weather moves at about 20 pictures a second
 
 const root = document.documentElement;
@@ -28,7 +29,7 @@ function readColors() {
     const n = parseInt(cs.getPropertyValue(name).trim().slice(1), 16);
     return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
   };
-  const lut = new Uint32Array(F.SHADE + 1);
+  const lut = new Uint32Array(F.TROUGH + 1);
   F.STRENGTH.forEach((a, code) => code && (lut[code] = abgr("--accent", a)));
   for (const [code, name] of [[F.ACCENT, "--accent"], [F.SIGNAL, "--food"], [F.INK, "--ink"], [F.SHINE, "--shine"]]) {
     lut[code] = abgr(name);
@@ -38,6 +39,10 @@ function readColors() {
   const light = root.dataset.mode === "light";
   lut[F.RIM] = lut[light ? F.LIPS : F.RAY];
   lut[F.SHADE] = lut[light ? F.RAY : F.SLAB];
+  // A wave: brighter than the floor on its side to the light, and darker on the other side.
+  lut[F.CREST] = abgr("--ray", 150);
+  lut[F.GLEAM] = light ? abgr("--shine", 170) : lut[F.LIT];
+  lut[F.TROUGH] = light ? lut[F.LIT] : 0;
   return lut;
 }
 
@@ -85,7 +90,7 @@ export async function start(floor, { reduced, button, place }) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   let lut = readColors();
-  let img, px, codes, look, snake;
+  let img, px, codes, base, look, snake, water; // base: the codes without the water and the marks
   const chance = rng(20261224);
 
   // The snake lives in tile numbers of the whole tiling, so it stays when the size changes.
@@ -116,7 +121,8 @@ export async function start(floor, { reduced, button, place }) {
   let routeAt = 0;
   let shown = 0;
   let meals = []; // how far each meal is in the snake
-  let waves = [];
+  let flowed = 0; // the time up to which the water moved
+  let wavy = false; // the canvas shows a wave
   let glow = new Map(); // the warm tiles, and when the pointer was there
   let eaten = null; // { at, x, y, tile }
   let eats = 0; // the meals of this visit
@@ -147,6 +153,9 @@ export async function start(floor, { reduced, button, place }) {
     img = ctx.createImageData(V.cols, V.rows);
     px = new Uint32Array(img.data.buffer);
     codes = new Uint8Array(V.cols * V.rows);
+    base = new Uint8Array(V.cols * V.rows);
+    water = new Water(V);
+    wavy = false;
     look = F.newLook(V.tiles.length, root.dataset.season);
   }
 
@@ -160,6 +169,7 @@ export async function start(floor, { reduced, button, place }) {
     look.order = now;
     look.length = n;
     tell();
+    if (water.moving) water.cover(now);
     const berry = new Set(meals.filter((m) => m > 0).map((m) => tileOf(snake.body[m]))); // not under the eyes
     const food = new Set(snake.wanted.map(tileOf));
     if (snake.food >= 0) food.add(tileOf(snake.food));
@@ -213,6 +223,10 @@ export async function start(floor, { reduced, button, place }) {
     const m = snake.step();
     gone = m.dropped;
     meals = meals.map((x) => x + 1);
+    if (wasGiven) {
+      const [x, y] = heart(m.to);
+      water.trail(x - V.left, y);
+    }
     if (m.ate) {
       eats++;
       meals.unshift(0);
@@ -245,7 +259,7 @@ export async function start(floor, { reduced, button, place }) {
     if (now > nextTongue + 420) nextTongue = now + (snake.given ? 700 : 2400) + chance() * 2600;
     return {
       x,
-      y,
+      y: y - lift(water.set, water.h[water.at(x - V.left, y)]), // the face floats with the snake
       dx,
       dy,
       look: [(goal[0] - x) / gl, (goal[1] - y) / gl],
@@ -258,27 +272,23 @@ export async function start(floor, { reduced, button, place }) {
   // Draw the cells that changed, and send only their boxes to the canvas.
   function draw(now) {
     const boxes = [];
-    const paint = (list, from, to, codeAt) => {
-      let x0 = V.cols;
-      let y0 = V.rows;
-      let x1 = -1;
-      let y1 = -1;
-      for (let n = from; n < to; n++) {
-        const i = list[n];
-        const x = i % V.cols;
-        const y = (i - x) / V.cols;
-        const code = codeAt(x, y, n);
-        if (codes[i] === code) continue;
-        codes[i] = code;
-        px[i] = lut[code];
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
+    let x0, y0, x1, y1;
+    const put = (i, code) => {
+      if (codes[i] === code) return;
+      codes[i] = code;
+      px[i] = lut[code];
+      const x = i % V.cols;
+      const y = (i - x) / V.cols;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    };
+    const box = (fill) => {
+      [x0, y0, x1, y1] = [V.cols, V.rows, -1, -1];
+      fill();
       if (x1 >= 0) boxes.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
     };
-    const plain = (x, y) => F.cell(V, look, x, y);
     if (!reduced() && now - airAt >= WEATHER_MS) {
       airAt = now;
       air = F.weather(V, look, root.dataset.mode, now / 1000, count(V.name === "tall"));
@@ -288,17 +298,39 @@ export async function start(floor, { reduced, button, place }) {
     );
     const over = top.map(([X, y]) => y * V.cols + X - V.left);
     const keep = new Set(over);
-    const old = tops.filter((i) => !keep.has(i));
-    paint(old, 0, old.length, plain);
-    for (const k of dirty) paint(V.cells, V.at[k], V.at[k + 1], (x, y) => (keep.has(y * V.cols + x) ? codes[y * V.cols + x] : plain(x, y)));
-    paint(over, 0, over.length, (x, y, n) => top[n][2]);
+    box(() => tops.forEach((i) => keep.has(i) || put(i, base[i])));
+    for (const k of dirty)
+      box(() => {
+        for (let n = V.at[k]; n < V.at[k + 1]; n++) {
+          const i = V.cells[n];
+          const x = i % V.cols;
+          base[i] = F.cell(V, look, x, (i - x) / V.cols);
+          if (!keep.has(i)) put(i, base[i]);
+        }
+      });
+    // The water draws all its cells again after each step, and one more time when it is still.
+    if (water.moving || wavy) {
+      const wet = paintWater(V, look, water, base, codes);
+      if (wet) {
+        const [l, t, r, b] = wet;
+        for (let y = t; y < b; y++) for (let i = y * V.cols + l, end = y * V.cols + r; i < end; i++) px[i] = lut[codes[i]];
+        boxes.push([l, t, r - l, b - t]);
+      }
+    }
+    if (wavy !== water.moving) floor.dataset.water = water.moving ? "moving" : "still";
+    wavy = water.moving;
+    box(() => over.forEach((i, n) => put(i, top[n][2])));
     tops = over;
     dirty.clear();
-    for (const b of boxes) ctx.putImageData(img, 0, 0, ...b);
+    // Many small boxes cost more than one large box.
+    const [l, t, r, b] = boxes.reduce((m, [x, y, w, h]) => [Math.min(m[0], x), Math.min(m[1], y), Math.max(m[2], x + w), Math.max(m[3], y + h)], [V.cols, V.rows, 0, 0]);
+    if (boxes.length > 8) ctx.putImageData(img, 0, 0, l, t, r - l, b - t);
+    else for (const box of boxes) ctx.putImageData(img, 0, 0, ...box);
   }
 
   function drawAll(now) {
-    for (let y = 0, i = 0; y < V.rows; y++) for (let x = 0; x < V.cols; x++, i++) codes[i] = F.cell(V, look, x, y);
+    for (let y = 0, i = 0; y < V.rows; y++) for (let x = 0; x < V.cols; x++, i++) base[i] = F.cell(V, look, x, y);
+    codes.set(base);
     recolor();
     tops = [];
     draw(now);
@@ -308,32 +340,19 @@ export async function start(floor, { reduced, button, place }) {
     ctx.putImageData(img, 0, 0);
   }
 
-  // A tap sends a wave over the floor, tile by tile.
-  function wave(k, now) {
-    const rings = [[k]];
-    const seen = new Set(rings[0]);
-    for (let r = 1; r < 5; r++) {
-      const ring = [];
-      for (const u of rings[r - 1])
-        for (const v of V.tiles[u].adj)
-          if (V.down[v] && !seen.has(v)) {
-            seen.add(v);
-            ring.push(v);
-          }
-      rings.push(ring);
-    }
-    waves.push({ rings, at: now });
+  // A fruit falls on the water. Each fruit goes to the same field, so the waves affect each other.
+  function splash(k, now, strength) {
+    if (!water.moving) flowed = now - 1000 * STEP;
+    const [x, y] = V.tiles[k].heart;
+    water.drop(x - V.left, y, strength);
+    water.cover(look.order);
+    flow(now);
   }
-  function showWaves(now) {
-    if (!waves.length) return;
-    const on = new Set();
-    waves = waves.filter(({ rings, at }) => {
-      const r = Math.floor((now - at) / RING_MS);
-      for (const k of rings[r] ?? []) on.add(k);
-      for (const k of rings[r - 1] ?? []) on.add(k);
-      return r <= rings.length;
-    });
-    for (let k = 0; k < look.lit.length; k++) flag(look.lit, k, on.has(k) ? 1 : 0);
+  function flow(now) {
+    if (now - flowed > LATE_MS) flowed = now - LATE_MS;
+    const from = water.steps;
+    for (; water.moving && now - flowed >= 1000 * STEP - 1; flowed += 1000 * STEP) water.step();
+    return water.steps > from;
   }
 
   // The tiles that the pointer goes over light up, their neighbours a little less.
@@ -354,15 +373,41 @@ export async function start(floor, { reduced, button, place }) {
     }
   }
 
+  // With reduced motion a fruit makes no wave: its tile and the tiles beside it get a light.
+  let fading = false;
+  function light(k, now) {
+    for (const v of [k, ...V.tiles[k].adj]) if (V.down[v]) glow.set(v, now - (v === k ? 0.2 : 0.4) * F.GLOW_MS);
+    showGlow(now);
+    if (fading) return;
+    fading = true;
+    const fade = (t) => {
+      fading = reduced() && glow.size > 0;
+      if (!fading) return;
+      showGlow(t);
+      if (dirty.size) draw(t);
+      requestAnimationFrame(fade);
+    };
+    requestAnimationFrame(fade);
+  }
+
   let raf = 0;
   let last = 0;
   let visible = true;
   const wake = () => {
     if (!raf && visible && !document.hidden && !reduced()) raf = requestAnimationFrame(frame);
+    // The visitor turned motion off: no wave stays in the picture.
+    if (reduced() && water.moving) {
+      water.rest();
+      draw(performance.now());
+    }
   };
   function frame(now) {
     raf = 0;
-    if (now - last < FRAME_MS - 4) return wake();
+    const flowing = flow(now);
+    if (now - last < FRAME_MS - 4) {
+      if (flowing) draw(now); // the water moves in each frame of the screen, the snake in each second one
+      return wake();
+    }
     // A slow frame plays the time that passed. A very long gap plays as LONG_MS.
     let time = last ? Math.min(now - last, LONG_MS) : 0;
     last = now;
@@ -375,7 +420,6 @@ export async function start(floor, { reduced, button, place }) {
     }
     setEnds();
     if (shown < route.length) showRoute(now);
-    showWaves(now);
     showGlow(now);
     draw(now);
     wake();
@@ -390,18 +434,18 @@ export async function start(floor, { reduced, button, place }) {
       for (let n = 0; put && n < 900 && (snake.given || snake.wanted.length); n++) if (snake.step().ate) eats++;
       setLook();
       setRoute(false, now);
+      light(tileOf(l), now);
       draw(now);
       return;
     }
     tell();
-    wave(tileOf(l), now - RING_MS);
+    splash(tileOf(l), now, put ? undefined : water.set.strength / 2);
     waitUntil = 0;
     if (put) {
       if (!snake.wanted.length) stepMs = pace();
       setLook();
       setRoute(true, now);
     } else nextTongue = now; // a tap on the snake
-    showWaves(now);
     draw(now);
     wake();
   }
@@ -505,7 +549,6 @@ export async function start(floor, { reduced, button, place }) {
     moved = 1;
     meals = [];
     eaten = null;
-    waves = [];
     glow = new Map();
     dirty.clear();
     setSize();

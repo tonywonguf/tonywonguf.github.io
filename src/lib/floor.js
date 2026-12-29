@@ -208,6 +208,8 @@ export const STRENGTH = [0, 110, 30, 78, 78];
  * SLAB on a dark one.
  */
 export const [RAY, RIM, SHADE] = [1, 2, 3].map((n) => SHINE + PALE + n);
+/** The water (src/lib/water.js): the top of a wave, its side to the light, and its other side. */
+export const [CREST, GLEAM, TROUGH] = [1, 2, 3].map((n) => SHADE + n);
 
 /**
  * The food for each season, 9 x 9 cells: strawberry, watermelon, persimmon, apple.
@@ -286,7 +288,6 @@ export function newLook(n, season = "winter") {
     berry: new Uint8Array(n), // a meal that goes through the snake
     food: new Uint8Array(n),
     route: new Uint8Array(n),
-    lit: new Uint8Array(n),
     warm: new Uint8Array(n), // the trail of the pointer: 0, or 1 to GLOW
     hot: -1, // the tile under the pointer
     head: null, // { tile, x, y, dx, dy, to }: the head fills its tile up to the line "to"
@@ -379,7 +380,6 @@ export function cell(view, look, x, y) {
   if (look.route[k] && far < 3) return ACCENT;
   const light = lightAt(view, look, x, y);
   if (t < light) return RAY;
-  if (look.lit[k]) return LIT;
   if (look.warm[k]) return t < (0.7 * look.warm[k]) / GLOW ? ACCENT + PALE : LIT;
   return t < 1.8 * light ? SHADE : t < grain(k) ? SPECK : SLAB;
 }
