@@ -16,7 +16,8 @@ export function checkVariant(v, workIds, resumeIds) {
   } else if (typeof v.slug !== "string" || !SLUG.test(v.slug)) {
     p.push("slug must be 6 to 16 lower-case letters or digits");
   }
-  if (!resumeIds.includes(v.resume)) p.push(`unknown resume ${v.resume}`);
+  // null: the page offers no resume.
+  if (v.resume !== null && !resumeIds.includes(v.resume)) p.push(`unknown resume ${v.resume}`);
   if (!Array.isArray(v.work) || v.work.length < 1) p.push("work list empty");
   else {
     for (const w of v.work) if (!workIds.includes(w)) p.push(`unknown work ${w}`);

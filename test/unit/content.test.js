@@ -41,15 +41,15 @@ describe("variants", () => {
     expect(() => checkVariants(variants, workIds, resumeIds)).not.toThrow();
     expect(variants.map((v) => v.id).sort()).toEqual(["ai-tooling", "backend", "infra", "main"]);
   });
-  const base = { id: "x", role: "x", slug: "abc234", resume: resumeIds[0], work: [workIds[0]], hero: "h", about: ["a"] };
-  it("accepts a good variant", () => expect(checkVariant(base, workIds, resumeIds)).toEqual([]));
+  const base = { id: "x", role: "x", slug: "abc234", resume: "cv", work: [workIds[0]], hero: "h", about: ["a"] };
+  it("accepts a good variant", () => expect(checkVariant(base, workIds, ["cv"])).toEqual([]));
   it.each([
     [{ slug: "AB" }, "slug"], [{ slug: "abc/../x" }, "slug"], [{ resume: "nope" }, "unknown resume"],
     [{ work: [] }, "work list empty"], [{ work: ["nope"] }, "unknown work"], [{ work: [workIds[0], workIds[0]] }, "repeat"],
     [{ hero: " " }, "hero"], [{ about: [] }, "about"], [{ id: "" }, "id missing"], [{ role: "" }, "role missing"],
     [{ id: "main", slug: "abc234" }, "main has no slug"],
   ])("rejects %o", (patch, msg) => {
-    expect(checkVariant({ ...base, ...patch }, workIds, resumeIds).join(" ")).toContain(msg);
+    expect(checkVariant({ ...base, ...patch }, workIds, ["cv"]).join(" ")).toContain(msg);
   });
   it("rejects a non-object", () => expect(checkVariant(null, [], [])).toEqual(["not an object"]));
   it("rejects repeated slugs, repeated ids and a missing main", () => {
@@ -103,11 +103,16 @@ describe("resume manifest", () => {
       expect(v.version).toBe(`${v.date}-${v.id}`);
       expect(v.preview).toHaveLength(v.pages);
     }
-    expect(resumeIds).toEqual(["ai-tooling", "backend", "infra"]);
   });
-  it("the main page uses the ai-tooling resume and each role its own", () => {
-    const by = Object.fromEntries(variants.map((v) => [v.id, v.resume]));
-    expect(by).toEqual({ main: "ai-tooling", "ai-tooling": "ai-tooling", backend: "backend", infra: "infra" });
+  it("the site offers no resume, and no old file stays in the folder", () => {
+    expect(resumeIds).toEqual([]);
+    expect(variants.map((v) => v.resume)).toEqual(variants.map(() => null));
+    expect(readdirSync(new URL("../../public/resume", import.meta.url))).toEqual(["manifest.json"]);
+  });
+  it("a variant can have no resume, but not a missing field", () => {
+    const v = { id: "x", role: "x", slug: "abc234", work: [workIds[0]], hero: "h", about: ["a"] };
+    expect(checkVariant({ ...v, resume: null }, workIds, [])).toEqual([]);
+    expect(checkVariant(v, workIds, [])).toEqual(["unknown resume undefined"]);
   });
 });
 
