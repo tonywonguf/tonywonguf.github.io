@@ -1,0 +1,27 @@
+---
+// The top bar: signs that hang from a branch. The branch is one mask for each tone, so CSS gives it
+// the colors of the season at the first paint, with no script. src/scripts/boot.js marks the
+// sign of the section that shows now.
+import PixelIcon from "./PixelIcon.astro";
+import { BRANCH, SECTIONS, layers, paintBranch } from "../lib/bar.js";
+import { maskPng } from "../../scripts/png.mjs";
+
+const wood = paintBranch();
+const masks = layers(wood).map(({ tone, cells }) => `.wood-${tone}{background:var(--pw-${tone});mask-image:url(data:image/png;base64,${maskPng(wood.w, wood.h, cells).toString("base64")})}`).join("");
+const tones = layers(wood).map((l) => l.tone);
+---
+<style is:inline set:html={masks} />
+<header class="top wrap">
+  <div class="signs">
+    <div class="wood" aria-hidden="true" style={`--w:${wood.w};--h:${wood.h};--r:${BRANCH.right}`}>
+      {tones.map((t) => <i class={`wood-${t}`} />)}
+    </div>
+    <nav aria-label="Main">
+      {SECTIONS.map(([id, name]) => <a class="sign-hung" href={`#${id}`}><span>{name}</span></a>)}
+    </nav>
+    <slot />
+    <button class="mode sign-hung" type="button" aria-label="Switch to light mode" title="Switch light and dark">
+      <span><span class="mode-sun"><PixelIcon name="sun" /></span><span class="mode-moon"><PixelIcon name="moon" /></span></span>
+    </button>
+  </div>
+</header>

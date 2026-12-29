@@ -2,6 +2,7 @@
 // One full page for one variant. The main page and every role variant use it.
 import Base from "../layouts/Base.astro";
 import Animals from "./Animals.astro";
+import Bar from "./Bar.astro";
 import Icon from "./Icon.astro";
 import Fruit from "./Fruit.astro";
 import River from "./River.astro";
@@ -100,12 +101,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
     {["t", "e", "a", "s", "k", "w", "d", "ed", "r", "er"].map((k) => <i class={`floor-${k}`} />)}
     <Fruit class="floor-fruit" />
   </div>
-  <header class="top wrap">
-    <nav aria-label="Main">
-      <a href="#work">Work</a>
-      <a href="#about">About</a>
-      <a href="#contact">Contact</a>
-    </nav>
+  <Bar>
     {site.seasonSwitcher === true && (
       <button class="season-pick" type="button" data-season-pick data-choice="auto" aria-label="Season: auto (follows the date). Switch to spring" title="Preview the seasons">
         <svg class="season-icon" viewBox="0 0 7 7" width="14" height="14" aria-hidden="true" shape-rendering="crispEdges">
@@ -118,11 +114,7 @@ const floorScript = `(f=>{const m=matchMedia(f[1][1]),add=()=>{const [href,media
         <span class="season-name">auto</span>
       </button>
     )}
-    <button class="mode" type="button" aria-label="Switch to light mode" title="Switch light and dark">
-      <span class="mode-sun"><Icon name="sun" /></span>
-      <span class="mode-moon"><Icon name="moon" /></span>
-    </button>
-  </header>
+  </Bar>
 
   <main id="main">
     <div class="air" aria-hidden="true" data-air></div>
