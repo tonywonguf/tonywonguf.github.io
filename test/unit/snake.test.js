@@ -304,7 +304,7 @@ describe("snake engine", () => {
     }
   });
 
-  it("shrinks to the start length, never below, then grows again", () => {
+  it("shrinks to the lower length, never below, then grows again", () => {
     const ring = Array.from({ length: 30 }, (_, i) => [(i + 29) % 30, (i + 1) % 30]);
     const s = new Snake(ring, { seed: 6, startLen: 4, maxLen: 8, growAt: 2 });
     let shrank = false;
@@ -408,6 +408,78 @@ describe("snake start state (bug: the start body broke the invariant)", () => {
   it("a graph with no cycle throws at once, not on the first move", () => {
     const path = Array.from({ length: 10 }, (_, i) => [i - 1, i + 1].filter((v) => v >= 0 && v < 10));
     expect(() => new Snake(path, { seed: 1, startLen: 3 })).toThrow(/too small/);
+  });
+});
+
+describe("the slow shrink", () => {
+  const ring = Array.from({ length: 60 }, (_, i) => [(i + 59) % 60, (i + 1) % 60]);
+  /** Plays until the first shrink ends. Returns each move from its first to its last one. */
+  const shrink = (s) => {
+    const moves = [];
+    for (let i = 0; i < 20000; i++) {
+      const before = s.body.length;
+      const was = s.shrinking;
+      const { ate } = s.step();
+      if (was) moves.push({ ate, diff: s.body.length - before, len: s.body.length });
+      if (was && !s.shrinking) return moves;
+    }
+    throw new Error("no shrink ended");
+  };
+  const drops = (moves) => moves.flatMap((m, i) => (m.diff < 0 ? [i] : []));
+  it("by default loses one tile each 34 moves or more, and ends at half of the full length", () => {
+    const s = new Snake(region.adj, { seed: 7, startLen: 5, maxLen: 24, growAt: 3 });
+    expect([s.shrinkEvery, s.shrinkTo]).toEqual([34, 12]);
+    const moves = shrink(s);
+    const at = drops(moves);
+    expect(at).toHaveLength(12);
+    expect(at[0]).toBeGreaterThanOrEqual(33);
+    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(34);
+    expect(Math.min(...moves.map((m) => m.diff))).toBe(-1);
+    expect(moves.at(-1).len).toBe(12);
+    expect(moves.length).toBeLessThan(12 * 34 + 30);
+    check(s);
+  });
+  it("takes the pace and the lower length as options", () => {
+    const s = new Snake(ring, { seed: 6, startLen: 4, maxLen: 10, growAt: 1, shrinkEvery: 5, shrinkTo: 8 });
+    const at = drops(shrink(s));
+    expect(at).toEqual([4, 9]);
+    expect(s.body.length).toBe(8);
+  });
+  it("keeps the lower length between the start length and the full length, and the pace at 1 or more", () => {
+    const of = (o) => new Snake(region.adj, { startLen: 6, maxLen: 9, ...o });
+    expect(of({}).shrinkTo).toBe(6);
+    expect(of({ maxLen: 15 }).shrinkTo).toBe(8);
+    expect(of({ shrinkTo: 1 }).shrinkTo).toBe(6);
+    expect(of({ maxLen: 15, shrinkTo: 0 }).shrinkTo).toBe(6);
+    expect(of({ shrinkTo: 99 }).shrinkTo).toBe(9);
+    expect(of({ shrinkEvery: 0 }).shrinkEvery).toBe(1);
+  });
+  it("starts after growAt meals at the full length, and loses nothing when the lower length is the full one", () => {
+    const s = new Snake(ring, { seed: 6, startLen: 4, maxLen: 8, growAt: 2, shrinkTo: 8, shrinkEvery: 1 });
+    let full = 0;
+    while (!s.shrinking) if (s.step().ate && s.body.length === 8) full++;
+    expect(full).toBe(2);
+    s.step();
+    expect([s.shrinking, s.body.length]).toEqual([false, 8]);
+  });
+  it("never loses a tile in the move in which it eats, and loses it soon after", () => {
+    let late = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = new Snake(ring, { seed, startLen: 4, maxLen: 12, growAt: 1, shrinkEvery: 3, far: 1 });
+      const moves = shrink(s);
+      for (const m of moves) if (m.ate) expect(m.diff).toBe(0);
+      const at = drops(moves);
+      for (let i = 1; i < at.length; i++) if (at[i] - at[i - 1] > 3) late++;
+      expect(moves.at(-1).len).toBe(6);
+    }
+    expect(late).toBeGreaterThan(0); // a meal did come at the time of a drop
+  });
+  it("counts no meal to the next shrink while it shrinks, and grows again after it", () => {
+    const s = new Snake(ring, { seed: 3, startLen: 4, maxLen: 8, growAt: 2, shrinkEvery: 40 });
+    shrink(s);
+    expect([s.body.length, s.fullFoods]).toEqual([4, 0]);
+    while (s.body.length < 8) s.step();
+    expect(s.shrinking).toBe(false);
   });
 });
 

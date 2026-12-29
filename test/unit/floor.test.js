@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // The floor of the first screen: the layouts, the tiles, the drawing and the marks.
 import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
@@ -410,9 +411,9 @@ describe("the light of the season", () => {
   });
   it("the edge of a window is not an edge of the floor", () => {
     expect(view.left).toBe(-100);
-    const small = { ...view, cols: 40, rows: 60, ids: F.raster(view.tiles, -100, 40, 60) };
+    const small = { ...view, cols: 40, rows: 90, ids: F.raster(view.tiles, -100, 40, 90) };
     let n = 0;
-    for (let y = 0; y < 60; y++)
+    for (let y = 0; y < 90; y++)
       for (let x = 0; x < 40; x++) {
         const c = F.cell(small, lookOf([]), x, y);
         if (!LIGHT.includes(c)) continue;
@@ -423,13 +424,27 @@ describe("the light of the season", () => {
   });
 });
 
+describe("the still picture", () => {
+  // Chrome counts the largest picture or text for the speed of the page. On a phone of 412 px the
+  // floor shows 206 cells, and the name has 36,676 px: no picture of the floor may be near that.
+  it("each picture of the phone floor is smaller than the name", () => {
+    const css = readFileSync("public/floor/tall.css", "utf8");
+    const sizes = [...css.matchAll(/base64,([^)]+)\)/g)].map(([, b]) => {
+      const png = Buffer.from(b, "base64");
+      return Math.min(png.readUInt32BE(16), 206) * png.readUInt32BE(20);
+    });
+    expect(sizes.length).toBeGreaterThan(14);
+    expect(Math.max(...sizes)).toBeLessThan(33000);
+  });
+});
+
 describe("golden pictures", () => {
   const sha = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
   const round = (list) => list.map((v) => Math.round(v * 1000) / 1000);
   it("the layouts, the screens and the fruit", () => {
-    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("4fb9af52bfd4ae18");
+    expect(sha([F.LAYOUTS, F.SCREENS, F.FRUITS, F.STRENGTH, F.LIP])).toBe("135aae9c2bbcae23");
   });
-  it.each([["tall", 195, "ffc913253c2ce51d"], ["wide", 427, "438a7fef7e98123e"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
+  it.each([["tall", 195, "f0de2842709d9583"], ["wide", 427, "a27ddd2835cff9f7"]])("%s: the tiles, the ground and each cell of the start", (name, width, gold) => {
     const { layout, tiles } = made[name];
     const g = groundOf(made[name], width);
     const view = viewOf(made[name], width + 1);
@@ -461,6 +476,6 @@ describe("golden pictures", () => {
   it("the weather of each season in each mode", () => {
     const view = viewOf(made.wide, 300);
     const all = Object.keys(F.FRUITS).flatMap((season) => ["dark", "light"].map((mode) => F.weather(view, F.newLook(view.tiles.length, season), mode, 7.3, 24)));
-    expect(sha(all)).toBe("a9128bfec02fc3ab");
+    expect(sha(all)).toBe("a2e87584fcb97a01");
   });
 });
