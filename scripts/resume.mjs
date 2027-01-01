@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync, copyFileSync, cpSync, readdirSy
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { stripPhone, PHONE } from "../src/lib/privacy.js";
+import { stripPhone, PHONE, TEL } from "../src/lib/privacy.js";
 
 const arg = (k, d) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -35,7 +35,7 @@ if (project) {
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
   for (const f of walk(work).filter((f) => f.endsWith(".tex"))) {
     const src = stripPhone(readFileSync(f, "utf8"));
-    if (PHONE.test(src)) throw new Error(`a phone number is still in ${f}`);
+    if (PHONE.test(src) || TEL.test(src)) throw new Error(`a phone number is still in ${f}`);
     writeFileSync(f, src);
   }
   const main = join(work, tex);
@@ -43,7 +43,7 @@ if (project) {
   pdfPath = main.replace(/\.tex$/, ".pdf");
 } else {
   const src = stripPhone(readFileSync(tex, "utf8"));
-  if (PHONE.test(src)) throw new Error("a phone number is still in the source");
+  if (PHONE.test(src) || TEL.test(src)) throw new Error("a phone number is still in the source");
   const name = "resume.tex";
   writeFileSync(join(work, name), src);
   for (const f of ["resume.cls"]) {
