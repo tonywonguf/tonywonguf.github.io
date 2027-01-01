@@ -9,7 +9,7 @@ import { HEAD_SCRIPT, headScript } from "../../src/lib/headscript.js";
 import { CHOICES, nextChoice, readChoice, seasonOf, pickLabel } from "../../src/lib/seasonpick.js";
 import { seasonFor, resolveMode } from "../../src/lib/season.js";
 import site from "../../src/content/site.json";
-import { stripPhone, PHONE } from "../../src/lib/privacy.js";
+import { stripPhone, PHONE, TEL } from "../../src/lib/privacy.js";
 
 describe("Bayer 8x8", () => {
   it("is a permutation of 0..63 with the classic first rows", () => {
@@ -281,6 +281,11 @@ describe("privacy", () => {
     expect(stripPhone("year 2026, 3.92 GPA, 22 ms")).toBe("year 2026, 3.92 GPA, 22 ms");
     expect(PHONE.test("555.123.4567")).toBe(true);
     expect(PHONE.test("version 1.2.3")).toBe(false);
+    expect(stripPhone("Example (352) 555--0100 $\\mid$ a@b.c")).toBe("Example a@b.c");
+    expect(stripPhone("from 120--150 2400 tests")).toBe("from 120--150 2400 tests");
+    expect(PHONE.test("352--555 0100")).toBe(true);
+    expect(TEL.test(stripPhone(String.raw`\href{tel:+13525550100}{(352) 555-0100}`))).toBe(true);
+    expect(TEL.test(stripPhone(String.raw`\href{tel:352-555-0100}{x} hotel: 12`))).toBe(false);
   });
 });
 

@@ -3,12 +3,20 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { inflateSync } from "node:zlib";
 
-import { PHONE } from "../src/lib/privacy.js";
+import { PHONE, TEL } from "../src/lib/privacy.js";
 const PATHS = /\/home\/[a-z]|\/Users\/[A-Za-z]|[A-Z]:\\Users\\|\.treehouse|\/tmp\//;
 // In raw PDF streams, number arrays (font widths) look like loose phone numbers, so the PDF
 // check needs the usual separators. scripts/resume-preview.mjs checks the extracted text.
 export const PDF_PHONE = /\\?\(\d{3}\\?\)\s?\d{3}[-.\s]\d{4}\b|\b\d{3}[-.]\d{3}[-.]\d{4}\b/;
-const STREET = /\b\d{2,5}\s+[A-Z][a-z]+\s+(Street|St\.|Avenue|Ave\.|Road|Rd\.|Drive|Dr\.|Lane|Court|Blvd)\b/;
+// A house number, 1 to 4 words (also SW or 12th) and the kind of street. After a year, "St. Name" and "Dr. Name"
+// are a city or a title ("May 2021 Kite Tester St. Sampletown"), so an address of this form with a house number
+// from 1900 to 2099 is found only for a numbered street ("12th St. Sampletown"). Google Drive is no street.
+const NAME = String.raw`\s+(?:(?:[NSEW]{1,2}\.?|[A-Z][a-z]+|\d{1,3}(?:st|nd|rd|th))\s+){1,4}`;
+const KIND = String.raw`Street|Avenue|Ave|Road|Rd|(?<!Google\s+)Drive|Lane|Ln|Court|Ct|Circle|Boulevard|Blvd|Parkway|Pkwy|Terrace`;
+const STREET = new RegExp(String.raw`\b(?:\d{2,5}${NAME}(?:${KIND}|(?:St|Dr)(?!\.\s+[A-Z][a-z])|(?<=\d(?:st|nd|rd|th)\s+)(?:St|Dr))|(?!(?:19|20)\d\d\b)\d{2,5}${NAME}(?:St|Dr))\b`);
+// A phone number with no separator. Only for the visible text of a PDF: other files have such numbers as data.
+const TEN = /(?<!\d)(?:\+?1)?[2-9]\d\d[2-9]\d{6}(?!\d)/;
+const UUID = /\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b/gi;
 
 export function files(dir) {
   const out = [];
@@ -63,6 +71,7 @@ export function sweep(dir, o) {
     if (o.email && t.includes(o.email)) bad.push(`${rel}: plain email address`);
     if (PATHS.test(t)) bad.push(`${rel}: local path`);
     if (ext !== ".json" && ext !== ".js" && PHONE.test(t.replace(/<[^>]+>/g, " "))) bad.push(`${rel}: phone-like number`);
+    if (TEL.test(t)) bad.push(`${rel}: phone number in a link`);
     if (STREET.test(t)) bad.push(`${rel}: street address`);
   }
   // Hidden pages stay hidden: not in the main page, sitemap or robots.txt.
@@ -79,27 +88,36 @@ export function sweep(dir, o) {
   return bad;
 }
 
-/** The visible text of a PDF, as a reader sees it (pdf.js, authoring and build time only). */
-export async function pdfVisibleText(buf) {
+/** The visible text of a PDF, as a reader sees it, and its hidden text: link targets and metadata
+ *  (pdf.js, authoring and build time only). */
+export async function pdfTexts(buf) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), verbosity: 0 }).promise;
-  let text = "";
+  const { info, metadata } = await doc.getMetadata();
+  let visible = "";
+  let hidden = [...Object.values({ ...info, ...info.Custom }), metadata?.getRaw() ?? ""].join("\n") + "\n";
   for (let p = 1; p <= doc.numPages; p++) {
-    const c = await (await doc.getPage(p)).getTextContent();
-    text += c.items.map((i) => i.str).join(" ") + "\n";
+    const page = await doc.getPage(p);
+    visible += (await page.getTextContent()).items.map((i) => i.str).join(" ") + "\n";
+    hidden += (await page.getAnnotations()).map((a) => `${a.unsafeUrl ?? ""} ${a.contentsObj?.str ?? ""}`).join("\n") + "\n";
   }
   await doc.destroy();
-  return text;
+  // The groups of a document id can look like a phone number.
+  return { visible, hidden: hidden.replace(UUID, "") };
 }
 
-/** Problems in the visible text of every PDF in dir: phone numbers and local paths. */
+/** Problems in the text of every PDF in dir: phone numbers, local paths and street addresses. */
 export async function sweepPdfText(dir) {
   const bad = [];
   for (const f of files(dir).filter((f) => extname(f).toLowerCase() === ".pdf")) {
-    const t = await pdfVisibleText(readFileSync(f));
+    const { visible, hidden } = await pdfTexts(readFileSync(f));
     const rel = f.slice(dir.length + 1);
-    if (PHONE.test(t)) bad.push(`${rel}: phone number in PDF text`);
-    if (PATHS.test(t)) bad.push(`${rel}: local path in PDF text`);
+    for (const [t, where] of [[visible, "PDF text"], [hidden, "PDF links or metadata"]]) {
+      if (PHONE.test(t) || TEL.test(t)) bad.push(`${rel}: phone number in ${where}`);
+      if (PATHS.test(t)) bad.push(`${rel}: local path in ${where}`);
+      if (STREET.test(t)) bad.push(`${rel}: street address in ${where}`);
+    }
+    if (TEN.test(visible)) bad.push(`${rel}: ten digits like a phone number in PDF text`);
   }
   return bad;
 }
