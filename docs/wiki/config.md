@@ -27,5 +27,6 @@ See [lib](lib.md) and [pages](pages.md) for the code under test.
 - The browser tests use one worker, because some of them measure time. `fullyParallel` is on only so that `--shard` can divide a test file. The workflows give each part a share of the tests (`PWTEST_SHARD_WEIGHTS`), so that the parts take the same time. If one part gets much slower than the others, measure the tests again and change the shares.
 - The browser jobs run in the image of Playwright (`mcr.microsoft.com/playwright`). It has the browsers and their system libraries, so no job waits for a package mirror. When Playwright gets a new version, change the version of the image too; `test/unit/ci.test.js` checks it.
 - Merging to `main` deploys the site (workflow `pages.yml`). The browser tests run there again in five parallel parts, and a failure stops the deploy.
+- In `pages.yml`, only the job `deploy` can publish. The prgate job can write to pull requests, and its tools can reach its tokens, so the tools have fixed versions and the checkouts keep no token on the disk. Actions have fixed versions. `test/unit/ci.test.js` checks it.
 
 Back to the [index](index.md).

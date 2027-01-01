@@ -1,0 +1,4 @@
+- [x] 1. Rights of the deploy, with a test.
+- [x] 2. Tokens and tool versions of prgate, with a test.
+- [x] 3. Fixed commits for the actions, with a test.
+- [ ] 4. After the merge: the gate, prgate and the deploy are green.
